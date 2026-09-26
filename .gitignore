@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env*
+!.env.example
+npm-debug.log*
+*.tsbuildinfo
+work/
+outputs/
+.data/
+.npm-cache/
+.vercel-global/
+.codex/
+.graphify/
+supabase/

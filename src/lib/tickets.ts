@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { listUsers, type LocalUser } from "./auth.ts";
 import { database } from "./database.ts";
 import { getProgram, programs } from "./programs.ts";
+import { sendZohoEmail } from "./zoho.ts";
 
 const ticketsFile = `${process.cwd()}/.data/tickets.json`;
 
@@ -191,6 +192,21 @@ export async function saveCommunicationDraft(input: { ticketId: string; toAddres
   const now = new Date().toISOString();
   ticket.communications.push({ id: randomBytes(5).toString("hex"), direction: "outbound", status: "draft", toAddress, subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames, createdAt: now, actor: user.email });
   ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: "Operations email draft saved", createdAt: now, actor: user.email });
+  await saveTicket(ticket);
+}
+
+export async function sendCommunication(input: { ticketId: string; toAddress: string; subject: string; bodyHtml: string; files: File[] }, user: LocalUser) {
+  const tickets = await readTickets();
+  const ticket = tickets.find((item) => item.id === input.ticketId);
+  if (!ticket || !canManageTicketCommunication(ticket, user)) throw new Error("Only the assigned Operations team can send ticket email.");
+  const toAddress = input.toAddress.trim().toLowerCase();
+  const subject = input.subject.trim();
+  const bodyHtml = cleanEmailHtml(input.bodyHtml);
+  if (!toAddress.includes("@") || !subject || !emailText(bodyHtml)) throw new Error("Recipient, subject, and email body are required.");
+  const externalMessageId = await sendZohoEmail({ toAddress, subject, bodyHtml, files: input.files });
+  const now = new Date().toISOString();
+  ticket.communications.push({ id: randomBytes(5).toString("hex"), direction: "outbound", status: "sent", toAddress, subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: input.files.map((file) => file.name), createdAt: now, actor: user.email, externalMessageId });
+  ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: "Operations email sent", createdAt: now, actor: user.email });
   await saveTicket(ticket);
 }
 

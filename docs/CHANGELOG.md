@@ -30,3 +30,4 @@
 - Created the free Neon PostgreSQL project `wrenchwise-postsale` in Singapore.
 - Added an idempotent Neon migration for local users and ticket records, including comments, activity, and saved email drafts.
 - Switched production data access to `DATABASE_URL`; offline local development retains the existing file store as a recovery fallback.
+- Added the Zoho OAuth connection flow, direct Operations email sending, and temporary attachment streaming to Zoho Mail.

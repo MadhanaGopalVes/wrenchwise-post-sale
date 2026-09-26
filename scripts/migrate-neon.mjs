@@ -36,6 +36,12 @@ await sql`CREATE TABLE IF NOT EXISTS tickets (
 )`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_ticket_payment_id ON tickets(payment_id) WHERE payment_id IS NOT NULL AND payment_id <> ''`;
 await sql`CREATE INDEX IF NOT EXISTS ticket_search_index ON tickets(email, phone, student_id)`;
+await sql`CREATE TABLE IF NOT EXISTS zoho_connection (
+  id BOOLEAN PRIMARY KEY CHECK (id),
+  refresh_token TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  connected_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
 
 let users = [];
 let sessionSecret = "";

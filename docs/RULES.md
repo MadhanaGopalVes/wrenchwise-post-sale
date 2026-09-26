@@ -52,6 +52,7 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 4. Only Operations may view email bodies, inbound replies, and attachment metadata; Sales sees a neutral activity event only.
 5. Operations Associates may compose only for their assigned tickets; Operations Managers and Administrators may compose for all tickets.
 6. Until the Zoho OAuth connection is active, email drafts may be saved but never sent.
+7. Outbound attachments are streamed to Zoho, limited to five files of 10 MB each, and are never retained by the portal.
 
 ## Payments
 

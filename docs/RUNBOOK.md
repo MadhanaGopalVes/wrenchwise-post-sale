@@ -34,7 +34,13 @@ Administrators use `/admin/users` to create the single Sales Manager, Sales Asso
 
 ## Zoho communication stage
 
-The Operations-only rich-text composer is available inside a ticket. It currently saves drafts and attachment names only; it does not send mail or retain attachment bytes until the secure Zoho OAuth and PostgreSQL deployment steps are complete. Do not place Zoho OAuth credentials in `.env.example` or any `NEXT_PUBLIC_` variable.
+The Operations-only rich-text composer saves drafts or sends email directly through Zoho after the one-time organization connection. Attachments are streamed to Zoho and are not retained by the portal.
+
+1. In Zoho API Console, create a **Server-based Application** with redirect URI `https://wrenchwise-post-sale.vercel.app/api/zoho/callback`.
+2. In Vercel, add private Production variables `ZOHO_CLIENT_ID` and `ZOHO_CLIENT_SECRET`; use `ZOHO_ACCOUNTS_BASE=https://accounts.zoho.in` and `ZOHO_MAIL_BASE=https://mail.zoho.in` unless your Zoho tenant uses another region.
+3. Redeploy, sign in as the administrator, then open `/api/zoho/connect` and approve the Zoho consent screen.
+
+The application stores the refresh token only in PostgreSQL, never in source control or browser code. Sending is restricted to Operations, uses `operations@wrench-wise.com`, and accepts at most five 10 MB attachments.
 
 ## Environment
 

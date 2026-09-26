@@ -1,0 +1,31 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { readSession } from "@/lib/auth";
+import { addComment, saveCommunicationDraft } from "@/lib/tickets";
+
+export async function commentOnTicket(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const id = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try {
+    await addComment(id, String(formData.get("body") ?? ""), user);
+  } catch (error) {
+    redirect(`/tickets/${id}?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to add comment.")}`);
+  }
+  redirect(`/tickets/${id}?comment=added`);
+}
+
+export async function saveEmailDraft(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try {
+    await saveCommunicationDraft({ ticketId, toAddress: String(formData.get("toAddress") ?? ""), subject: String(formData.get("subject") ?? ""), bodyHtml: String(formData.get("bodyHtml") ?? ""), attachmentNames: String(formData.get("attachmentNames") ?? "").split("\n") }, user);
+  } catch (error) {
+    redirect(`/tickets/${ticketId}?emailError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to save draft.")}`);
+  }
+  redirect(`/tickets/${ticketId}?emailDraft=saved`);
+}

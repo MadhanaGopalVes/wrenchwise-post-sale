@@ -1,0 +1,32 @@
+# Changelog
+
+## 2026-09-23
+
+- Added Stage 2 sales intake with server-validated structured submissions and local Operations ticket creation/list/detail views.
+- Stored money as paise in the ticket record and rejected duplicate payment IDs at intake.
+- Added administrator-created team access with Sales-only dashboard visibility and Operations/Admin access to the wider workspace.
+- Added Sales Manager/Sales Associate and Operations Manager/Operations Associate hierarchy, immutable shared tickets with comments/activity, round-robin Ops assignment, Student IDs, and common customer search.
+- Began Stage 5 with Operations-only rich-text email drafts, attachment selection, and restricted communication timeline visibility; Zoho sending remains blocked until secure OAuth storage is deployed.
+- Replaced the unreliable Supabase Auth invite/recovery path with a local first-run admin setup and signed session cookie for Stage 1.
+- Kept password material local as a scrypt hash; no password or Supabase Auth state is stored in source control.
+- Approved baseline product definition.
+- Began Stage 1 using VS Code; Antigravity is no longer part of the delivery workflow.
+- Added the Next.js application foundation, Supabase-ready authentication, roles, database migration, and role checks.
+- Created and connected the free `wrenchwise-post-sale` Supabase project.
+- Applied and verified profiles, audit events, row-level security, signup profile creation, and the self-profile policy.
+- Made `operations@wrench-wise.com` the sole invited administrator and removed the personal bootstrap account.
+- Set `operations@wrench-wise.com` as the future Zoho destination for Sales-submission notifications.
+- Added the first-login password setup flow for invited users.
+- Corrected invitation and recovery handling for Supabase's free default email links; server-side PKCE remains the production SMTP upgrade path.
+- Fixed the callback deadlock and return users to SSR login after setting a password.
+- Removed Razorpay integration; collections will use a manual audited ledger.
+- Removed AI email parsing; Sales will submit structured closed-sale records.
+- Confirmed Zoho Mail for notifications and student communication.
+- Confirmed TrainerCentral for LMS provisioning and learner information.
+- Adopted a modular-monolith architecture and staged delivery plan.
+
+## 2026-09-26
+
+- Created the free Neon PostgreSQL project `wrenchwise-postsale` in Singapore.
+- Added an idempotent Neon migration for local users and ticket records, including comments, activity, and saved email drafts.
+- Switched production data access to `DATABASE_URL`; offline local development retains the existing file store as a recovery fallback.

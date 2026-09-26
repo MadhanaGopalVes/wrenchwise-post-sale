@@ -1,0 +1,30 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { logout } from "@/app/auth/actions";
+import { readSession } from "@/lib/auth";
+import { labelForRole } from "@/lib/roles";
+
+const modules = [
+  ["Sales intake", "Structured closed-sale submissions", "/sales", "Open intake"],
+  ["Operations queue", "Review submitted sale tickets", "/tickets", "View tickets"],
+  ["Onboarding", "Tickets, calls, checklists, and next actions", "#", "Coming by stage"],
+  ["TrainerCentral", "Learner access and enrollment status", "#", "Coming by stage"],
+  ["Collections", "Manual ledger and month-on-month tracking", "#", "Coming by stage"],
+  ["Common search", "Find by name, email, phone, or Student ID", "/search", "Search"],
+] as const;
+
+export default async function DashboardPage() {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  if (!user) redirect("/login");
+  const visibleModules = user.role === "sales_associate" || user.role === "sales" ? modules.filter(([name]) => ["Sales intake", "Common search"].includes(name)) : user.role === "ops_associate" ? modules.filter(([name]) => ["Operations queue", "Common search"].includes(name)) : user.role === "sales_manager" ? modules.filter(([name]) => ["Sales intake", "Operations queue", "Common search"].includes(name)) : modules;
+  return (
+    <main className="shell"><header className="topbar">
+      <div><p className="eyebrow">WrenchWise Post-Sale</p><h1>Good to see you, {user.fullName || user.email}</h1><p className="muted">{labelForRole(user.role)} workspace</p></div>
+      <form action={logout}><button className="secondary" type="submit">Sign out</button></form>
+    </header><section className="moduleGrid" aria-label="Product modules">
+      {visibleModules.map(([name, description, href, action]) => <article className="card module" key={name}><span>{action}</span><h2>{name}</h2><p>{description}</p>{href !== "#" && <a className="button" href={href}>{action}</a>}</article>)}
+      {user.role === "admin" && <article className="card module"><span>Administrator</span><h2>Team access</h2><p>Create Sales and Operations accounts.</p><a className="button" href="/admin/users">Manage access</a></article>}
+    </section></main>
+  );
+}

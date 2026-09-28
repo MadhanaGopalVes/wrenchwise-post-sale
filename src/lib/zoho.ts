@@ -40,10 +40,10 @@ async function zohoFetch(path: string, init: RequestInit = {}) {
 }
 
 export function zohoConnectionReady() { return configured(); }
-export function zohoStartUrl() {
+export function zohoStartUrl(state: string) {
   if (!configured()) throw new Error("Add ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET to Vercel first.");
   const url = new URL(`${accountsBase}/oauth/v2/auth`);
-  url.search = new URLSearchParams({ response_type: "code", client_id: process.env.ZOHO_CLIENT_ID!, redirect_uri: redirectUri, access_type: "offline", prompt: "consent", scope: "ZohoMail.accounts.READ,ZohoMail.messages.ALL" }).toString();
+  url.search = new URLSearchParams({ response_type: "code", client_id: process.env.ZOHO_CLIENT_ID!, redirect_uri: redirectUri, access_type: "offline", prompt: "consent", scope: "ZohoMail.accounts.READ,ZohoMail.messages.ALL", state }).toString();
   return url;
 }
 

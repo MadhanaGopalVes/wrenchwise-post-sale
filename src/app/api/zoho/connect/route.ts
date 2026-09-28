@@ -9,8 +9,9 @@ export async function GET() {
   if (!user) return NextResponse.redirect(new URL("/login", process.env.ZOHO_REDIRECT_URI));
   if (user.role !== "admin") return NextResponse.redirect(new URL("/dashboard?zohoError=admin", process.env.ZOHO_REDIRECT_URI));
   try {
-    const response = NextResponse.redirect(zohoStartUrl());
-    response.cookies.set("ww_zoho_state", createZohoState(), { httpOnly: true, sameSite: "lax", secure: true, maxAge: 600, path: "/" });
+    const state = createZohoState();
+    const response = NextResponse.redirect(zohoStartUrl(state));
+    response.cookies.set("ww_zoho_state", state, { httpOnly: true, sameSite: "lax", secure: true, maxAge: 600, path: "/" });
     return response;
   } catch (error) {
     return NextResponse.redirect(new URL(`/dashboard?zohoError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to start Zoho connection.")}`, process.env.ZOHO_REDIRECT_URI));

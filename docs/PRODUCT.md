@@ -39,7 +39,7 @@ Give an EdTech post-sale team one reliable operational record from confirmed sal
 
 Capture student details, program, agreed price, initial payment, payment commitment, payment ID, special instructions, trainer expectations, batch expectations, and prerequisites. Submission creates a ticket directly; the Zoho notification to `operations@wrench-wise.com` activates only after the OAuth connection is completed.
 
-Sales Associates own the records they submit and can add comments or view the shared activity only. The Sales Manager sees the full Sales team queue.
+Sales Associates can see their submitted records, add comments, and view shared activity. Common search can locate every ticket, but records outside the user's ownership are view-only. The Sales Manager sees the full Sales team queue.
 
 ### Ticket and onboarding
 
@@ -63,7 +63,7 @@ Record manual ledger entries with amount, date, payment ID, method, month, notes
 
 ### Visibility
 
-Provide common search by student name, email, phone number, or Student ID; filters, role-appropriate dashboards, exports, exception queues, and complete audit history.
+Provide common partial-match search by student name, email, phone number, Student ID, or short ticket reference; filters, role-appropriate dashboards, exports, exception queues, and complete audit history.
 
 ## Included scope
 

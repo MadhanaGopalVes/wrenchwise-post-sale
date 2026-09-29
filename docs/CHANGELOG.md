@@ -2,6 +2,8 @@
 
 ## 2026-09-23
 
+- Added shared read-only ticket visibility for Sales and Operations, partial-match search across all tickets, short ticket references, and Operations mailbox notifications for every submitted sale.
+
 - Added Stage 2 sales intake with server-validated structured submissions and local Operations ticket creation/list/detail views.
 - Stored money as paise in the ticket record and rejected duplicate payment IDs at intake.
 - Added administrator-created team access with Sales-only dashboard visibility and Operations/Admin access to the wider workspace.

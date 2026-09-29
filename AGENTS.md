@@ -1,0 +1,64 @@
+# Project instructions
+
+Build only the approved module and keep the application deployable after every stage.
+
+## Non-negotiable boundaries
+
+- No Razorpay integration. Payments and payment IDs are entered manually.
+- No AI parsing and no paid AI service.
+- No pre-sales CRM, marketing automation, LMS replacement, accounting system, or generic workflow engine.
+- Use free-tier-compatible services during development and pilot operation.
+- Never store credentials in source control or expose service secrets to the browser.
+
+## Engineering rules
+
+- Use a modular monolith: one TypeScript application and one PostgreSQL database.
+- Prefer platform features, database constraints, and existing dependencies over custom abstractions.
+- Treat external calls as retryable and idempotent.
+- Keep onboarding, payment, and LMS statuses separate.
+- Store money as integer paise and calculate totals from ledger entries.
+- Never silently overwrite financial entries or audit history.
+- Validate all trust boundaries and enforce role access server-side.
+- Add the smallest runnable check for each non-trivial rule.
+- Update the relevant document in `docs/` whenever behavior or scope changes.
+
+## Delivery stages
+
+1. Foundation, authentication, roles, documentation.
+2. Sales submission and Operations ticket creation.
+3. Student record, ticket workflow, and onboarding.
+4. TrainerCentral enrollment and learner status.
+5. Zoho email and communication timeline.
+6. Manual payment ledger, commitments, and monthly deductions.
+7. Dashboards, reports, exports, and audit history.
+8. Security review, end-to-end verification, and deployment.
+
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+## graphify
+
+This project has a graphify knowledge graph at .graphify/.
+
+Rules:
+- For codebase or architecture questions, when `.graphify/graph.json` exists, first run `graphify query "<question>"` (or `graphify path "<A>" "<B>"` / `graphify explain "<concept>"`); these return a scoped subgraph, usually much smaller than `GRAPH_REPORT.md` or raw grep output
+- If .graphify/wiki/index.md exists, navigate it instead of reading raw files
+- In Codex, the reliable explicit skill invocation is `$graphify ...`; do not rely on `/graphify ...`
+- `$graphify ...` is a Codex skill trigger, not a Bash subcommand like `graphify .`
+- A successful TypeScript-backed Codex build should leave `.graphify/.graphify_runtime.json` with `runtime: typescript`
+- If .graphify/graph.json is missing but graphify-out/graph.json exists, run `graphify migrate-state --dry-run` first; if tracked legacy artifacts are reported, ask before using the recommended `git mv -f graphify-out .graphify` and commit message
+- If .graphify/needs_update exists or .graphify/branch.json has stale=true, warn before relying on semantic results and run the graphify skill with --update when appropriate
+- If the user asks to build, update, query, path, or explain the graph, use the installed `graphify` skill instead of ad-hoc file traversal
+- Before proposing or committing .graphify artifacts, run `graphify portable-check .graphify`; commit-safe graph artifacts must use repo-relative paths, and never commit .graphify/branch.json, .graphify/worktree.json, .graphify/needs_update, or .graphify/cache/. If a repo already tracks any of them, first add them to .gitignore, then propose `git rm --cached .graphify/branch.json .graphify/worktree.json .graphify/needs_update` and `git rm -r --cached .graphify/cache`; never mutate git state without asking
+- Before deep graph traversal, prefer `graphify summary --graph .graphify/graph.json` for compact first-hop orientation
+- For review impact on changed files, use `graphify review-delta --graph .graphify/graph.json` instead of generic traversal
+- Read `.graphify/GRAPH_REPORT.md` only for broad architecture review or when `query` / `path` / `explain` do not surface enough context
+- After modifying code files in this session, run `npx graphify hook-rebuild` to keep the graph current

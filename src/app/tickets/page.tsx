@@ -7,7 +7,7 @@ import { canViewTicket, listTickets } from "@/lib/tickets";
 export default async function TicketsPage() {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   if (!user) redirect("/login");
-  const tickets = (await listTickets()).filter((ticket) => canViewTicket(ticket, user) && (!["sales", "sales_associate"].includes(user.role) || ticket.salesOwnerEmail === user.email) && (user.role !== "ops_associate" || ticket.opsOwnerEmail === user.email));
+  const tickets = (await listTickets()).filter((ticket) => canViewTicket(ticket, user));
   return (
     <main className="shell">
       <header className="topbar"><div><p className="eyebrow">Operations queue</p><h1>Sales tickets</h1><p className="muted">New submissions waiting for validation.</p></div><a className="button secondary" href="/dashboard">Back to dashboard</a></header>

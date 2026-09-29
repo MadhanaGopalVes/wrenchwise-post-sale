@@ -15,6 +15,7 @@ export type TicketCommunication = { id: string; direction: "outbound" | "inbound
 
 export type Ticket = {
   id: string;
+  reference: string;
   studentId: string;
   status: TicketStatus;
   createdAt: string;
@@ -47,6 +48,7 @@ function normaliseTicket(ticket: Ticket) {
   const programFeePaise = ticket.programFeePaise ?? program?.feePaise ?? ticket.agreedPricePaise;
   return {
     ...ticket,
+    reference: ticket.reference ?? `WW-${ticket.id.replace(/^WW-/, "").slice(0, 6)}-${ticket.id.slice(-4)}`,
     studentId: ticket.studentId ?? `LEGACY-${ticket.id}`,
     salesOwnerEmail: ticket.salesOwnerEmail ?? ticket.createdBy,
     programKey: ticket.programKey ?? program?.key ?? "legacy",
@@ -132,19 +134,38 @@ export async function createTicket(input: Record<string, unknown>, createdBy: st
   const opsOwnerEmail = opsAssociates.length ? opsAssociates[assignedCount % opsAssociates.length].email : undefined;
   const date = new Date().toISOString();
   const id = `WW-${date.slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
+  const reference = `WW-${date.slice(2, 10).replaceAll("-", "")}-${randomBytes(2).toString("hex").toUpperCase()}`;
   const studentId = `WW-STU-${date.slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
   const activity: TicketActivity[] = [{ id: randomBytes(5).toString("hex"), type: "submitted", body: "Sale submitted", createdAt: date, actor: createdBy }];
   if (opsOwnerEmail) activity.push({ id: randomBytes(5).toString("hex"), type: "assignment", body: `Assigned to Operations Associate ${opsOwnerEmail}`, createdAt: date, actor: createdBy });
-  const ticket: Ticket = { ...sale, id, studentId, status: "submitted", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", comments: [], activity, communications: [] };
+  const ticket: Ticket = { ...sale, id, reference, studentId, status: "submitted", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", comments: [], activity, communications: [] };
   const sql = database();
   if (sql) {
     await sql`INSERT INTO tickets (id, student_id, status, created_at, email, phone, sales_owner_email, ops_owner_email, payment_id, payload) VALUES (${ticket.id}, ${ticket.studentId}, ${ticket.status}, ${ticket.createdAt}, ${ticket.email}, ${ticket.phone}, ${ticket.salesOwnerEmail}, ${ticket.opsOwnerEmail || null}, ${ticket.paymentId || null}, ${JSON.stringify(ticket)}::jsonb)`;
+    await notifyOperations(ticket);
     return ticket;
   }
   // ponytail: local files remain only for offline development; deployed environments must set DATABASE_URL.
   await mkdir(`${process.cwd()}/.data`, { recursive: true });
   await writeFile(ticketsFile, JSON.stringify([ticket, ...tickets], null, 2), { mode: 0o600 });
+  await notifyOperations(ticket);
   return ticket;
+}
+
+async function notifyOperations(ticket: Ticket) {
+  try {
+    const messageId = await sendZohoEmail({
+      toAddress: "operations@wrench-wise.com",
+      subject: `New sale ticket ${ticket.reference}`,
+      bodyHtml: `<p>A new closed sale was submitted.</p><p><strong>${ticket.reference}</strong> — ${ticket.studentName}<br/>${ticket.email}<br/>${ticket.program}</p>`,
+      files: [],
+    });
+    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: "Operations mailbox notified", createdAt: new Date().toISOString(), actor: ticket.createdBy });
+    ticket.communications.push({ id: randomBytes(5).toString("hex"), direction: "outbound", status: "sent", toAddress: "operations@wrench-wise.com", subject: `New sale ticket ${ticket.reference}`, bodyHtml: "", bodyText: "New sale ticket notification", attachmentNames: [], createdAt: new Date().toISOString(), actor: ticket.createdBy, externalMessageId: messageId });
+  } catch {
+    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: "Operations mailbox notification pending", createdAt: new Date().toISOString(), actor: ticket.createdBy });
+  }
+  await saveTicket(ticket);
 }
 
 export async function listTickets() {
@@ -156,10 +177,13 @@ export async function getTicket(id: string) {
 }
 
 export function canViewTicket(ticket: Ticket, user: LocalUser) {
-  if (["admin", "sales_manager", "ops_manager", "operations", "management"].includes(user.role)) return true;
+  return ["admin", "sales_manager", "sales_associate", "ops_manager", "ops_associate", "sales", "operations", "management"].includes(user.role);
+}
+
+export function canCommentTicket(ticket: Ticket, user: LocalUser) {
+  if (["admin", "sales_manager", "ops_manager", "operations"].includes(user.role)) return true;
   if (user.role === "sales_associate" || user.role === "sales") return ticket.salesOwnerEmail === user.email;
-  if (user.role === "ops_associate") return ticket.opsOwnerEmail === user.email;
-  return false;
+  return user.role === "ops_associate" && ticket.opsOwnerEmail === user.email;
 }
 
 export function canManageTicketCommunication(ticket: Ticket, user: LocalUser) {
@@ -214,7 +238,7 @@ export async function addComment(id: string, body: string, user: LocalUser) {
   if (user.role === "management") throw new Error("Management access is read-only.");
   const tickets = await readTickets();
   const ticket = tickets.find((item) => item.id === id);
-  if (!ticket || !canViewTicket(ticket, user)) throw new Error("You do not have access to this ticket.");
+  if (!ticket || !canCommentTicket(ticket, user)) throw new Error("You can only comment on tickets assigned to you.");
   const cleanBody = body.trim();
   if (!cleanBody) throw new Error("Comment cannot be empty.");
   const now = new Date().toISOString();
@@ -227,5 +251,5 @@ export async function searchTickets(query: string, user: LocalUser) {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
   const phoneNeedle = needle.replace(/\D/g, "");
-  return (await readTickets()).filter((ticket) => canViewTicket(ticket, user) && (ticket.studentId.toLowerCase().includes(needle) || ticket.studentName.toLowerCase().includes(needle) || ticket.email.toLowerCase().includes(needle) || (phoneNeedle.length > 0 && ticket.phone.replace(/\D/g, "").includes(phoneNeedle))));
+  return (await readTickets()).filter((ticket) => canViewTicket(ticket, user) && (ticket.reference.toLowerCase().includes(needle) || ticket.id.toLowerCase().includes(needle) || ticket.studentId.toLowerCase().includes(needle) || ticket.studentName.toLowerCase().includes(needle) || ticket.email.toLowerCase().includes(needle) || (phoneNeedle.length > 0 && ticket.phone.replace(/\D/g, "").includes(phoneNeedle))));
 }

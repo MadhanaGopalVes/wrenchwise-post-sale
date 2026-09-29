@@ -8,7 +8,7 @@ import { createTicket } from "@/lib/tickets";
 
 export async function submitSale(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
-  if (!user || !["admin", "operations", "sales"].includes(user.role)) redirect("/login?error=unauthorized");
+  if (!user || !["admin", "operations", "sales", "sales_manager", "sales_associate"].includes(user.role)) redirect("/login?error=unauthorized");
   let ticket;
   try {
     ticket = await createTicket(Object.fromEntries(formData.entries()), user.email);

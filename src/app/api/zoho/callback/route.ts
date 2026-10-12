@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
+import { markZohoConnected } from "@/lib/auth";
 import { finishZohoConnection } from "@/lib/zoho";
 
 export async function GET(request: NextRequest) {
@@ -10,11 +11,14 @@ export async function GET(request: NextRequest) {
   const finish = (path: string) => {
     const response = NextResponse.redirect(new URL(path, request.url));
     response.cookies.delete("ww_zoho_state");
+    response.cookies.delete("ww_zoho_user");
     return response;
   };
   if (!code || !state || !savedState || state !== savedState) return finish("/dashboard?zohoError=verification");
   try {
-    await finishZohoConnection(code);
+    const userEmail = (await cookies()).get("ww_zoho_user")?.value;
+    await finishZohoConnection(code, userEmail);
+    if (userEmail) await markZohoConnected(userEmail);
     return finish("/dashboard?zoho=connected");
   } catch (error) {
     return finish(`/dashboard?zohoError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to connect Zoho Mail.")}`);

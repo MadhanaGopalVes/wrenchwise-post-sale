@@ -19,7 +19,7 @@ npm run build
 
 Use `/setup` once. It creates the local Operations administrator without email links or external authentication. The setup route is disabled after the first account is created.
 
-For the deployed environment, set the private `DATABASE_URL` from Neon and run `npm run migrate:neon` once. The migration copies the local users, tickets, comments, activity, and email drafts to Neon; it is idempotent and does not delete the local recovery files. Never put `DATABASE_URL` in a `NEXT_PUBLIC_` variable.
+For the deployed environment, set the private `DATABASE_URL` from Neon and run `npm run migrate:neon`. The migration is schema-only by default and never copies local test data. Use `IMPORT_LOCAL_DATA=true npm run migrate:neon` only for an intentional local recovery import. Never put `DATABASE_URL` in a `NEXT_PUBLIC_` variable.
 
 ## Stage 2 sales intake
 
@@ -30,7 +30,17 @@ For the deployed environment, set the private `DATABASE_URL` from Neon and run `
 
 ## Team access
 
-Administrators use `/admin/users` to create the single Sales Manager, Sales Associates, single Operations Manager, Operations Associates, or Management accounts. Associates must be linked to their manager. New tickets are assigned to Operations Associates round-robin. Passwords are stored as scrypt hashes in the local auth file.
+Administrators use `/admin/users` to invite, edit, or remove access for the single Sales Manager, Sales Associates, single Operations Manager, Operations Associates, or Management accounts. Associates must be linked to their manager. Removing access deactivates login and preserves ticket history. New tickets are assigned to active Operations Associates round-robin. Passwords are stored as scrypt hashes.
+
+## Program batches
+
+Administrators use `/admin/batches` to create or archive a batch under one of the five approved programs. Operations selects from active batches filtered to the ticket's program inside the onboarding workspace.
+
+## TrainerCentral integration boundary
+
+TrainerCentral requires a separate OAuth connection from Zoho Mail. Use an India-region server-based OAuth client, request only the documented course and learner scopes, and keep the client secret and refresh token server-side. Email is the learner matching key.
+
+The official API can create a draft course shell, look up a learner by email, invite a learner to a course, and verify course membership. It does not publish endpoints for cloning an existing course, assigning trainers, publishing the course, or creating Groups. Do not mark a newly created batch course as ready until those manual setup items are confirmed. The audited source record is in `docs/integrations/extract-trainercentral.com.md`.
 
 ## Zoho communication stage
 

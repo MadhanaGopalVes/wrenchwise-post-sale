@@ -2,6 +2,20 @@
 
 ## 2026-10-12
 
+- Completed the TrainerCentral public-API review and documented the supported course-shell, email-based learner matching, invitation, and membership-verification contract plus the missing clone/trainer/publish/group endpoints.
+- Made the Neon migration schema-only by default so production migration cannot import local test users or tickets accidentally.
+- Removed the duplicate Onboarding dashboard card; onboarding remains inside each Operations ticket where its context and audit activity belong.
+- Added Administrator batch management with program-filtered Online/Offline and Morning/Evening assignments.
+- Added safe team-member editing and access removal while preserving historical ticket ownership.
+- Reworked the Operations queue into a cleaner status, contact, owner, and date layout.
+
+- Replaced admin-created team passwords with secure 48-hour setup invitations and resend links.
+- Added a mandatory per-user Zoho connection gate for managers and associates while preserving the shared Operations mailbox sender.
+
+- Added the Operations onboarding workspace with call outcome, follow-up attempts, batch assignment, future-batch hold, clarity blocker, notes, derived status, and append-only activity.
+
+## 2026-10-12
+
 - Added server-enforced ticket statuses: New, Onboarded, Future Onboarding, and Pending Clarity, with append-only status activity and Operations-only updates.
 - Applied the approved role matrix to dashboard modules and Sales intake: Sales roles get intake/queue/search; Operations roles get Operations modules; Operations Associates do not get Collections or Team Access.
 

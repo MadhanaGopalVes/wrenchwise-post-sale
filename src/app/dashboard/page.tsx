@@ -17,7 +17,7 @@ const modules = [
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ zoho?: string; zohoError?: string }> }) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   if (!user) redirect("/login");
-  const visibleModules = user.role === "sales_associate" || user.role === "sales" ? modules.filter(([name]) => ["Sales intake", "Common search"].includes(name)) : user.role === "ops_associate" ? modules.filter(([name]) => ["Operations queue", "Common search"].includes(name)) : user.role === "sales_manager" ? modules.filter(([name]) => ["Sales intake", "Operations queue", "Common search"].includes(name)) : modules;
+  const visibleModules = user.role === "admin" || user.role === "management" ? modules : user.role === "ops_manager" || user.role === "operations" ? modules.filter(([name]) => ["Operations queue", "Onboarding", "TrainerCentral", "Collections", "Common search"].includes(name)) : user.role === "ops_associate" ? modules.filter(([name]) => ["Operations queue", "Onboarding", "TrainerCentral", "Common search"].includes(name)) : user.role === "sales_manager" ? modules.filter(([name]) => ["Sales intake", "Operations queue", "Collections", "Common search"].includes(name)) : modules.filter(([name]) => ["Sales intake", "Operations queue", "Common search"].includes(name));
   const { zoho, zohoError } = await searchParams;
   return (
     <main className="shell"><header className="topbar">

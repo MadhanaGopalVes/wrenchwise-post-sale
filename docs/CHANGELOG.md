@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-12
+
+- Added server-enforced ticket statuses: New, Onboarded, Future Onboarding, and Pending Clarity, with append-only status activity and Operations-only updates.
+- Applied the approved role matrix to dashboard modules and Sales intake: Sales roles get intake/queue/search; Operations roles get Operations modules; Operations Associates do not get Collections or Team Access.
+
 ## 2026-09-23
 
 - Added shared read-only ticket visibility for Sales and Operations, partial-match search across all tickets, short ticket references, and Operations mailbox notifications for every submitted sale.

@@ -45,6 +45,8 @@ Sales Associates can see their submitted records, add comments, and view shared 
 
 Assign an Operations owner, track status, maintain a checklist, record calls and follow-ups, show the next action, and expose exceptions.
 
+Ticket statuses are `New` (created and assigned), `Onboarded` (onboarding complete and batch assigned), `Future Onboarding` (learner held for a later batch), and `Pending Clarity` (Sales or customer clarification required). Only Operations and Administrators can change status; Operations Associates can change assigned tickets only.
+
 Operations Associates receive new tickets in round-robin order. The Operations Manager sees every ticket. Sale fields are immutable after submission; comments and activity remain append-only.
 
 ### TrainerCentral
@@ -64,6 +66,10 @@ Record manual ledger entries with amount, date, payment ID, method, month, notes
 ### Visibility
 
 Provide common partial-match search by student name, email, phone number, Student ID, or short ticket reference; filters, role-appropriate dashboards, exports, exception queues, and complete audit history.
+
+Sales Manager workspace contains Sales intake, queue view, Collections, and Common Search. Sales Associate has Sales intake, queue view, and Common Search. Operations Manager has all Operations modules except Team Access. Operations Associate has Operations, Onboarding, TrainerCentral, and Common Search, without Team Access or Collections. Administrator retains full access.
+
+All authenticated team roles can view tickets and search customers by ticket reference, email, phone, name, or Student ID. Ticket status edits are restricted to Administrators and the Operations Manager for any ticket, and the Operations Associate for tickets assigned to that associate.
 
 ## Included scope
 

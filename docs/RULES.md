@@ -10,25 +10,33 @@
 
 ## Ticket lifecycle
 
-Default path:
+Status values:
 
-`Submitted -> New -> Assigned -> Onboarding Scheduled -> Onboarding In Progress -> Onboarding Completed -> LMS Provisioning -> Active -> Completed`
+- `New`: ticket created and assigned to an Operations Agent.
+- `Onboarded`: onboarding activity is complete and the learner is assigned to a batch.
+- `Future Onboarding`: learner is onboarded but held for a future batch.
+- `Pending Clarity`: Sales clarification, a misleading commitment, or a customer bottleneck must be resolved.
 
 Exceptions include validation required, awaiting student, awaiting Sales, on hold, LMS failed, email failed, and cancelled.
 
 1. Each open ticket has an Operations owner and next action.
-2. Status changes record actor and time.
-3. Payment, onboarding, ticket, and LMS states remain independent.
-4. Required onboarding items must be complete before LMS activation.
+2. Only Administrators and Operations users may change status; Operations Agents may change only their assigned tickets.
+3. Status changes record actor and time in append-only activity.
+4. Payment, onboarding, ticket, and LMS states remain independent.
+5. Required onboarding items must be complete before LMS activation.
 
 ## Access
 
 1. Administrators create team accounts and assign roles server-side.
 2. There is at most one Sales Manager and one Operations Manager.
 3. Sales Associates must report to the Sales Manager; Operations Associates must report to the Operations Manager.
-4. Sales Associates can see only their own tickets; Sales Managers can see all Sales tickets.
-5. Operations Associates can see only tickets assigned to them; Operations Managers can see every ticket.
-6. Management access is read-only by product policy; write actions must be enforced when management features are added.
+4. Sales Managers have Sales intake, Operations queue view, Collections, and Common Search; they have no Team Access, Onboarding, or TrainerCentral access. Sales Associates have Sales intake, Operations queue view, and Common Search only.
+5. Operations Managers have Operations, TrainerCentral, Onboarding, Collections, and Common Search access, but no Team Access.
+6. Operations Associates have Operations, TrainerCentral, Onboarding, and Common Search access, but no Team Access or Collections access.
+7. Management access is read-only by product policy; write actions must be enforced when management features are added.
+
+8. All authenticated team roles may view tickets and use Common Search by ticket reference, email, phone number, name, or Student ID.
+9. Ticket status edits are limited to Administrators and the Operations Manager for all tickets, and the Operations Associate for assigned tickets.
 
 ## Shared ticket
 

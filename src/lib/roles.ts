@@ -14,3 +14,7 @@ export function labelForRole(role: Role): string {
   };
   return labels[role];
 }
+
+export function canSubmitSales(role: Role) {
+  return ["admin", "sales_manager", "sales_associate", "sales"].includes(role);
+}

@@ -8,9 +8,9 @@ import { sendZohoEmail } from "./zoho.ts";
 
 const ticketsFile = `${process.cwd()}/.data/tickets.json`;
 
-export type TicketStatus = "submitted";
+export type TicketStatus = "new" | "onboarded" | "future_onboarding" | "pending_clarity";
 export type TicketComment = { id: string; body: string; createdAt: string; createdBy: string; createdByRole: LocalUser["role"] };
-export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication"; body: string; createdAt: string; actor: string };
+export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status"; body: string; createdAt: string; actor: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sent" | "received" | "failed"; toAddress: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string };
 
 export type Ticket = {
@@ -48,6 +48,7 @@ function normaliseTicket(ticket: Ticket) {
   const programFeePaise = ticket.programFeePaise ?? program?.feePaise ?? ticket.agreedPricePaise;
   return {
     ...ticket,
+    status: ticket.status === ("submitted" as TicketStatus) ? "new" : ticket.status,
     reference: ticket.reference ?? `WW-${ticket.id.replace(/^WW-/, "").slice(0, 6)}-${ticket.id.slice(-4)}`,
     studentId: ticket.studentId ?? `LEGACY-${ticket.id}`,
     salesOwnerEmail: ticket.salesOwnerEmail ?? ticket.createdBy,
@@ -138,7 +139,7 @@ export async function createTicket(input: Record<string, unknown>, createdBy: st
   const studentId = `WW-STU-${date.slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
   const activity: TicketActivity[] = [{ id: randomBytes(5).toString("hex"), type: "submitted", body: "Sale submitted", createdAt: date, actor: createdBy }];
   if (opsOwnerEmail) activity.push({ id: randomBytes(5).toString("hex"), type: "assignment", body: `Assigned to Operations Associate ${opsOwnerEmail}`, createdAt: date, actor: createdBy });
-  const ticket: Ticket = { ...sale, id, reference, studentId, status: "submitted", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", comments: [], activity, communications: [] };
+  const ticket: Ticket = { ...sale, id, reference, studentId, status: "new", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", comments: [], activity, communications: [] };
   const sql = database();
   if (sql) {
     await sql`INSERT INTO tickets (id, student_id, status, created_at, email, phone, sales_owner_email, ops_owner_email, payment_id, payload) VALUES (${ticket.id}, ${ticket.studentId}, ${ticket.status}, ${ticket.createdAt}, ${ticket.email}, ${ticket.phone}, ${ticket.salesOwnerEmail}, ${ticket.opsOwnerEmail || null}, ${ticket.paymentId || null}, ${JSON.stringify(ticket)}::jsonb)`;
@@ -174,6 +175,25 @@ export async function listTickets() {
 
 export async function getTicket(id: string) {
   return (await readTickets()).find((item) => item.id === id) ?? null;
+}
+
+const statusLabels: Record<TicketStatus, string> = { new: "New", onboarded: "Onboarded", future_onboarding: "Future Onboarding", pending_clarity: "Pending Clarity" };
+
+export function ticketStatusLabel(status: TicketStatus) { return statusLabels[status]; }
+
+export async function updateTicketStatus(id: string, status: TicketStatus, user: LocalUser) {
+  if (!["admin", "ops_manager", "ops_associate", "operations"].includes(user.role)) throw new Error("Only Operations can update ticket status.");
+  const tickets = await readTickets();
+  const ticket = tickets.find((item) => item.id === id);
+  if (!ticket) throw new Error("Ticket not found.");
+  if (user.role === "ops_associate" && ticket.opsOwnerEmail !== user.email) throw new Error("You can only update tickets assigned to you.");
+  if (ticket.status === status) return;
+  const nextAction: Record<TicketStatus, string> = { new: "Validate sale details", onboarded: "Monitor learner progress", future_onboarding: "Confirm future batch allocation", pending_clarity: "Resolve sales or customer clarification" };
+  const now = new Date().toISOString();
+  ticket.status = status;
+  ticket.nextAction = nextAction[status];
+  ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "status", body: `Status changed to ${statusLabels[status]}`, createdAt: now, actor: user.email });
+  await saveTicket(ticket);
 }
 
 export function canViewTicket(ticket: Ticket, user: LocalUser) {

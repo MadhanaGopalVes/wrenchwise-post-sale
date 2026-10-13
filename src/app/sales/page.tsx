@@ -1,24 +1,16 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { SaleForm } from "@/app/sales/SaleForm";
 import { readSession } from "@/lib/auth";
-import { canSubmitSales } from "@/lib/roles";
+import { searchTickets } from "@/lib/tickets";
 
-type SalesPageProps = { searchParams: Promise<{ error?: string }> };
+type SearchPageProps = { searchParams: Promise<{ q?: string }> };
 
-export default async function SalesPage({ searchParams }: SalesPageProps) {
+export default async function SearchPage({ searchParams }: SearchPageProps) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   if (!user) redirect("/login");
-  if (!canSubmitSales(user.role)) redirect("/dashboard");
-  const { error } = await searchParams;
-  return (
-    <main className="shell">
-      <header className="topbar"><div><p className="eyebrow">Sales intake</p><h1>Submit a closed sale</h1><p className="muted">A structured submission creates an Operations ticket immediately.</p></div><a className="button secondary" href="/dashboard">Back to dashboard</a></header>
-      <section className="card formCard">
-        {error && <p className="error">{error}</p>}
-        <SaleForm />
-      </section>
-    </main>
-  );
+  if (user.role !== "admin" && !user.zohoConnectedAt) redirect("/dashboard?zohoRequired=1");
+  const { q = "" } = await searchParams;
+  const results = await searchTickets(q, user);
+  return <main className="shell"><header className="topbar"><div><p className="eyebrow">Common search</p><h1>Find a customer</h1><p className="muted">Search across every ticket by any part of the name, email, phone, Student ID, or short ticket reference. Results are view-only unless your role owns the work.</p></div><a className="button secondary" href="/dashboard">Back to dashboard</a></header><section className="card formCard"><form method="get"><label>Search<input name="q" defaultValue={q} placeholder="2+ letters, phone, ID, or WW-..." autoFocus /></label><button type="submit">Search</button></form></section>{q && <section className="ticketList searchResults">{results.length ? results.map((ticket) => <a className="card ticketRow" href={`/tickets/${ticket.id}`} key={ticket.id}><div><span className="ticketId">{ticket.reference} · {ticket.studentId}</span><h2>{ticket.studentName}</h2><p className="muted">{ticket.email} · {ticket.phone}</p></div><div className="ticketMeta"><strong>{ticket.program}</strong><span>{ticket.opsOwnerEmail || "Unassigned"}</span></div></a>) : <section className="card empty"><h2>No matching customer</h2><p className="muted">Try two or more letters, part of a name/email, phone number, Student ID, or ticket reference.</p></section>}</section>}</main>;
 }

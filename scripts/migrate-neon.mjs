@@ -20,8 +20,16 @@ await sql`CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`;
-await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_sales_manager ON users(role) WHERE role = 'sales_manager'`;
-await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_ops_manager ON users(role) WHERE role = 'ops_manager'`;
+await sql`ALTER TABLE users ALTER COLUMN salt DROP NOT NULL`;
+await sql`ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`;
+await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_token_hash TEXT`;
+await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_expires_at TIMESTAMPTZ`;
+await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS zoho_connected_at TIMESTAMPTZ`;
+await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true`;
+await sql`DROP INDEX IF EXISTS one_sales_manager`;
+await sql`DROP INDEX IF EXISTS one_ops_manager`;
+await sql`CREATE UNIQUE INDEX one_sales_manager ON users(role) WHERE role = 'sales_manager' AND active = true`;
+await sql`CREATE UNIQUE INDEX one_ops_manager ON users(role) WHERE role = 'ops_manager' AND active = true`;
 await sql`CREATE TABLE IF NOT EXISTS tickets (
   id TEXT PRIMARY KEY,
   student_id TEXT NOT NULL UNIQUE,
@@ -42,18 +50,31 @@ await sql`CREATE TABLE IF NOT EXISTS zoho_connection (
   account_id TEXT NOT NULL,
   connected_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`;
+await sql`CREATE TABLE IF NOT EXISTS batches (
+  id TEXT PRIMARY KEY,
+  program_key TEXT NOT NULL,
+  name TEXT NOT NULL,
+  mode TEXT NOT NULL CHECK (mode IN ('online', 'offline')),
+  schedule TEXT NOT NULL CHECK (schedule IN ('morning', 'evening')),
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_batch_name_per_program ON batches(program_key, lower(name))`;
 
+const importLocalData = process.env.IMPORT_LOCAL_DATA === "true";
 let users = [];
 let sessionSecret = "";
-try {
-  const auth = JSON.parse(await readFile(`${root}/.data/auth.json`, "utf8"));
-  users = auth.users ?? [auth];
-  sessionSecret = auth.sessionSecret;
-} catch {}
+if (importLocalData) {
+  try {
+    const auth = JSON.parse(await readFile(`${root}/.data/auth.json`, "utf8"));
+    users = auth.users ?? [auth];
+    sessionSecret = auth.sessionSecret;
+  } catch {}
+}
 
 for (const user of users) {
-  await sql`INSERT INTO users (email, full_name, role, manager_email, salt, password_hash)
-    VALUES (${user.email}, ${user.fullName}, ${user.role}, null, ${user.salt}, ${user.passwordHash})
+  await sql`INSERT INTO users (email, full_name, role, manager_email, salt, password_hash, invite_token_hash, invite_expires_at)
+    VALUES (${user.email}, ${user.fullName}, ${user.role}, null, ${user.salt ?? null}, ${user.passwordHash ?? null}, ${user.inviteTokenHash ?? null}, ${user.inviteExpiresAt ?? null})
     ON CONFLICT (email) DO NOTHING`;
 }
 for (const user of users) {
@@ -64,7 +85,9 @@ if (sessionSecret) {
 }
 
 let tickets = [];
-try { tickets = JSON.parse(await readFile(`${root}/.data/tickets.json`, "utf8")); } catch {}
+if (importLocalData) {
+  try { tickets = JSON.parse(await readFile(`${root}/.data/tickets.json`, "utf8")); } catch {}
+}
 for (const ticket of tickets) {
   const studentId = ticket.studentId ?? `LEGACY-${ticket.id}`;
   const salesOwnerEmail = ticket.salesOwnerEmail ?? ticket.createdBy;
@@ -73,4 +96,4 @@ for (const ticket of tickets) {
     ON CONFLICT (id) DO NOTHING`;
 }
 
-console.log(`Neon migration complete: ${users.length} users and ${tickets.length} tickets copied.`);
+console.log(`Neon schema migration complete${importLocalData ? `: ${users.length} users and ${tickets.length} tickets copied` : "; local data import skipped"}.`);

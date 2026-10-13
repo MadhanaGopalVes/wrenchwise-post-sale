@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseSale } from "../src/lib/tickets.ts";
+import { deriveOnboardingStatus, parseSale } from "../src/lib/tickets.ts";
 
 test("sales intake stores rupee amounts as paise", () => {
   const sale = parseSale({
@@ -17,4 +17,11 @@ test("sales intake stores rupee amounts as paise", () => {
 
 test("sales intake rejects incomplete trust-boundary input", () => {
   assert.throws(() => parseSale({ email: "valid@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "10000" }), /Student name is required/);
+});
+
+test("onboarding details derive the requested ticket statuses", () => {
+  assert.equal(deriveOnboardingStatus({ callCompleted: false, batchAssignment: "", futureBatch: false, clarityRequired: false }), "new");
+  assert.equal(deriveOnboardingStatus({ callCompleted: true, batchAssignment: "Batch 12", futureBatch: false, clarityRequired: false }), "onboarded");
+  assert.equal(deriveOnboardingStatus({ callCompleted: true, batchAssignment: "", futureBatch: true, clarityRequired: false }), "future_onboarding");
+  assert.equal(deriveOnboardingStatus({ callCompleted: true, batchAssignment: "", futureBatch: false, clarityRequired: true }), "pending_clarity");
 });

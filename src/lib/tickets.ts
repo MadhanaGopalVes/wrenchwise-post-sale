@@ -2,15 +2,17 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 import { listUsers, type LocalUser } from "./auth.ts";
+import { listBatches } from "./batches.ts";
 import { database } from "./database.ts";
-import { getProgram, programs } from "./programs.ts";
+import { getProgram, programs, resolveProgramKey } from "./programs.ts";
 import { sendZohoEmail } from "./zoho.ts";
 
 const ticketsFile = `${process.cwd()}/.data/tickets.json`;
 
 export type TicketStatus = "new" | "onboarded" | "future_onboarding" | "pending_clarity";
 export type TicketComment = { id: string; body: string; createdAt: string; createdBy: string; createdByRole: LocalUser["role"] };
-export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status"; body: string; createdAt: string; actor: string };
+export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status" | "onboarding"; body: string; createdAt: string; actor: string };
+export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sent" | "received" | "failed"; toAddress: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string };
 
 export type Ticket = {
@@ -38,13 +40,15 @@ export type Ticket = {
   batchTiming: string;
   prerequisiteConfirmation: string;
   nextAction: string;
+  onboarding: TicketOnboarding;
   comments: TicketComment[];
   activity: TicketActivity[];
   communications: TicketCommunication[];
 };
 
 function normaliseTicket(ticket: Ticket) {
-  const program = ticket.programKey ? getProgram(ticket.programKey) : programs.find((item) => item.name === ticket.program);
+  const programKey = resolveProgramKey(ticket.programKey, ticket.program);
+  const program = getProgram(programKey) ?? programs.find((item) => item.name === ticket.program);
   const programFeePaise = ticket.programFeePaise ?? program?.feePaise ?? ticket.agreedPricePaise;
   return {
     ...ticket,
@@ -52,12 +56,13 @@ function normaliseTicket(ticket: Ticket) {
     reference: ticket.reference ?? `WW-${ticket.id.replace(/^WW-/, "").slice(0, 6)}-${ticket.id.slice(-4)}`,
     studentId: ticket.studentId ?? `LEGACY-${ticket.id}`,
     salesOwnerEmail: ticket.salesOwnerEmail ?? ticket.createdBy,
-    programKey: ticket.programKey ?? program?.key ?? "legacy",
+    programKey,
     programFeePaise,
     discountPaise: ticket.discountPaise ?? Math.max(0, programFeePaise - ticket.agreedPricePaise),
     comments: ticket.comments ?? [],
     activity: ticket.activity ?? [{ id: `legacy-${ticket.id}`, type: "submitted" as const, body: "Sale submitted", createdAt: ticket.createdAt, actor: ticket.createdBy }],
     communications: ticket.communications ?? [],
+    onboarding: ticket.onboarding ? { ...ticket.onboarding, batchId: ticket.onboarding.batchId ?? "" } : { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" },
   };
 }
 
@@ -139,7 +144,7 @@ export async function createTicket(input: Record<string, unknown>, createdBy: st
   const studentId = `WW-STU-${date.slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
   const activity: TicketActivity[] = [{ id: randomBytes(5).toString("hex"), type: "submitted", body: "Sale submitted", createdAt: date, actor: createdBy }];
   if (opsOwnerEmail) activity.push({ id: randomBytes(5).toString("hex"), type: "assignment", body: `Assigned to Operations Associate ${opsOwnerEmail}`, createdAt: date, actor: createdBy });
-  const ticket: Ticket = { ...sale, id, reference, studentId, status: "new", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", comments: [], activity, communications: [] };
+  const ticket: Ticket = { ...sale, id, reference, studentId, status: "new", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", comments: [], activity, communications: [], onboarding: { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" } };
   const sql = database();
   if (sql) {
     await sql`INSERT INTO tickets (id, student_id, status, created_at, email, phone, sales_owner_email, ops_owner_email, payment_id, payload) VALUES (${ticket.id}, ${ticket.studentId}, ${ticket.status}, ${ticket.createdAt}, ${ticket.email}, ${ticket.phone}, ${ticket.salesOwnerEmail}, ${ticket.opsOwnerEmail || null}, ${ticket.paymentId || null}, ${JSON.stringify(ticket)}::jsonb)`;
@@ -177,6 +182,20 @@ export async function getTicket(id: string) {
   return (await readTickets()).find((item) => item.id === id) ?? null;
 }
 
+export async function reassignOpsTicketsForRemoval(email: string, actor: string) {
+  const from = email.toLowerCase();
+  const tickets = await readTickets();
+  const assigned = tickets.filter((ticket) => ticket.opsOwnerEmail === from);
+  if (!assigned.length) return;
+  const replacement = (await listUsers()).find((user) => user.role === "ops_associate" && user.email !== from);
+  if (!replacement) throw new Error("Create another Operations Associate before removing this user because tickets are assigned to them.");
+  for (const ticket of assigned) {
+    ticket.opsOwnerEmail = replacement.email;
+    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "assignment", body: `Reassigned to Operations Associate ${replacement.email}`, createdAt: new Date().toISOString(), actor });
+    await saveTicket(ticket);
+  }
+}
+
 const statusLabels: Record<TicketStatus, string> = { new: "New", onboarded: "Onboarded", future_onboarding: "Future Onboarding", pending_clarity: "Pending Clarity" };
 
 export function ticketStatusLabel(status: TicketStatus) { return statusLabels[status]; }
@@ -193,6 +212,36 @@ export async function updateTicketStatus(id: string, status: TicketStatus, user:
   ticket.status = status;
   ticket.nextAction = nextAction[status];
   ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "status", body: `Status changed to ${statusLabels[status]}`, createdAt: now, actor: user.email });
+  await saveTicket(ticket);
+}
+
+export function deriveOnboardingStatus(input: Pick<TicketOnboarding, "callCompleted" | "batchAssignment" | "futureBatch" | "clarityRequired">): TicketStatus {
+  if (input.clarityRequired) return "pending_clarity";
+  if (input.callCompleted && input.futureBatch) return "future_onboarding";
+  if (input.callCompleted && input.batchAssignment.trim()) return "onboarded";
+  return "new";
+}
+
+export async function updateOnboarding(id: string, input: Omit<TicketOnboarding, "updatedAt" | "updatedBy">, user: LocalUser) {
+  if (!["admin", "ops_manager", "ops_associate", "operations"].includes(user.role)) throw new Error("Only Operations can update onboarding.");
+  const tickets = await readTickets();
+  const ticket = tickets.find((item) => item.id === id);
+  if (!ticket) throw new Error("Ticket not found.");
+  if (user.role === "ops_associate" && ticket.opsOwnerEmail !== user.email) throw new Error("You can only update onboarding for tickets assigned to you.");
+  const batch = input.batchId ? (await listBatches(ticket.programKey)).find((item) => item.id === input.batchId) : undefined;
+  if (input.batchId && !batch && input.batchId !== ticket.onboarding.batchId) throw new Error("Select an available batch for this program.");
+  input.batchAssignment = batch ? `${batch.name} · ${batch.mode === "online" ? "Online" : "Offline"} · ${batch.schedule === "morning" ? "Morning" : "Evening"}` : input.batchId === ticket.onboarding.batchId ? ticket.onboarding.batchAssignment : "";
+  if (!Number.isInteger(input.followUpAttempts) || input.followUpAttempts < 0 || input.followUpAttempts > 100) throw new Error("Follow-up attempts must be between 0 and 100.");
+  if (input.batchAssignment.length > 200 || input.callOutcome.length > 500 || input.notes.length > 5_000) throw new Error("Onboarding details are too long.");
+  const now = new Date().toISOString();
+  const nextStatus = deriveOnboardingStatus(input);
+  ticket.onboarding = { ...input, updatedAt: now, updatedBy: user.email };
+  ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "onboarding", body: `Onboarding updated: ${input.callCompleted ? "call completed" : "call pending"}${input.batchAssignment ? ` · batch ${input.batchAssignment}` : ""}`, createdAt: now, actor: user.email });
+  if (ticket.status !== nextStatus) {
+    ticket.status = nextStatus;
+    ticket.nextAction = nextStatus === "onboarded" ? "Monitor learner progress" : nextStatus === "future_onboarding" ? "Confirm future batch allocation" : nextStatus === "pending_clarity" ? "Resolve sales or customer clarification" : "Validate sale details";
+    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "status", body: `Status changed to ${statusLabels[nextStatus]}`, createdAt: now, actor: user.email });
+  }
   await saveTicket(ticket);
 }
 

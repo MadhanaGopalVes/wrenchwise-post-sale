@@ -11,3 +11,16 @@ export type Program = (typeof programs)[number];
 export function getProgram(key: string): Program | undefined {
   return programs.find((program) => program.key === key);
 }
+
+const legacyProgramKeys: Record<string, Program["key"]> = {
+  "ai/ml": "aiml",
+  "generative ai": "genai-agentic",
+  "full stack": "full-stack",
+  "software engineering & dsa": "software-engineering-dsa",
+  "computational mechanics": "computational-mechanics",
+};
+
+export function resolveProgramKey(key: string | undefined, name: string) {
+  if (key && getProgram(key)) return key;
+  return programs.find((program) => program.name === name)?.key ?? legacyProgramKeys[name.trim().toLowerCase()] ?? "legacy";
+}

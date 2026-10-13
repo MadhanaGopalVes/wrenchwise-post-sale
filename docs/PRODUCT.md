@@ -45,13 +45,15 @@ Sales Associates can see their submitted records, add comments, and view shared 
 
 Assign an Operations owner, track status, maintain a checklist, record calls and follow-ups, show the next action, and expose exceptions.
 
+The Operations onboarding workspace records call completion and outcome, follow-up attempts, batch assignment, future-batch hold, clarity blockers, and notes. Saving these fields derives the ticket status and appends the change to the activity timeline.
+
 Ticket statuses are `New` (created and assigned), `Onboarded` (onboarding complete and batch assigned), `Future Onboarding` (learner held for a later batch), and `Pending Clarity` (Sales or customer clarification required). Only Operations and Administrators can change status; Operations Associates can change assigned tickets only.
 
 Operations Associates receive new tickets in round-robin order. The Operations Manager sees every ticket. Sale fields are immutable after submission; comments and activity remain append-only.
 
 ### TrainerCentral
 
-Map internal programs to TrainerCentral courses, find or create learners, enroll without duplication, store external identifiers, retry failures, and retrieve available learner information.
+Map internal programs and batches to TrainerCentral courses, match learners by email, invite without duplicate enrollment, store external identifiers, retry failures, and retrieve available learner information. The public create-course API creates a draft shell; a batch is not considered LMS-ready until its course content, trainer, and publication state are confirmed.
 
 ### Communication
 
@@ -70,6 +72,10 @@ Provide common partial-match search by student name, email, phone number, Studen
 Sales Manager workspace contains Sales intake, queue view, Collections, and Common Search. Sales Associate has Sales intake, queue view, and Common Search. Operations Manager has all Operations modules except Team Access. Operations Associate has Operations, Onboarding, TrainerCentral, and Common Search, without Team Access or Collections. Administrator retains full access.
 
 All authenticated team roles can view tickets and search customers by ticket reference, email, phone, name, or Student ID. Ticket status edits are restricted to Administrators and the Operations Manager for any ticket, and the Operations Associate for tickets assigned to that associate.
+
+Team access is invitation-based: administrators enter a name and company email, the Operations mailbox sends a 48-hour password setup link, and the recipient creates their own password. Sales and Operations managers/associates must connect their own Zoho Mail account before any workspace module is unlocked.
+
+Administrators can edit a team member's name, role, and manager. Removing access is a safe deactivation so ticket ownership and audit history remain intact. Administrators also maintain program-specific Online/Offline, Morning/Evening batches; Operations may assign only an active batch belonging to the learner's sold program.
 
 ## Included scope
 

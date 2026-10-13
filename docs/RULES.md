@@ -37,6 +37,16 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 
 8. All authenticated team roles may view tickets and use Common Search by ticket reference, email, phone number, name, or Student ID.
 9. Ticket status edits are limited to Administrators and the Operations Manager for all tickets, and the Operations Associate for assigned tickets.
+10. Team email identities are immutable. Removing access deactivates login while preserving ticket and activity ownership.
+11. Managers with active direct reports cannot be removed or moved to another role until the reports are reassigned.
+12. Removing an Operations Associate reassigns owned tickets to another active Operations Associate; removal is blocked when no replacement exists.
+
+## Batches
+
+1. Only Administrators create or archive batches.
+2. Every batch belongs to one approved program and has Online/Offline and Morning/Evening classifications.
+3. Operations can assign only an active batch belonging to the ticket's program.
+4. Archived batches remain visible on historical onboarding records but cannot receive new learners.
 
 ## Shared ticket
 
@@ -48,9 +58,11 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 ## TrainerCentral
 
 1. A program must have a course mapping before activation.
-2. Existing learners and enrollments are checked before creation.
-3. The login email is triggered only after successful enrollment.
-4. Failures preserve the internal record and produce a retryable exception.
+2. Student email is the canonical TrainerCentral matching key; phone is never used to infer an LMS identity.
+3. Existing learners and course memberships are checked before invitation.
+4. Course creation stores the returned TrainerCentral course ID but remains `Draft setup required` until content, trainer assignment, and publication are confirmed.
+5. The login email is triggered only after successful invitation and membership verification.
+6. Failures preserve the internal record and produce a retryable exception.
 
 ## Communication
 

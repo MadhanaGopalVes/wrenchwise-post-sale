@@ -1,0 +1,50 @@
+schema_version: 1
+meta:
+  item_id: trainercentral.com
+  as_of: '2026-10-12'
+  revision: 1
+  found_by_angle: a1,a3
+outcome: extracted
+service:
+  id: trainercentral.com
+  id_class: host
+  name: TrainerCentral
+  homepage: https://www.trainercentral.com
+  docs_url: https://help.trainercentral.com/portal/en/kb/articles/api-list
+  category: other
+  direction: bidirectional
+  api_style: rest
+  integration_pattern: synchronous_rest
+  descriptor: none
+  descriptor_url: null
+  auth_scheme: oauth2
+  oauth_flow: authorizationCode
+  http_scheme: null
+  versioning: url
+  rate_limit_documented: undocumented
+  sandbox: null
+  emits_webhooks: false
+  webhook_spec: none
+  webhook_signing: none
+  sdk_purls: []
+  sdk_licenses: []
+  mcp_server: none
+  sdk_downloads: null
+  sdk_downloads_registry: null
+  sdk_downloads_period: null
+  sdk_downloads_as_of: null
+  dependent_repos: null
+  pricing_model: null
+  pricing_as_of: null
+  compliance_gates: []
+  source_authority: first-party
+  capability_tags:
+    - course_creation
+    - course_listing
+    - learner_lookup
+    - learner_invitation
+    - enrollment_verification
+notes:
+  - The published API creates a new draft course shell; it does not document course duplication, trainer assignment, or publishing endpoints as of 2026-10-12.
+  - Learner lookup is documented by email. Phone-based lookup is not documented as of 2026-10-12.
+  - Groups exist in the TrainerCentral interface, but the published API list does not expose group creation or group membership endpoints as of 2026-10-12.

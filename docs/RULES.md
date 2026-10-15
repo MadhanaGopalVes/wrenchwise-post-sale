@@ -10,25 +10,46 @@
 
 ## Ticket lifecycle
 
-Default path:
+Status values:
 
-`Submitted -> New -> Assigned -> Onboarding Scheduled -> Onboarding In Progress -> Onboarding Completed -> LMS Provisioning -> Active -> Completed`
+- `New`: ticket created and assigned to an Operations Agent.
+- `Onboarded`: onboarding activity is complete and the learner is assigned to a batch.
+- `Future Onboarding`: learner is onboarded but held for a future batch.
+- `Pending Clarity`: Sales clarification, a misleading commitment, or a customer bottleneck must be resolved.
 
 Exceptions include validation required, awaiting student, awaiting Sales, on hold, LMS failed, email failed, and cancelled.
 
 1. Each open ticket has an Operations owner and next action.
-2. Status changes record actor and time.
-3. Payment, onboarding, ticket, and LMS states remain independent.
-4. Required onboarding items must be complete before LMS activation.
+2. Only Administrators and Operations users may change status; Operations Agents may change only their assigned tickets.
+3. Status changes record actor and time in append-only activity.
+4. Payment, onboarding, ticket, and LMS states remain independent.
+5. Required onboarding items must be complete before LMS activation.
 
 ## Access
 
 1. Administrators create team accounts and assign roles server-side.
 2. There is at most one Sales Manager and one Operations Manager.
 3. Sales Associates must report to the Sales Manager; Operations Associates must report to the Operations Manager.
-4. Sales Associates can see only their own tickets; Sales Managers can see all Sales tickets.
-5. Operations Associates can see only tickets assigned to them; Operations Managers can see every ticket.
-6. Management access is read-only by product policy; write actions must be enforced when management features are added.
+4. Sales Managers have Sales intake, Operations queue view, Collections, and Common Search; they have no Team Access, Onboarding, or TrainerCentral access. Sales Associates have Sales intake, Operations queue view, and Common Search only.
+5. Operations Managers have Operations, TrainerCentral, Onboarding, Collections, and Common Search access, but no Team Access.
+6. Operations Associates have Operations, TrainerCentral, Onboarding, and Common Search access, but no Team Access or Collections access.
+7. Management access is read-only by product policy; write actions must be enforced when management features are added.
+
+8. All authenticated team roles may view tickets and use Common Search by ticket reference, email, phone number, name, or Student ID.
+9. Ticket status edits are limited to Administrators and the Operations Manager for all tickets, and the Operations Associate for assigned tickets.
+10. Team email identities are immutable. Removing access deactivates login while preserving ticket and activity ownership.
+11. Managers with active direct reports cannot be removed or moved to another role until the reports are reassigned.
+12. Removing an Operations Associate reassigns owned tickets to another active Operations Associate; removal is blocked when no replacement exists.
+
+## Batches
+
+1. Only Administrators create or archive batches.
+2. Every batch belongs to one approved program and has Online/Offline and Morning/Evening classifications.
+3. Operations can assign only an active batch belonging to the ticket's program.
+4. Archived batches remain visible on historical onboarding records but cannot receive new learners.
+5. A batch stores its dates, trainer, college, delivery classification, and TrainerCentral course mapping. Its student list is derived from assigned tickets so learner ownership is not duplicated.
+6. Administrators may map a batch only to a published course from the latest synchronized TrainerCentral catalogue.
+7. The batch trainer is copied from the course's assigned TrainerCentral speaker and is never typed separately in the portal. When the API returns no separate speaker, the academy default `ComputerScience Webinars` is used.
 
 ## Shared ticket
 
@@ -40,9 +61,13 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 ## TrainerCentral
 
 1. A program must have a course mapping before activation.
-2. Existing learners and enrollments are checked before creation.
-3. The login email is triggered only after successful enrollment.
-4. Failures preserve the internal record and produce a retryable exception.
+2. Student email is the canonical TrainerCentral matching key; phone is never used to infer an LMS identity.
+3. Existing learners and course memberships are checked before invitation.
+4. Course creation, trainer assignment, content, and publication remain in TrainerCentral. The portal synchronizes the resulting published course for mapping.
+5. Multiple portal batches may map to the same TrainerCentral course. Portal batches remain separate operational cohorts; they do not create separate LMS batches.
+6. Granting access checks course membership by exact email before inviting, then verifies membership after the invitation.
+7. The login email is triggered only after successful invitation and membership verification.
+8. Failures preserve the internal record and produce a retryable exception.
 
 ## Communication
 
@@ -50,9 +75,15 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 2. Every message records its related student, enrollment, ticket, sender, recipients, subject, time, and result.
 3. Internal notes are excluded from student communication by default.
 4. Only Operations may view email bodies, inbound replies, and attachment metadata; Sales sees a neutral activity event only.
-5. Operations Associates may compose only for their assigned tickets; Operations Managers and Administrators may compose for all tickets.
-6. Until the Zoho OAuth connection is active, email drafts may be saved but never sent.
-7. Outbound attachments are streamed to Zoho, limited to five files of 10 MB each, and are never retained by the portal.
+5. Only the Operations Associate assigned to a ticket may send learner email. Operations Managers and Administrators may read the Operations timeline and reassign ownership, but cannot impersonate an associate.
+6. The shared `operations@wrench-wise.com` mailbox sends system notifications only: new-sale intake, access invitations, and assignment notices.
+7. Learner email and replies use the assigned associate's own connected Zoho mailbox. The OAuth sender must exactly match the associate's portal email.
+8. Every learner subject includes the short ticket reference. A reply is attached to the existing Zoho thread when an inbound message ID is available.
+9. Send attempts are idempotent, record sending/sent/failed state, and are never silently repeated. The portal does not save email drafts.
+10. Inbound replies are synchronized when an Operations user opens a ticket, by an explicit Refresh replies action, and by the daily reconciliation route.
+11. Outbound attachments are streamed to Zoho, limited to five approved files of 10 MB each, and are never retained by the portal.
+12. New tickets are assigned automatically to Operations Associates in round-robin order. No manager approval is required for initial assignment.
+13. If four hours pass without an onboarding update, the Operations Manager receives one alert for that ticket. The manager may then reassign it; reassignment is never automatic.
 
 ## Payments
 

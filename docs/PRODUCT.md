@@ -45,17 +45,23 @@ Sales Associates can see their submitted records, add comments, and view shared 
 
 Assign an Operations owner, track status, maintain a checklist, record calls and follow-ups, show the next action, and expose exceptions.
 
+The Operations onboarding workspace records call completion and outcome, follow-up attempts, batch assignment, future-batch hold, clarity blockers, and notes. Saving these fields derives the ticket status and appends the change to the activity timeline.
+
+Ticket statuses are `New` (created and assigned), `Onboarded` (onboarding complete and batch assigned), `Future Onboarding` (learner held for a later batch), and `Pending Clarity` (Sales or customer clarification required). Only Operations and Administrators can change status; Operations Associates can change assigned tickets only.
+
+New tickets are assigned to active Operations Associates automatically in round-robin order. If no onboarding activity is recorded for four hours, the Operations Manager receives a single SLA alert and can reassign the ticket from the ticket detail view.
+
 Operations Associates receive new tickets in round-robin order. The Operations Manager sees every ticket. Sale fields are immutable after submission; comments and activity remain append-only.
 
 ### TrainerCentral
 
-Map internal programs to TrainerCentral courses, find or create learners, enroll without duplication, store external identifiers, retry failures, and retrieve available learner information.
+Each portal batch stores its dates, college, and student list through assigned tickets, and maps to one published course synchronized from TrainerCentral. The assigned TrainerCentral speaker becomes the portal batch trainer; when no separate speaker is returned, the academy default `ComputerScience Webinars` is used. Multiple portal batches may intentionally share that course. Operations matches learners by email, invites without duplicate enrollment, stores external identifiers, retries failures, and verifies membership. A portal batch never implies creation of a separate LMS batch.
 
 ### Communication
 
 Send Zoho email from approved company identities, use controlled templates, and record communication alongside calls, notes, and operational effort on a single timeline.
 
-Only Operations can read email bodies, reply content, and attachment metadata. Sales sees only neutral communication activity. Operations Associates can compose for their assigned tickets; Operations Managers can compose for every ticket.
+Only Operations can read email bodies, reply content, and attachment metadata. Sales sees only neutral communication activity. The assigned Operations Associate sends from their own Zoho mailbox; Operations Managers and Administrators review and reassign but never impersonate the agent. The shared Operations mailbox is limited to system notifications.
 
 ### Payments and commitments
 
@@ -64,6 +70,14 @@ Record manual ledger entries with amount, date, payment ID, method, month, notes
 ### Visibility
 
 Provide common partial-match search by student name, email, phone number, Student ID, or short ticket reference; filters, role-appropriate dashboards, exports, exception queues, and complete audit history.
+
+Sales Manager workspace contains Sales intake, queue view, Collections, and Common Search. Sales Associate has Sales intake, queue view, and Common Search. Operations Manager has all Operations modules except Team Access. Operations Associate has Operations, Onboarding, TrainerCentral, and Common Search, without Team Access or Collections. Administrator retains full access.
+
+All authenticated team roles can view tickets and search customers by ticket reference, email, phone, name, or Student ID. Ticket status edits are restricted to Administrators and the Operations Manager for any ticket, and the Operations Associate for tickets assigned to that associate.
+
+Team access is invitation-based: administrators enter a name and company email, the Operations mailbox sends a 48-hour password setup link, and the recipient creates their own password. Sales and Operations managers/associates must connect their own Zoho Mail account before any workspace module is unlocked.
+
+Administrators can edit a team member's name, role, and manager. Removing access is a safe deactivation so ticket ownership and audit history remain intact. Administrators also maintain program-specific Online/Offline, Morning/Evening batches; Operations may assign only an active batch belonging to the learner's sold program.
 
 ## Included scope
 

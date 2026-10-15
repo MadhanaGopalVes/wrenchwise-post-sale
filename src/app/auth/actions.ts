@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { cookieName, createSession, isConfigured, setupUser, verifyCredentials } from "@/lib/auth";
+import { completeInvitation, cookieName, createSession, isConfigured, setupUser, verifyCredentials } from "@/lib/auth";
 
 export async function login(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
@@ -20,6 +20,16 @@ export async function setup(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   try { await setupUser(email, password); } catch { redirect("/setup?error=unavailable"); }
   redirect("/login?success=setup");
+}
+
+export async function setPassword(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim();
+  const token = String(formData.get("token") ?? "");
+  const password = String(formData.get("password") ?? "");
+  if (password !== String(formData.get("confirmPassword") ?? "")) redirect(`/set-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}&error=Passwords%20do%20not%20match`);
+  try { await completeInvitation(email, token, password); }
+  catch (error) { redirect(`/set-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}&error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to set password.")}`); }
+  redirect("/login?success=password");
 }
 
 export async function logout() {

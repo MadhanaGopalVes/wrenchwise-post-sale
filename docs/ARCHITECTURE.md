@@ -10,6 +10,7 @@ Browser
        -> Authentication and authorization
        -> Sales submissions
        -> Tickets and onboarding
+       -> Program batch catalogue
        -> Students and enrollments
        -> TrainerCentral adapter
        -> Zoho Mail adapter
@@ -23,8 +24,17 @@ Browser
 - PostgreSQL stores the operational truth and enforces uniqueness and financial integrity.
 - The application stores scrypt password hashes and signed sessions; server-side authorization enforces roles.
 - Zoho email is communication and notification, never the ticket source of truth.
+- Zoho OAuth derives the callback from the current environment, keeps local development tokens in git-ignored storage, and stores production refresh tokens in PostgreSQL. The shared `operations@wrench-wise.com` grant is reserved for system notifications. Each team identity has a separate OAuth record; learner communication resolves the ticket owner and requires that Zoho expose that exact address as send-enabled. Short-lived access tokens are cached per mailbox until near expiry.
+- Outbound learner sends use a unique persisted attempt ID. Replies are read from the assigned associate's Inbox, matched by short ticket reference plus exact learner sender, and stored on the ticket timeline. Vercel invokes a secured daily reconciliation route; ticket views also request a non-blocking on-demand sync.
+- Round-robin assignment happens synchronously at ticket creation. A four-hour SLA check runs when the Operations queue/dashboard is opened and through the secured daily free-tier reconciliation route; the alert is persisted on the ticket so it is sent once, and reassignment remains a manager decision.
 - TrainerCentral remains the learning system of record.
+- TrainerCentral uses its own server-side OAuth grant. Student email is the canonical LMS identity key; phone is not used for LMS matching.
+- PostgreSQL caches the synchronized TrainerCentral course catalogue so batch forms use published courses and their assigned speakers without a live LMS request on every page load.
+- Every mutating LMS request is recorded with a local idempotency key and verified by reading course membership before the portal reports success.
+- The documented create-course API produces a draft shell only. Course content, trainer assignment, and publishing are not treated as automated until an official endpoint or an approved manual readiness step exists.
 - External requests store their outcome and can be retried safely.
+- Batch records are normalized in PostgreSQL; ticket onboarding keeps both the batch ID and a display snapshot for audit history.
+- Batch-to-course mapping is many-to-one: operational cohorts can share a TrainerCentral course. The ticket's assigned batch is the single source for the portal student list and enrollment target.
 
 ## Initial deployment
 

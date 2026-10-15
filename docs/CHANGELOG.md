@@ -1,5 +1,36 @@
 # Changelog
 
+- Separated the shared Operations mailbox from learner communication: system notices remain on `operations@wrench-wise.com`, while assigned Operations Associates send and receive through their own verified Zoho mailbox.
+- Added strict ticket ownership for sending, manager/admin reassignment, assignment notifications, enforced ticket references and approved signatures, immediate-send templates, recipient warnings, attachment allow-list validation, persisted duplicate-send protection, and sending/sent/failed audit states.
+- Added inbound Zoho reply synchronization on ticket open, a manual Refresh replies action, a secured daily Vercel reconciliation route, Operations-only message visibility, and an Administrator communication-health summary.
+- Removed new email-draft creation; learner messages now send immediately or remain visibly failed for a deliberate retry.
+- Kept ticket assignment automatic round-robin and added a persisted four-hour onboarding SLA alert to the Operations Manager; reassignment remains a manager-only action.
+- Fixed local Zoho OAuth with environment-derived callbacks, localhost-safe verification cookies, git-ignored local token storage, strict Operations-sender validation, and cached access tokens to remove duplicate token/account lookups during email sending.
+- Removed the obsolete `work/stale-runtime` Next.js cache and excluded the ignored `work/` tree from TypeScript verification so generated archives cannot break local builds again.
+- Treated TrainerCentral courses without a separate speaker record as assigned to the academy default trainer, `ComputerScience Webinars`, so they remain selectable for batch mapping.
+- Fixed TrainerCentral OAuth and course synchronization on localhost with a request-derived callback, localhost-compatible verification cookie, and git-ignored local token/catalogue storage.
+- Replaced manual TrainerCentral course IDs and trainer entry with an administrator course sync, published-course dropdown, and speaker-derived trainer mapping.
+- Extended portal batches with dates, trainer, college, student lists, and reusable TrainerCentral course mappings; added duplicate-safe one-click learner enrollment and verification on Operations tickets.
+
+## 2026-10-12
+
+- Completed the TrainerCentral public-API review and documented the supported course-shell, email-based learner matching, invitation, and membership-verification contract plus the missing clone/trainer/publish/group endpoints.
+- Made the Neon migration schema-only by default so production migration cannot import local test users or tickets accidentally.
+- Removed the duplicate Onboarding dashboard card; onboarding remains inside each Operations ticket where its context and audit activity belong.
+- Added Administrator batch management with program-filtered Online/Offline and Morning/Evening assignments.
+- Added safe team-member editing and access removal while preserving historical ticket ownership.
+- Reworked the Operations queue into a cleaner status, contact, owner, and date layout.
+
+- Replaced admin-created team passwords with secure 48-hour setup invitations and resend links.
+- Added a mandatory per-user Zoho connection gate for managers and associates while preserving the shared Operations mailbox sender.
+
+- Added the Operations onboarding workspace with call outcome, follow-up attempts, batch assignment, future-batch hold, clarity blocker, notes, derived status, and append-only activity.
+
+## 2026-10-12
+
+- Added server-enforced ticket statuses: New, Onboarded, Future Onboarding, and Pending Clarity, with append-only status activity and Operations-only updates.
+- Applied the approved role matrix to dashboard modules and Sales intake: Sales roles get intake/queue/search; Operations roles get Operations modules; Operations Associates do not get Collections or Team Access.
+
 ## 2026-09-23
 
 - Added shared read-only ticket visibility for Sales and Operations, partial-match search across all tickets, short ticket references, and Operations mailbox notifications for every submitted sale.

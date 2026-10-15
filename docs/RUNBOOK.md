@@ -68,3 +68,8 @@ No authentication environment variables are required for local development. Neve
 TrainerCentral enrollment requires `TRAINERCENTRAL_DOMAIN`, `TRAINERCENTRAL_ORG_ID`, `TRAINERCENTRAL_CLIENT_ID`, and `TRAINERCENTRAL_CLIENT_SECRET` in server-side deployment settings. Register `https://wrenchwise-post-sale.vercel.app/api/trainercentral/callback` as the OAuth redirect, run the Neon migration, then use the Administrator's **Connect TrainerCentral** control. `TRAINERCENTRAL_REFRESH_TOKEN` remains an optional emergency fallback; the normal OAuth connection stores it server-side in Neon and never exposes it to the browser.
 
 For local OAuth testing, register `http://localhost:3000/api/trainercentral/callback`, place only `TRAINERCENTRAL_CLIENT_ID` and `TRAINERCENTRAL_CLIENT_SECRET` in `.env.local`, and restart the development server. The academy domain and organisation ID default to the WrenchWise academy. The local refresh token and synchronized course catalogue are written to git-ignored files under `.data/`; production continues to require Neon.
+
+
+## Team access restoration
+
+Inactive accounts remain visible to Administrators. Add the same email using its intended role and manager to restore access and email a new password-setup link.

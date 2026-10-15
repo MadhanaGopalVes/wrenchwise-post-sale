@@ -93,7 +93,8 @@ export async function createUser(input: { email: string; fullName: string; role:
   const email = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim();
   if (!email.includes("@") || !fullName) throw new Error("Enter a valid name and email.");
-  if (auth.users.some((user) => user.email === email)) throw new Error("That email already has access.");
+  const existingUser = auth.users.find((user) => user.email === email);
+  if (existingUser && existingUser.active !== false) throw new Error("That email already has access.");
   if ((input.role === "sales_manager" || input.role === "ops_manager") && auth.users.some((user) => user.active !== false && user.role === input.role)) throw new Error("Only one team manager can be created for this team.");
   const managerEmail = input.managerEmail?.trim().toLowerCase();
   if (input.role === "sales_associate" && (!managerEmail || !auth.users.some((user) => user.active !== false && user.email === managerEmail && user.role === "sales_manager"))) throw new Error("Select the Sales Manager for this associate.");
@@ -103,12 +104,42 @@ export async function createUser(input: { email: string; fullName: string; role:
   const inviteExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
   const sql = database();
   if (sql) {
-    await sql`INSERT INTO users (email, full_name, role, manager_email, salt, password_hash, invite_token_hash, invite_expires_at) VALUES (${email}, ${fullName}, ${input.role}, ${managerEmail || null}, NULL, NULL, ${inviteTokenHash}, ${inviteExpiresAt})`;
-    return { inviteToken };
+        if (existingUser) {
+      await sql`UPDATE users SET full_name = ${fullName}, role = ${input.role}, manager_email = ${managerEmail || null}, salt = NULL, password_hash = NULL, invite_token_hash = ${inviteTokenHash}, invite_expires_at = ${inviteExpiresAt}, active = true, zoho_connected_at = NULL WHERE email = ${email}`;
+      return { inviteToken, restored: true };
+    }
+await sql`INSERT INTO users (email, full_name, role, manager_email, salt, password_hash, invite_token_hash, invite_expires_at) VALUES (${email}, ${fullName}, ${input.role}, ${managerEmail || null}, NULL, NULL, ${inviteTokenHash}, ${inviteExpiresAt})`;
+    return { inviteToken, restored: false };
   }
+  if (existingUser) {
+    existingUser.fullName = fullName;
+    existingUser.role = input.role;
+    existingUser.managerEmail = managerEmail || undefined;
+    existingUser.active = true;
+    existingUser.salt = undefined;
+    existingUser.passwordHash = undefined;
+    existingUser.inviteTokenHash = inviteTokenHash;
+    existingUser.inviteExpiresAt = inviteExpiresAt;
+    await writeFile(authFile, JSON.stringify(auth, null, 2), { mode: 0o600 });
+    return { inviteToken, restored: true };
+  }
+
+  if (existingUser) {
+    existingUser.fullName = fullName;
+    existingUser.role = input.role;
+    existingUser.managerEmail = managerEmail || undefined;
+    existingUser.active = true;
+    existingUser.salt = undefined;
+    existingUser.passwordHash = undefined;
+    existingUser.inviteTokenHash = inviteTokenHash;
+    existingUser.inviteExpiresAt = inviteExpiresAt;
+    await writeFile(authFile, JSON.stringify(auth, null, 2), { mode: 0o600 });
+    return { inviteToken, restored: true };
+  }
+
   auth.users.push({ email, fullName, role: input.role, managerEmail, active: true, inviteTokenHash, inviteExpiresAt });
   await writeFile(authFile, JSON.stringify(auth, null, 2), { mode: 0o600 });
-  return { inviteToken };
+  return { inviteToken, restored: false };
 }
 
 export async function completeInvitation(email: string, token: string, password: string) {
@@ -140,7 +171,7 @@ export async function createInvitation(email: string) {
     user.salt = undefined; user.passwordHash = undefined; user.inviteTokenHash = inviteTokenHash; user.inviteExpiresAt = inviteExpiresAt;
     await writeFile(authFile, JSON.stringify(auth, null, 2), { mode: 0o600 });
   }
-  return { inviteToken };
+  return { inviteToken, restored: false };
 }
 
 export async function markZohoConnected(email: string) {

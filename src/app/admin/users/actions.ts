@@ -16,8 +16,11 @@ export async function addUser(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const fullName = String(formData.get("fullName") ?? "").trim();
   let invitationError = "";
+  let restored = false;
   try {
-    const { inviteToken } = await createUser({ email, fullName, role, managerEmail: String(formData.get("managerEmail") ?? "") });
+    const created = await createUser({ email, fullName, role, managerEmail: String(formData.get("managerEmail") ?? "") });
+    restored = created.restored;
+    const { inviteToken } = created;
     const baseUrl = (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "https://wrenchwise-post-sale.vercel.app").replace(/\/$/, "");
     const link = `${baseUrl}/set-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(inviteToken)}`;
     try { await sendZohoEmail({ toAddress: email, subject: "Set up your WrenchWise Post-Sale access", bodyHtml: `<p>Hello ${fullName},</p><p>Your WrenchWise Post-Sale account is ready. <a href="${link}">Set your password</a>.</p><p>This link expires in 48 hours.</p>`, files: [] }); }
@@ -25,7 +28,7 @@ export async function addUser(formData: FormData) {
   } catch (error) {
     redirect(`/admin/users?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to add user.")}`);
   }
-  redirect(invitationError ? `/admin/users?emailError=${encodeURIComponent(invitationError)}` : "/admin/users?success=created");
+  redirect(invitationError ? `/admin/users?emailError=${encodeURIComponent(invitationError)}` : `/admin/users?success=${restored ? "restored" : "created"}`);
 }
 
 export async function resendInvite(formData: FormData) {

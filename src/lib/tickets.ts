@@ -7,6 +7,7 @@ import { database } from "./database.ts";
 import { getProgram, programs, resolveProgramKey } from "./programs.ts";
 import { getZohoReplies, sendZohoEmail, sendZohoEmailAs } from "./zoho.ts";
 import { grantTrainerCentralAccess } from "./trainercentral.ts";
+import { canEditOperationsTicket } from "./roles.ts";
 
 const ticketsFile = `${process.cwd()}/.data/tickets.json`;
 
@@ -353,7 +354,7 @@ export function canCommentTicket(ticket: Ticket, user: LocalUser) {
 }
 
 export function canManageTicketCommunication(ticket: Ticket, user: LocalUser) {
-  return user.role === "ops_associate" && ticket.opsOwnerEmail === user.email;
+  return canEditOperationsTicket(user.role, user.email, ticket.opsOwnerEmail);
 }
 
 export function canViewTicketCommunication(user: LocalUser) {
@@ -413,7 +414,7 @@ export async function sendCommunication(input: { ticketId: string; toAddress: st
   ticket.communications.push(communication);
   await saveTicket(ticket);
   try {
-    const replyToMessageId = ticket.communications.slice(0, -1).reverse().find((message) => message.direction === "inbound" && message.externalMessageId)?.externalMessageId;
+    const replyToMessageId = ticket.communications.slice(0, -1).reverse().find((message) => message.direction === "inbound" && message.toAddress.toLowerCase() === user.email.toLowerCase() && message.externalMessageId)?.externalMessageId;
     const sent = await sendZohoEmailAs(user.email, { toAddress, subject, bodyHtml, files: input.files, replyToMessageId });
     communication.status = "sent";
     communication.externalMessageId = sent.messageId;
@@ -429,17 +430,28 @@ export async function sendCommunication(input: { ticketId: string; toAddress: st
   }
 }
 
+export function ticketReplyMailboxes(ticket: Ticket) {
+  return [...new Set([ticket.opsOwnerEmail, ...ticket.communications.filter((message) => message.direction === "outbound" && message.status === "sent").map((message) => message.fromAddress)].filter((email): email is string => Boolean(email)).map((email) => email.toLowerCase()))];
+}
+
 async function syncTicket(ticket: Ticket) {
-  if (!ticket.opsOwnerEmail) return 0;
-  const known = new Set(ticket.communications.flatMap((message) => message.externalMessageId ? [message.externalMessageId] : []));
-  const replies = await getZohoReplies(ticket.opsOwnerEmail, ticket.reference, ticket.email, known);
+  let added = 0;
+  const failures: string[] = [];
+  for (const mailbox of ticketReplyMailboxes(ticket)) {
+  const known = new Set(ticket.communications.filter((message) => (message.direction === "inbound" ? message.toAddress : message.fromAddress)?.toLowerCase() === mailbox).flatMap((message) => message.externalMessageId ? [message.externalMessageId] : []));
+  let replies;
+  try { replies = await getZohoReplies(mailbox, ticket.reference, ticket.email, known); }
+  catch { failures.push(mailbox); continue; }
   for (const reply of replies) {
     const bodyHtml = cleanEmailHtml(reply.bodyHtml);
     ticket.communications.push({ id: randomBytes(5).toString("hex"), direction: "inbound", status: "received", fromAddress: reply.fromAddress, toAddress: reply.toAddress, subject: reply.subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: reply.hasAttachment ? ["Attachment available in Zoho Mail"] : [], createdAt: reply.receivedAt, actor: reply.fromAddress, externalMessageId: reply.messageId, threadId: reply.threadId });
-    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Learner reply received by ${ticket.opsOwnerEmail}`, createdAt: reply.receivedAt, actor: reply.fromAddress });
+    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Learner reply received by ${mailbox}`, createdAt: reply.receivedAt, actor: reply.fromAddress });
   }
-  if (replies.length) await saveTicket(ticket);
-  return replies.length;
+  added += replies.length;
+  }
+  if (added) await saveTicket(ticket);
+  if (failures.length) throw new Error(`Unable to refresh replies for ${failures.join(", ")}. Check the mailbox connection and retry.`);
+  return added;
 }
 
 export async function syncTicketReplies(id: string, user: LocalUser) {
@@ -452,7 +464,7 @@ export async function syncTicketReplies(id: string, user: LocalUser) {
 export async function syncAllTicketReplies() {
   let added = 0; let failures = 0;
   for (const ticket of await readTickets()) {
-    if (!ticket.opsOwnerEmail) continue;
+    if (!ticketReplyMailboxes(ticket).length) continue;
     try { added += await syncTicket(ticket); } catch { failures += 1; }
   }
   return { added, failures };

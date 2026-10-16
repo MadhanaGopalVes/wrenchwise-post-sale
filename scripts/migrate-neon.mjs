@@ -26,10 +26,8 @@ await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_token_hash TEXT`;
 await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_expires_at TIMESTAMPTZ`;
 await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS zoho_connected_at TIMESTAMPTZ`;
 await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true`;
-await sql`DROP INDEX IF EXISTS one_sales_manager`;
-await sql`DROP INDEX IF EXISTS one_ops_manager`;
-await sql`CREATE UNIQUE INDEX one_sales_manager ON users(role) WHERE role = 'sales_manager' AND active = true`;
-await sql`CREATE UNIQUE INDEX one_ops_manager ON users(role) WHERE role = 'ops_manager' AND active = true`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_sales_manager ON users(role) WHERE role = 'sales_manager' AND active = true`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_ops_manager ON users(role) WHERE role = 'ops_manager' AND active = true`;
 await sql`CREATE TABLE IF NOT EXISTS tickets (
   id TEXT PRIMARY KEY,
   student_id TEXT NOT NULL UNIQUE,

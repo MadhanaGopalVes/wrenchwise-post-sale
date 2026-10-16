@@ -1,5 +1,5 @@
 :root {
-  --ink: #17201c;
+  --ink: #172c30;
   --muted: #64706a;
   --line: #dce4df;
   --paper: #f6f8f5;
@@ -38,8 +38,8 @@ textarea {
 .card {
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 18px;
-  box-shadow: 0 16px 40px rgba(24, 49, 39, 0.08);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(24, 49, 39, 0.025);
 }
 
 .hero,
@@ -65,8 +65,8 @@ p {
 
 h1 {
   margin-bottom: 12px;
-  font-size: clamp(2rem, 6vw, 3.4rem);
-  line-height: 1;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  line-height: 1.2;
 }
 
 .lede,
@@ -178,7 +178,7 @@ textarea:focus,
 .shell {
   width: min(1180px, calc(100% - 40px));
   margin: 0 auto;
-  padding: 52px 0;
+  padding: 36px 0;
 }
 
 .topbar {
@@ -190,7 +190,7 @@ textarea:focus,
 }
 
 .topbar h1 {
-  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-size: clamp(1.6rem, 3vw, 2.15rem);
 }
 
 .topbarActions {
@@ -346,6 +346,110 @@ textarea:focus,
 .status-pending_clarity { background: #ffebea; color: #9c221d; }
 .status-future_onboarding { background: #fff4cf; color: #755700; }
 .status-onboarded { background: #e5f1ff; color: #164d83; }
+
+/* Shared CRM shell: the existing pages retain their server-side access checks. */
+body { font-size: 14px; line-height: 1.5; }
+a { color: var(--brand); }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #0099ad; outline-offset: 3px; }
+h2 { font-size: 1.15rem; line-height: 1.35; }
+button, .button { align-items: center; gap: 8px; font-size: 13px; min-height: 42px; border-radius: 8px; }
+input, select, textarea { font-size: 14px; min-width: 0; border-color: var(--line); border-radius: 8px; }
+label { font-size: 13px; font-weight: 600; }
+dd, .userRow, .timelineItem, .communicationItem { overflow-wrap: anywhere; }
+.portalNav { width: 220px; height: 100dvh; position: fixed; inset: 0 auto 0 0; padding: 28px 14px 18px; background: white; border-right: 1px solid var(--line); display: flex; flex-direction: column; z-index: 10; overflow-y: auto; }
+.portalBrand { display: block; padding: 0 8px; }
+.portalBrand img { display: block; width: 100%; height: auto; }
+.workspaceLabel { color: var(--muted); font-size: 11px; letter-spacing: .06em; padding: 18px 12px; }
+.portalNav nav { display: grid; gap: 6px; }
+.portalNav nav a { display: flex; align-items: center; gap: 12px; padding: 12px; text-decoration: none; color: #53636a; font-size: 13px; font-weight: 600; border-radius: 7px; border-left: 3px solid transparent; }
+.portalNav nav a:hover { background: #f4f8f6; }
+.portalNav nav a[aria-current="page"] { background: #e9f5ef; color: #09674a; border-left-color: #126c4b; }
+.portalNav svg { flex-shrink: 0; }
+.navIdentity { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); margin-top: auto; padding: 20px 6px 0; }
+.navIdentity div { min-width: 0; }
+.navIdentity strong, .navIdentity small { display: block; overflow-wrap: anywhere; font-size: 12px; }
+.navIdentity small { color: var(--muted); margin-top: 3px; font-size: 11px; }
+.avatar { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: #e3f4f0; color: #08664b; flex-shrink: 0; font-weight: 700; }
+body:has(.portalNav) > .shell { width: auto; max-width: 1500px; margin-left: 220px; padding: 36px 32px; }
+.authLogo { width: 240px; max-width: 100%; height: auto; display: block; margin: 0 0 28px; }
+.auth h1 { font-size: 1.9rem; }
+.topbar { margin-bottom: 26px; align-items: center; }
+.topbar .muted { margin-bottom: 0; }
+.topbarActions { justify-content: flex-end; }
+.statsRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 24px; }
+.stat { background: white; border: 1px solid var(--line); border-radius: 9px; padding: 17px 20px; text-decoration: none; color: var(--ink); }
+.stat:hover { border-color: #81b9a0; }
+.stat span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.stat strong { display: block; font-size: 27px; letter-spacing: -.04em; line-height: 1.3; margin-top: 6px; }
+.queueFilters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin: 0 0 20px; }
+.queueFilters label { flex: 1; min-width: 150px; }
+.queueFilters label:first-child { flex: 2; min-width: 230px; }
+.queueFilters button { margin-bottom: 1px; }
+.tablePanel { overflow: hidden; }
+.tableHeading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+.tableHeading h2 { margin: 0; }
+.tableScroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+th { padding: 12px 20px; color: #64727a; background: #f8faf9; font-size: 11px; font-weight: 650; }
+td { padding: 18px 20px; border-top: 1px solid #edf1ee; vertical-align: middle; overflow-wrap: anywhere; max-width: 310px; }
+td small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+tbody tr:hover { background: #fbfdfc; }
+.learnerLink { display: flex; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; }
+.learnerLink:hover strong { color: var(--brand); text-decoration: underline; }
+.statusBadge { font-size: 11px; font-weight: 650; white-space: nowrap; }
+.status-new { background: #e8f4ff; color: #1768a4; }
+.status-onboarded, .lms-enrolled { background: #e3f5ea; color: #126c4b; }
+.lms-failed { background: #ffebea; color: #8a241e; }
+.lms-invited, .lms-not_enrolled { background: #fff4cf; color: #755700; }
+td .slaWarning { color: #9a4b16; font-weight: 600; }
+.smallButton { min-height: 36px; padding: 8px 12px; white-space: nowrap; }
+.integrationStrip { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px; margin-bottom: 24px; border: 1px solid #c9e1d6; border-radius: 10px; background: #eef8f3; }
+.integrationStrip p { margin: 5px 0 0; color: #52695d; }
+.ticketSections { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 24px; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+.ticketSections a { font-weight: 650; font-size: 13px; text-decoration: none; }
+.ticketSections a:hover { text-decoration: underline; }
+.senderIdentity { padding: 12px 14px; background: #eef8f3; border-radius: 8px; overflow-wrap: anywhere; }
+.statusForm { display: flex; align-items: end; gap: 10px; margin-bottom: 18px; }
+.statusForm label { flex: 1; min-width: 0; }
+.timeline { max-height: 560px; overflow-y: auto; padding: 2px 8px 2px 2px; }
+.timelineItem { border-left-width: 2px; padding: 0 0 12px 16px; }
+.timelineItem strong { text-transform: capitalize; font-size: 12px; }
+.timelineItem p { font-size: 13px; }
+.timelineItem span { font-size: 11px; }
+.moduleGrid { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.module { min-height: 170px; display: flex; flex-direction: column; align-items: start; }
+.module h2 { margin: 14px 0 8px; }
+.module .button { margin-top: auto; }
+.searchResults { margin-top: 22px; }
+.batchWorkspace { align-items: start; }
+.batchWorkspace .formCard form > label, .batchWorkspace .formCard form > button { margin-top: 0; }
+.onboardingCard form { max-width: 880px; }
+.onboardingCard, .communicationCard, #details, #activity { scroll-margin-top: 24px; }
+@media (max-width: 1100px) {
+  body:has(.portalNav) > .shell { padding: 28px 22px; }
+  .detailGrid, .formGrid { grid-template-columns: 1fr; }
+  .topbar { align-items: start; flex-wrap: wrap; }
+  .statsRow { gap: 8px; }
+  .stat { padding: 14px; }
+}
+@media (max-width: 760px) {
+  .portalNav { position: static; width: 100%; height: auto; padding: 14px 16px 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .portalBrand { width: 175px; padding: 0; }
+  .workspaceLabel, .navIdentity { display: none; }
+  .portalNav nav { display: flex; overflow-x: auto; gap: 4px; margin-top: 14px; padding-bottom: 4px; }
+  .portalNav nav a { white-space: nowrap; padding: 9px 10px; font-size: 12px; }
+  .portalNav nav svg { width: 16px; height: 16px; }
+  body:has(.portalNav) > .shell { margin-left: 0; padding: 24px 16px; }
+  .statsRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .topbarActions { justify-content: start; }
+  .formCard, .detailCard, .communicationCard, .onboardingCard { padding: 20px; }
+  .queueFilters label:first-child { flex-basis: 100%; }
+  .queueFilters button { width: 100%; }
+  .tableScroll table { min-width: 680px; }
+  .statusForm, .integrationStrip { flex-direction: column; align-items: stretch; }
+  .ticketSections { gap: 16px; }
+  dl { grid-template-columns: minmax(90px, .6fr) 1fr; gap: 12px; }
+}
 
 .compactForm {
   margin-top: 14px;

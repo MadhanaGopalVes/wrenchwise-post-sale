@@ -33,6 +33,8 @@ Browser
 - Every mutating LMS request is recorded with a local idempotency key and verified by reading course membership before the portal reports success.
 - The documented create-course API produces a draft shell only. Course content, trainer assignment, and publishing are not treated as automated until an official endpoint or an approved manual readiness step exists.
 - External requests store their outcome and can be retried safely.
+- Deployment is intentionally separate from schema migration: builds are read-only, the free GitHub Actions production workflow verifies first, runs the idempotent Neon migration second, then uploads a Vercel build artifact. This keeps the current Vercel release live if verification or migration fails.
+- The Administrator-only Integration health page reports stored database/OAuth readiness and ticket-level failed email or LMS enrollment work. It is intentionally not a live provider probe, preventing a slow or unavailable provider from blocking normal portal navigation.
 - Batch records are normalized in PostgreSQL; ticket onboarding keeps both the batch ID and a display snapshot for audit history.
 - Batch-to-course mapping is many-to-one: operational cohorts can share a TrainerCentral course. The ticket's assigned batch is the single source for the portal student list and enrollment target.
 

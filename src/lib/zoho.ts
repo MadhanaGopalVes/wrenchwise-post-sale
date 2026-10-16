@@ -122,6 +122,7 @@ async function zohoFetch(path: string, init: RequestInit = {}, email?: string) {
 
 export async function checkZohoConnection(email?: string) { await accessToken(email); return true; }
 export async function hasZohoConnection(email: string) { return Boolean(await connection(email)); }
+export async function hasSharedZohoConnection() { return Boolean(await connection()); }
 export function zohoConnectionReady() { return configured(); }
 export function zohoStartUrl(state: string, callbackUrl: string) {
   if (!configured()) throw new Error("Add ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET to .env.local or deployment settings.");

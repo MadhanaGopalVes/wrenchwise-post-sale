@@ -4,16 +4,19 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { readSession } from "@/lib/auth";
+import { canManageBatches } from "@/lib/roles";
+import { hasZohoConnection } from "@/lib/zoho";
 import { archiveBatch, createBatch, updateBatch, type BatchInput } from "@/lib/batches";
 import { listSyncedTrainerCentralCourses, syncTrainerCentralCourses } from "@/lib/trainercentral";
 
-async function requireAdmin() {
+async function requireBatchManager() {
   const user = await readSession((await cookies()).get("ww_session")?.value);
-  if (!user || user.role !== "admin") redirect("/dashboard");
+  if (!user || !canManageBatches(user.role)) redirect("/dashboard");
+  if (user.role !== "admin" && !(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
 }
 
 export async function addBatch(formData: FormData) {
-  await requireAdmin();
+  await requireBatchManager();
   try {
     await createBatch(await batchInput(formData));
   } catch (error) {
@@ -41,14 +44,14 @@ async function batchInput(formData: FormData): Promise<BatchInput> {
 }
 
 export async function updateBatchAction(formData: FormData) {
-  await requireAdmin();
+  await requireBatchManager();
   try { await updateBatch(String(formData.get("id") ?? ""), await batchInput(formData)); }
   catch (error) { redirect(`/admin/batches?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to update batch.")}`); }
   redirect("/admin/batches?success=updated");
 }
 
 export async function syncTrainerCentralCourseCatalog() {
-  await requireAdmin();
+  await requireBatchManager();
   let count: number;
   try {
     count = await syncTrainerCentralCourses();
@@ -59,7 +62,7 @@ export async function syncTrainerCentralCourseCatalog() {
 }
 
 export async function archiveBatchAction(formData: FormData) {
-  await requireAdmin();
+  await requireBatchManager();
   try { await archiveBatch(String(formData.get("id") ?? "")); }
   catch (error) { redirect(`/admin/batches?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to archive batch.")}`); }
   redirect("/admin/batches?success=archived");

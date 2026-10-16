@@ -31,8 +31,8 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 2. There is at most one Sales Manager and one Operations Manager.
 3. Sales Associates must report to the Sales Manager; Operations Associates must report to the Operations Manager.
 4. Sales Managers have Sales intake, Operations queue view, Collections, and Common Search; they have no Team Access, Onboarding, or TrainerCentral access. Sales Associates have Sales intake, Operations queue view, and Common Search only.
-5. Operations Managers have Operations, TrainerCentral, Onboarding, Collections, and Common Search access, but no Team Access.
-6. Operations Associates have Operations, TrainerCentral, Onboarding, and Common Search access, but no Team Access or Collections access.
+5. Operations Managers have Operations, Program Batches, TrainerCentral, Onboarding, Collections, and Common Search access, but no Team Access. They manage batches and learner access for all tickets.
+6. Operations Associates have Operations, Program Batches, TrainerCentral, Onboarding, and Common Search access, but no Team Access or Collections access. They view batches and assign/enrol only learners on their assigned tickets.
 7. Management access is read-only by product policy; write actions must be enforced when management features are added.
 
 8. All authenticated team roles may view tickets and use Common Search by ticket reference, email, phone number, name, or Student ID.
@@ -43,12 +43,12 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 
 ## Batches
 
-1. Only Administrators create or archive batches.
+1. Administrators and Operations Managers create, edit, map, synchronize courses, or archive batches. Operations Associates can view batches but cannot modify the catalogue.
 2. Every batch belongs to one approved program and has Online/Offline and Morning/Evening classifications.
 3. Operations can assign only an active batch belonging to the ticket's program.
 4. Archived batches remain visible on historical onboarding records but cannot receive new learners.
 5. A batch stores its dates, trainer, college, delivery classification, and TrainerCentral course mapping. Its student list is derived from assigned tickets so learner ownership is not duplicated.
-6. Administrators may map a batch only to a published course from the latest synchronized TrainerCentral catalogue.
+6. Administrators and Operations Managers may map a batch only to a published course from the latest synchronized TrainerCentral catalogue.
 7. The batch trainer is copied from the course's assigned TrainerCentral speaker and is never typed separately in the portal. When the API returns no separate speaker, the academy default `ComputerScience Webinars` is used.
 
 ## Shared ticket
@@ -60,7 +60,7 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 
 ## TrainerCentral
 
-1. A program must have a course mapping before activation.
+1. A program must have a course mapping before activation. Admin authorizes one shared academy connection; its credentials and tokens stay on the server. Operations uses portal permissions without receiving the academy password. Both OAuth start and callback require an Admin session.
 2. Student email is the canonical TrainerCentral matching key; phone is never used to infer an LMS identity.
 3. Existing learners and course memberships are checked before invitation.
 4. Course creation, trainer assignment, content, and publication remain in TrainerCentral. The portal synchronizes the resulting published course for mapping.
@@ -75,10 +75,10 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 2. Every message records its related student, enrollment, ticket, sender, recipients, subject, time, and result.
 3. Internal notes are excluded from student communication by default.
 4. Only Operations may view email bodies, inbound replies, and attachment metadata; Sales sees a neutral activity event only.
-5. Only the Operations Associate assigned to a ticket may send learner email. Operations Managers and Administrators may read the Operations timeline and reassign ownership, but cannot impersonate an associate.
+5. Administrators and Operations Managers may send learner email on any ticket; Operations Associates may send only on assigned tickets. Every sender uses their own connected Zoho mailbox and cannot impersonate another employee.
 6. The shared `operations@wrench-wise.com` mailbox sends system notifications only: new-sale intake, access invitations, and assignment notices.
-7. Learner email and replies use the assigned associate's own connected Zoho mailbox. The OAuth sender must exactly match the associate's portal email.
-8. Every learner subject includes the short ticket reference. A reply is attached to the existing Zoho thread when an inbound message ID is available.
+7. Learner email and replies use the sender's own connected Zoho mailbox. The OAuth sender must exactly match the employee's portal email. Reply synchronization checks the current owner plus every mailbox with a successful send on that ticket, preserving manager and previous-owner correspondence.
+8. Every learner subject includes the short ticket reference. A reply is attached to an existing Zoho thread only when its inbound message belongs to the current sender's mailbox.
 9. Send attempts are idempotent, record sending/sent/failed state, and are never silently repeated. The portal does not save email drafts.
 10. Inbound replies are synchronized when an Operations user opens a ticket, by an explicit Refresh replies action, and by the daily reconciliation route.
 11. Outbound attachments are streamed to Zoho, limited to five approved files of 10 MB each, and are never retained by the portal.

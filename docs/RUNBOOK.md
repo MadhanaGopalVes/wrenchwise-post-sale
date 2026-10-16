@@ -19,7 +19,7 @@ npm run build
 
 Use `/setup` once. It creates the local Operations administrator without email links or external authentication. The setup route is disabled after the first account is created.
 
-For the deployed environment, set the private `DATABASE_URL` from Neon and run `npm run migrate:neon`. The migration is schema-only by default and never copies local test data. Use `IMPORT_LOCAL_DATA=true npm run migrate:neon` only for an intentional local recovery import. Never put `DATABASE_URL` in a `NEXT_PUBLIC_` variable.
+For the deployed environment, set the private `DATABASE_URL` from Neon. Every Vercel build now runs the idempotent schema migration before `next build` when that variable is present, so application code and database schema ship together. You can still run `npm run migrate:neon` manually when needed. The migration is schema-only by default and never copies local test data. Use `IMPORT_LOCAL_DATA=true npm run migrate:neon` only for an intentional local recovery import. Never put `DATABASE_URL` in a `NEXT_PUBLIC_` variable.
 
 ## Stage 2 sales intake
 
@@ -30,7 +30,7 @@ For the deployed environment, set the private `DATABASE_URL` from Neon and run `
 
 ## Team access
 
-Administrators use `/admin/users` to invite, edit, or remove access for the single Sales Manager, Sales Associates, single Operations Manager, Operations Associates, or Management accounts. Associates must be linked to their manager. Removing access deactivates login and preserves ticket history. New tickets are assigned to active Operations Associates round-robin. Passwords are stored as scrypt hashes.
+Administrators use `/admin/users` to invite, edit, or remove access for the single Sales Manager, Sales Associates, single Operations Manager, Operations Associates, or Management accounts. Associates must be linked to their manager. Removing access deactivates login and preserves ticket history. Inactive users remain visible; submitting their email again with the intended role and manager restores access and sends a fresh password setup link. New tickets are assigned to active Operations Associates round-robin. Passwords are stored as scrypt hashes.
 
 ## Program batches
 
@@ -68,8 +68,3 @@ No authentication environment variables are required for local development. Neve
 TrainerCentral enrollment requires `TRAINERCENTRAL_DOMAIN`, `TRAINERCENTRAL_ORG_ID`, `TRAINERCENTRAL_CLIENT_ID`, and `TRAINERCENTRAL_CLIENT_SECRET` in server-side deployment settings. Register `https://wrenchwise-post-sale.vercel.app/api/trainercentral/callback` as the OAuth redirect, run the Neon migration, then use the Administrator's **Connect TrainerCentral** control. `TRAINERCENTRAL_REFRESH_TOKEN` remains an optional emergency fallback; the normal OAuth connection stores it server-side in Neon and never exposes it to the browser.
 
 For local OAuth testing, register `http://localhost:3000/api/trainercentral/callback`, place only `TRAINERCENTRAL_CLIENT_ID` and `TRAINERCENTRAL_CLIENT_SECRET` in `.env.local`, and restart the development server. The academy domain and organisation ID default to the WrenchWise academy. The local refresh token and synchronized course catalogue are written to git-ignored files under `.data/`; production continues to require Neon.
-
-
-## Team access restoration
-
-Inactive accounts remain visible to Administrators. Add the same email using its intended role and manager to restore access and email a new password-setup link.

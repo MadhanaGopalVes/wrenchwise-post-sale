@@ -18,3 +18,19 @@ export function labelForRole(role: Role): string {
 export function canSubmitSales(role: Role) {
   return ["admin", "sales_manager", "sales_associate", "sales"].includes(role);
 }
+
+export function canAccessOperations(role: Role) {
+  return ["admin", "ops_manager", "ops_associate", "operations"].includes(role);
+}
+
+export function canManageBatches(role: Role) {
+  return ["admin", "ops_manager", "operations"].includes(role);
+}
+
+export function canEditOperationsTicket(role: Role, email: string, owner?: string) {
+  return canManageBatches(role) || (role === "ops_associate" && email.toLowerCase() === owner?.toLowerCase());
+}
+
+export function canAccessCollections(role: Role) {
+  return ["admin", "ops_manager", "operations", "sales_manager", "management"].includes(role);
+}

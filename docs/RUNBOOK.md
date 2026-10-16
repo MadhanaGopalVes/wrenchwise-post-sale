@@ -10,16 +10,33 @@
 ## Verification
 
 ```bash
-npm test
-npm run typecheck
-npm run build
+npm run verify
 ```
 
 ## First administrator
 
 Use `/setup` once. It creates the local Operations administrator without email links or external authentication. The setup route is disabled after the first account is created.
 
-For the deployed environment, set the private `DATABASE_URL` from Neon and run `npm run migrate:neon`. The migration is schema-only by default and never copies local test data. Use `IMPORT_LOCAL_DATA=true npm run migrate:neon` only for an intentional local recovery import. Never put `DATABASE_URL` in a `NEXT_PUBLIC_` variable.
+For the deployed environment, set the private `DATABASE_URL` from Neon. Vercel builds only compile and test the application; they never alter production data. Before merging a schema change, run `npm run migrate:neon` once from a protected environment that has the intended `DATABASE_URL`, confirm the migration result, then merge the application release. The migration is schema-only by default and never copies local test data. Use `IMPORT_LOCAL_DATA=true npm run migrate:neon` only for an intentional local recovery import. Never put `DATABASE_URL` in a `NEXT_PUBLIC_` variable.
+
+## Safe release path
+
+1. Work on a branch, not directly on `main`.
+2. Run `npm run verify`. It type-checks, runs the test suite, and performs a clean production build without changing Neon.
+3. Push the branch and open a pull request. GitHub Actions repeats the same verification before approval.
+4. Merge the approved pull request into `main`. The free **Deploy production** workflow verifies again, runs the idempotent Neon migration, builds through Vercel CLI, then uploads the verified artifact to Vercel.
+5. After deployment, sign in and open **Integration health**. Resolve any action-required state before asking Operations to use the affected feature.
+
+### Free release-gate setup
+
+GitHub Free cannot enforce a branch-protection rule for this private personal repository. Use the included **Deploy production** workflow as the release gate instead: a failed test or failed migration leaves the current Vercel production deployment unchanged.
+
+1. In GitHub **Settings → Secrets and variables → Actions**, add private repository secrets: `NEON_DATABASE_URL`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`. `NEON_DATABASE_URL` is the same private connection string already used by Vercel; never use a `NEXT_PUBLIC_` name.
+2. In Vercel **Project Settings → Git**, disconnect the connected repository after this workflow is present. This prevents Vercel from deploying before GitHub Actions has verified the release.
+3. Keep the Vercel project connected only through the GitHub Actions CLI deployment. The workflow pulls Vercel's existing production environment variables at release time, so Zoho and TrainerCentral secrets remain in Vercel rather than source control.
+4. A direct push to `main` still cannot be blocked on GitHub Free, but it cannot reach Vercel production unless this workflow completes. Use pull requests for every change.
+
+The `.gitattributes` file keeps Windows and GitHub line endings consistent so normal changes do not become false merge conflicts.
 
 ## Stage 2 sales intake
 
@@ -30,7 +47,7 @@ For the deployed environment, set the private `DATABASE_URL` from Neon and run `
 
 ## Team access
 
-Administrators use `/admin/users` to invite, edit, or remove access for the single Sales Manager, Sales Associates, single Operations Manager, Operations Associates, or Management accounts. Associates must be linked to their manager. Removing access deactivates login and preserves ticket history. New tickets are assigned to active Operations Associates round-robin. Passwords are stored as scrypt hashes.
+Administrators use `/admin/users` to invite, edit, or remove access for the single Sales Manager, Sales Associates, single Operations Manager, Operations Associates, or Management accounts. Associates must be linked to their manager. Removing access deactivates login and preserves ticket history. Inactive users remain visible; submitting their email again with the intended role and manager restores access and sends a fresh password setup link. New tickets are assigned to active Operations Associates round-robin. Passwords are stored as scrypt hashes.
 
 ## Program batches
 
@@ -48,7 +65,7 @@ The official API can list courses, look up a learner by email, invite a learner 
 
 ## Zoho communication stage
 
-The shared Operations mailbox sends system notifications only. Each Operations Associate connects their own company mailbox and only the associate assigned to a ticket can send learner email. Administrators and Operations Managers can review the full communication timeline and reassign the ticket, but cannot impersonate the associate. Messages send immediately; the portal does not store drafts. Attachments are streamed to Zoho and are not retained.
+The shared Operations mailbox sends system notifications only. Each Operations person who sends learner email connects their own company mailbox. Operations Associates can send only for their assigned tickets; Operations Managers and Administrators can send from their own connected mailbox but cannot impersonate an associate. Messages send immediately; the portal does not store drafts. Attachments are streamed to Zoho and are not retained.
 
 1. In Zoho API Console, create a **Server-based Application** with redirect URI `https://wrenchwise-post-sale.vercel.app/api/zoho/callback`.
 2. In Vercel, add private Production variables `ZOHO_CLIENT_ID` and `ZOHO_CLIENT_SECRET`; use `ZOHO_ACCOUNTS_BASE=https://accounts.zoho.in` and `ZOHO_MAIL_BASE=https://mail.zoho.in` unless your Zoho tenant uses another region.

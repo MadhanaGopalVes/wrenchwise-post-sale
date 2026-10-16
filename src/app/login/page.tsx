@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const { error, success } = await searchParams;
   return (
     <main className="centered"><section className="auth card">
-      <p className="eyebrow">WrenchWise Operations</p><h1>Welcome back</h1>
+      <img className="authLogo" src="/wrenchwise-logo.png" alt="WrenchWise" width="1990" height="640" /><h1>Welcome back</h1>
       <p className="muted">Use your approved company account.</p>
       {!configured && <p className="notice">First time here? Complete the one-time admin setup.</p>}
       {error && <p className="error">Unable to sign in with those details.</p>}

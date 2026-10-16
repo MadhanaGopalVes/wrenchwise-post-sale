@@ -18,7 +18,11 @@ function baseConfig() {
   const orgId = process.env.TRAINERCENTRAL_ORG_ID ?? "60074828312";
   const clientId = process.env.TRAINERCENTRAL_CLIENT_ID;
   const clientSecret = process.env.TRAINERCENTRAL_CLIENT_SECRET;
-  if (!clientId || !clientSecret) throw new Error("Add TRAINERCENTRAL_CLIENT_ID and TRAINERCENTRAL_CLIENT_SECRET to .env.local, then restart the local server.");
+  if (!clientId || !clientSecret) {
+    throw new Error(process.env.NODE_ENV === "production"
+      ? "Add TRAINERCENTRAL_CLIENT_ID and TRAINERCENTRAL_CLIENT_SECRET to Vercel Production environment variables, then redeploy."
+      : "Add TRAINERCENTRAL_CLIENT_ID and TRAINERCENTRAL_CLIENT_SECRET to .env.local, then restart the local server.");
+  }
   const host = new URL(domain).hostname;
   if (!host.endsWith(".trainercentral.com") && !host.endsWith(".trainercentral.in")) throw new Error("TrainerCentral domain must be a trainercentral.com or trainercentral.in academy address.");
   return { domain, orgId, clientId, clientSecret };

@@ -1,0 +1,34 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { canAccessOperations, canSubmitSales, labelForRole, type Role } from "@/lib/roles";
+
+export function PortalIcon({ name }: { name: string }) {
+  const paths: Record<string, string> = {
+    dashboard: "M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9",
+    sales: "M14 2H5v20h14V7l-5-5v5h5M8 12h8M8 16h5",
+    tickets: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+    search: "m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
+    batches: "M4 5h16v16H4zM8 2v6M16 2v6M4 10h16M8 14h2M14 14h2M8 18h2",
+    learning: "m2 8 10-5 10 5-10 5-10-5M6 10v7c4 3 8 3 12 0v-7M22 8v8",
+    team: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M17 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87",
+  };
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name] ?? paths.tickets} /></svg>;
+}
+
+export function PortalNav({ user, connected }: { user: { fullName: string; email: string; role: Role }; connected: boolean }) {
+  const pathname = usePathname();
+  if (["/login", "/setup", "/set-password"].includes(pathname)) return null;
+  const links = [
+    { href: "/dashboard", title: "Dashboard", icon: "dashboard", show: true },
+    { href: "/sales", title: "Sales intake", icon: "sales", show: canSubmitSales(user.role) },
+    { href: "/tickets", title: "Operations queue", icon: "tickets", show: true },
+    { href: "/search", title: "Common search", icon: "search", show: true },
+    { href: "/admin/batches", title: "Program batches", icon: "batches", show: canAccessOperations(user.role) },
+    { href: "/trainercentral", title: "TrainerCentral", icon: "learning", show: canAccessOperations(user.role) },
+    { href: "/admin/users", title: "Team access", icon: "team", show: user.role === "admin" },
+    { href: "/admin/integrations", title: "Integration health", icon: "dashboard", show: user.role === "admin" },
+  ].filter((link) => link.show && (connected || link.href === "/dashboard"));
+  return <aside className="portalNav"><Link href="/dashboard" className="portalBrand"><img src="/wrenchwise-logo.png" alt="WrenchWise" width="1990" height="640" /></Link><span className="workspaceLabel">Post-sale workspace</span><nav aria-label="Workspace navigation">{links.map((link) => <Link key={link.href} href={link.href} aria-current={pathname === link.href || (link.href === "/tickets" && pathname.startsWith("/tickets/")) ? "page" : undefined}><PortalIcon name={link.icon} />{link.title}</Link>)}</nav><div className="navIdentity"><span className="avatar">{(user.fullName || user.email).slice(0, 1).toUpperCase()}</span><div><strong>{user.fullName || user.email}</strong><small>{labelForRole(user.role)}</small></div></div></aside>;
+}

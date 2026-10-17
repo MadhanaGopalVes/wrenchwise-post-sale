@@ -45,7 +45,7 @@ Sales Associates can see their submitted records, add comments, and view shared 
 
 Assign an Operations owner, track status, maintain a checklist, record calls and follow-ups, show the next action, and expose exceptions.
 
-The Operations onboarding workspace records call completion and outcome, follow-up attempts, batch assignment, future-batch hold, clarity blockers, and notes. Saving these fields derives the ticket status and appends the change to the activity timeline.
+The Operations onboarding workspace records call completion and outcome, follow-up attempts, batch assignment, future-batch hold, clarity blockers, and notes. Every Operations user can review the active batches matching the ticket's sold program. Saving these fields derives the ticket status and appends the change to the activity timeline; the Operations Manager can save any ticket and an Operations Associate can save only an assigned ticket.
 
 Ticket statuses are `New` (created and assigned), `Onboarded` (onboarding complete and batch assigned), `Future Onboarding` (learner held for a later batch), and `Pending Clarity` (Sales or customer clarification required). Only Operations and Administrators can change status; Operations Associates can change assigned tickets only.
 

@@ -42,6 +42,47 @@ await sql`CREATE TABLE IF NOT EXISTS tickets (
 )`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_ticket_payment_id ON tickets(payment_id) WHERE payment_id IS NOT NULL AND payment_id <> ''`;
 await sql`CREATE INDEX IF NOT EXISTS ticket_search_index ON tickets(email, phone, student_id)`;
+await sql`CREATE TABLE IF NOT EXISTS learner_outcomes (
+  ticket_id TEXT PRIMARY KEY REFERENCES tickets(id),
+  status TEXT NOT NULL CHECK (status IN ('not_started', 'active', 'future_onboarding', 'dropped_off')),
+  drop_off_reason TEXT CHECK (drop_off_reason IN ('payment_issue', 'no_response', 'schedule_or_batch_mismatch', 'sales_expectation_mismatch', 'personal_reason', 'program_change', 'other')),
+  drop_off_date DATE,
+  notes TEXT NOT NULL DEFAULT '',
+  updated_by TEXT REFERENCES users(email),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK ((status = 'dropped_off' AND drop_off_reason IS NOT NULL AND drop_off_date IS NOT NULL) OR (status <> 'dropped_off' AND drop_off_reason IS NULL AND drop_off_date IS NULL))
+)`;
+await sql`CREATE TABLE IF NOT EXISTS payment_plans (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES tickets(id),
+  version INTEGER NOT NULL CHECK (version >= 1),
+  agreed_total_paise BIGINT NOT NULL CHECK (agreed_total_paise >= 0),
+  monthly_installment_paise BIGINT NOT NULL CHECK (monthly_installment_paise > 0),
+  tenure_months INTEGER NOT NULL CHECK (tenure_months BETWEEN 1 AND 120),
+  starts_on DATE,
+  source TEXT NOT NULL CHECK (source IN ('sales_initial', 'operations_revision', 'historic_import')),
+  note TEXT NOT NULL DEFAULT '',
+  created_by TEXT REFERENCES users(email),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  superseded_at TIMESTAMPTZ,
+  superseded_by TEXT REFERENCES users(email),
+  UNIQUE (ticket_id, version)
+)`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_active_payment_plan_per_ticket ON payment_plans(ticket_id) WHERE superseded_at IS NULL`;
+await sql`CREATE TABLE IF NOT EXISTS payment_ledger_entries (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES tickets(id),
+  amount_paise BIGINT NOT NULL CHECK (amount_paise <> 0),
+  paid_on DATE NOT NULL,
+  payment_reference TEXT,
+  payment_method TEXT,
+  entry_type TEXT NOT NULL CHECK (entry_type IN ('payment', 'adjustment', 'refund', 'historic_import')),
+  note TEXT NOT NULL DEFAULT '',
+  created_by TEXT REFERENCES users(email),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_payment_reference ON payment_ledger_entries(lower(payment_reference)) WHERE payment_reference IS NOT NULL AND payment_reference <> ''`;
+await sql`CREATE INDEX IF NOT EXISTS payment_ledger_ticket_date ON payment_ledger_entries(ticket_id, paid_on)`;
 await sql`CREATE TABLE IF NOT EXISTS zoho_connection (
   id BOOLEAN PRIMARY KEY CHECK (id),
   refresh_token TEXT NOT NULL,

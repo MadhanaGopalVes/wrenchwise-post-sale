@@ -1,5 +1,7 @@
 # Changelog
 
+- Began the historic learner and analytics foundation: added database constraints for separate learner outcomes, versioned EMI plans, and append-only payment ledger entries; defined approved drop-off reasons; and gave Operations Managers restricted server-enforced administration of their own Operations Associates.
+- Rebuilt the portal's visual system with the free Tailwind CSS and daisyUI foundation, using a custom WrenchWise dark-glass theme rather than a stock component theme. Navigation, forms, filters, queue tables, ticket sections, batch/admin lists, statuses, alerts, and mobile layouts now share one responsive visual language; existing labels, role access, workflows, and integrations are unchanged.
 - Made matching program batches visible inside every Operations ticket's onboarding workspace. An unassigned Operations Associate sees the same batch list in read-only mode, while the Operations Manager and the ticket's assigned associate retain the only save controls.
 - Separated the shared Operations mailbox from learner communication: system notices remain on `operations@wrench-wise.com`, while assigned Operations Associates send and receive through their own verified Zoho mailbox.
 - Added strict ticket ownership for sending, manager/admin reassignment, assignment notifications, enforced ticket references and approved signatures, immediate-send templates, recipient warnings, attachment allow-list validation, persisted duplicate-send protection, and sending/sent/failed audit states.

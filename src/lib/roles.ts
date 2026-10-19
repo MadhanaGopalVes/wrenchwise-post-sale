@@ -27,6 +27,16 @@ export function canManageBatches(role: Role) {
   return ["admin", "ops_manager", "operations"].includes(role);
 }
 
+/** Operations Managers administer their own delivery team; only Admin administers the whole organisation. */
+export function canManageOperationsTeam(role: Role) {
+  return ["admin", "ops_manager"].includes(role);
+}
+
+export function canManageOperationsMember(actor: { role: Role; email: string }, member: { role: Role; managerEmail?: string; active: boolean }) {
+  if (actor.role === "admin") return member.role !== "admin";
+  return actor.role === "ops_manager" && member.active && member.role === "ops_associate" && member.managerEmail?.toLowerCase() === actor.email.toLowerCase();
+}
+
 export function canEditOperationsTicket(role: Role, email: string, owner?: string) {
   return canManageBatches(role) || (role === "ops_associate" && email.toLowerCase() === owner?.toLowerCase());
 }

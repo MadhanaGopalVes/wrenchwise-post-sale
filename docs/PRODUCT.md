@@ -4,6 +4,10 @@
 
 Give an EdTech post-sale team one reliable operational record from confirmed sale through onboarding, LMS activation, student communication, and collection tracking.
 
+## Interface principles
+
+The portal keeps established CRM wording such as Tickets, Operations Queue, Onboarding, Program Batches, and TrainerCentral so experienced support staff do not need to relearn the workflow. Its interface uses a responsive, high-contrast WrenchWise dark-glass visual system: translucent navigation and secondary surfaces create depth, while forms, queue data, and ticket records remain deliberately readable. Motion is subtle, respects reduced-motion settings, and never replaces a status, confirmation, or server-side permission check.
+
 ## Users
 
 ### Sales
@@ -78,6 +82,14 @@ All authenticated team roles can view tickets and search customers by ticket ref
 Team access is invitation-based: administrators enter a name and company email, the Operations mailbox sends a 48-hour password setup link, and the recipient creates their own password. Sales and Operations managers/associates must connect their own Zoho Mail account before any workspace module is unlocked.
 
 Administrators can edit a team member's name, role, and manager. Removing access is a safe deactivation so ticket ownership and audit history remain intact. Administrators also maintain program-specific Online/Offline, Morning/Evening batches; Operations may assign only an active batch belonging to the learner's sold program.
+
+Operations Managers administer only their own Operations Associate team: they can invite, edit, reactivate, deactivate, and reassign their associates' work. They cannot manage Sales roles, Administrator accounts, integrations, or organisation-wide settings.
+
+## Learner outcome and collections foundation
+
+The ticket workflow, learner outcome, TrainerCentral status, and collections are separate records. A learner outcome is `Not started`, `Active`, `Future Onboarding`, or `Dropped Off`; a dropped-off learner must have one approved reason and date. Approved reasons are payment issue, no response, schedule/batch mismatch, Sales expectation mismatch, personal reason, programme change, or other.
+
+Payments use an append-only ledger in integer paise. Corrections are explicit adjustments or refunds rather than edits to historic amounts. EMI plans are versioned: Sales creates the initial plan, an Operations Manager may create a new approved plan when the learner's arrangement changes, and the prior plan remains available for audit. Historic Zoho Sheets imports will supply learner outcomes, plans, and individual payment entries through a validated preview before records are written.
 
 ## Included scope
 

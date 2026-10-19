@@ -3,22 +3,27 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { createInvitation, createUser, deactivateUserAccess, readSession, updateUserAccess } from "@/lib/auth";
+import { createInvitation, createUser, deactivateUserAccess, listUsers, readSession, updateUserAccess } from "@/lib/auth";
 import { sendZohoEmail } from "@/lib/zoho";
-import { isRole } from "@/lib/roles";
+import { canManageOperationsMember, isRole } from "@/lib/roles";
 import { reassignOpsTicketsForRemoval } from "@/lib/tickets";
 
 export async function addUser(formData: FormData) {
-  const admin = await readSession((await cookies()).get("ww_session")?.value);
-  if (!admin || admin.role !== "admin") redirect("/dashboard");
-  const role = String(formData.get("role") ?? "");
-  if (!isRole(role)) redirect("/admin/users?error=invalid-role");
+  const actor = await readSession((await cookies()).get("ww_session")?.value);
+  if (!actor || !["admin", "ops_manager"].includes(actor.role)) redirect("/dashboard");
+  const requestedRole = String(formData.get("role") ?? "");
+  const role = actor.role === "ops_manager" ? "ops_associate" : requestedRole;
+  if (!isRole(role) || (actor.role === "ops_manager" && role !== "ops_associate")) redirect("/admin/users?error=invalid-role");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const fullName = String(formData.get("fullName") ?? "").trim();
   let invitationError = "";
   let restored = false;
   try {
-    const created = await createUser({ email, fullName, role, managerEmail: String(formData.get("managerEmail") ?? "") });
+    if (actor.role === "ops_manager") {
+      const existing = (await listUsers({ includeInactive: true })).find((user) => user.email === email);
+      if (existing && existing.role !== "ops_associate") throw new Error("An Operations Manager can restore only a previous Operations Associate account.");
+    }
+    const created = await createUser({ email, fullName, role, managerEmail: actor.role === "ops_manager" ? actor.email : String(formData.get("managerEmail") ?? "") });
     restored = created.restored;
     const { inviteToken } = created;
     const baseUrl = (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "https://wrenchwise-post-sale.vercel.app").replace(/\/$/, "");
@@ -32,10 +37,14 @@ export async function addUser(formData: FormData) {
 }
 
 export async function resendInvite(formData: FormData) {
-  const admin = await readSession((await cookies()).get("ww_session")?.value);
-  if (!admin || admin.role !== "admin") redirect("/dashboard");
+  const actor = await readSession((await cookies()).get("ww_session")?.value);
+  if (!actor || !["admin", "ops_manager"].includes(actor.role)) redirect("/dashboard");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   try {
+    if (actor.role === "ops_manager") {
+      const member = (await listUsers()).find((user) => user.email === email && canManageOperationsMember(actor, user));
+      if (!member) throw new Error("You can send setup links only to your active Operations Associates.");
+    }
     const { inviteToken } = await createInvitation(email);
     const baseUrl = (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "https://wrenchwise-post-sale.vercel.app").replace(/\/$/, "");
     const link = `${baseUrl}/set-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(inviteToken)}`;
@@ -47,12 +56,18 @@ export async function resendInvite(formData: FormData) {
 }
 
 export async function editUser(formData: FormData) {
-  const admin = await readSession((await cookies()).get("ww_session")?.value);
-  if (!admin || admin.role !== "admin") redirect("/dashboard");
-  const role = String(formData.get("role") ?? "");
+  const actor = await readSession((await cookies()).get("ww_session")?.value);
+  if (!actor || !["admin", "ops_manager"].includes(actor.role)) redirect("/dashboard");
+  const requestedRole = String(formData.get("role") ?? "");
+  const role = actor.role === "ops_manager" ? "ops_associate" : requestedRole;
   if (!isRole(role) || role === "admin") redirect("/admin/users?error=invalid-role");
   try {
-    await updateUserAccess({ email: String(formData.get("email") ?? ""), fullName: String(formData.get("fullName") ?? ""), role, managerEmail: String(formData.get("managerEmail") ?? "") });
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
+    if (actor.role === "ops_manager") {
+      const member = (await listUsers()).find((user) => user.email === email && canManageOperationsMember(actor, user));
+      if (!member) throw new Error("You can edit only your active Operations Associates.");
+    }
+    await updateUserAccess({ email, fullName: String(formData.get("fullName") ?? ""), role, managerEmail: actor.role === "ops_manager" ? actor.email : String(formData.get("managerEmail") ?? "") });
   } catch (error) {
     redirect(`/admin/users?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to update access.")}`);
   }
@@ -60,11 +75,15 @@ export async function editUser(formData: FormData) {
 }
 
 export async function removeUser(formData: FormData) {
-  const admin = await readSession((await cookies()).get("ww_session")?.value);
-  if (!admin || admin.role !== "admin") redirect("/dashboard");
+  const actor = await readSession((await cookies()).get("ww_session")?.value);
+  if (!actor || !["admin", "ops_manager"].includes(actor.role)) redirect("/dashboard");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   try {
-    await reassignOpsTicketsForRemoval(email, admin.email);
+    if (actor.role === "ops_manager") {
+      const member = (await listUsers()).find((user) => user.email === email && canManageOperationsMember(actor, user));
+      if (!member) throw new Error("You can remove access only for your active Operations Associates.");
+    }
+    await reassignOpsTicketsForRemoval(email, actor.email);
     await deactivateUserAccess(email);
   } catch (error) {
     redirect(`/admin/users?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to remove access.")}`);

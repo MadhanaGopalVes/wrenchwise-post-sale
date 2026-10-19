@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canAccessOperations, canManageBatches, canEditOperationsTicket, canAccessCollections, canSubmitSales, isRole, labelForRole, roles } from "../src/lib/roles.ts";
+import { canAccessOperations, canManageBatches, canManageOperationsMember, canManageOperationsTeam, canEditOperationsTicket, canAccessCollections, canSubmitSales, isRole, labelForRole, roles } from "../src/lib/roles.ts";
 
 test("accepts only approved roles", () => {
   assert.equal(isRole("sales"), true);
@@ -27,4 +27,11 @@ test("Operations module and mutation permissions match the approved role matrix"
   assert.equal(canEditOperationsTicket("ops_associate", "agent@example.com"), false);
   assert.equal(canAccessCollections("ops_associate"), false);
   assert.equal(canAccessCollections("sales_manager"), true);
+  assert.equal(canManageOperationsTeam("admin"), true);
+  assert.equal(canManageOperationsTeam("ops_manager"), true);
+  assert.equal(canManageOperationsTeam("ops_associate"), false);
+  assert.equal(canManageOperationsTeam("sales_manager"), false);
+  assert.equal(canManageOperationsMember({ role: "ops_manager", email: "manager@example.com" }, { role: "ops_associate", managerEmail: "manager@example.com", active: true }), true);
+  assert.equal(canManageOperationsMember({ role: "ops_manager", email: "manager@example.com" }, { role: "ops_associate", managerEmail: "other@example.com", active: true }), false);
+  assert.equal(canManageOperationsMember({ role: "ops_manager", email: "manager@example.com" }, { role: "sales_associate", managerEmail: "manager@example.com", active: true }), false);
 });

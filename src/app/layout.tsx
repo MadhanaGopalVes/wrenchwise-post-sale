@@ -16,7 +16,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const user = await readSession((await cookies()).get("ww_session")?.value);
   const connected = user ? user.role === "admin" || await hasZohoConnection(user.email) : false;
   return (
-    <html lang="en">
+    <html lang="en" data-theme="wrenchwise">
       <body>{user && <PortalNav user={{ fullName: user.fullName, email: user.email, role: user.role }} connected={connected} />}{children}</body>
     </html>
   );

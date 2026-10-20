@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Send the root URL directly to the maintained sign-in screen, preventing the obsolete landing card from appearing in production previews.
+- Show a clear Neon migration notice on Data Import instead of a server error when its audit table has not been created yet.
+
 - Reorganized sign-in into a responsive WrenchWise brand panel and a focused, accessible authentication form while keeping the existing setup, error, and password behaviour unchanged.
 - Began the historic learner and analytics foundation: added database constraints for separate learner outcomes, versioned EMI plans, and append-only payment ledger entries; defined approved drop-off reasons; and gave Operations Managers restricted server-enforced administration of their own Operations Associates.
 - Rebuilt the portal's visual system with the free Tailwind CSS and daisyUI foundation, using a custom WrenchWise dark-glass theme rather than a stock component theme. Navigation, forms, filters, queue tables, ticket sections, batch/admin lists, statuses, alerts, and mobile layouts now share one responsive visual language; existing labels, role access, workflows, and integrations are unchanged.

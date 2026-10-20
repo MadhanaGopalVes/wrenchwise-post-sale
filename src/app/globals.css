@@ -274,6 +274,19 @@ details summary { margin-top: 8px; color: #72ddff; font-weight: 750; cursor: poi
 .loginFormPanel form button { width: 100%; min-height: 48px; margin-top: 4px; }
 .loginFormPanel > .button { width: 100%; }
 
+.importWorkspace { display: grid; gap: 18px; }
+.importHero { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 25px; background: linear-gradient(110deg, rgba(0,199,128,.12), rgba(0,164,199,.08), rgba(10,31,48,.72)); }
+.importHero h2 { margin: 3px 0 8px; }
+.importHero .muted { max-width: 720px; margin: 0; }
+.importUpload { max-width: 780px; }
+.importUpload input[type="file"] { padding: 8px; }
+.importPreview { overflow: hidden; }
+.importPreview .statsRow { margin: 18px 20px; }
+.importConfirm { display: flex; align-items: center; justify-content: space-between; gap: 18px; border-top: 1px solid var(--line); padding: 20px; background: rgba(0,199,128,.055); }
+.importConfirm p { max-width: 760px; margin: 0; color: #c9e7da; font-size: .9rem; line-height: 1.55; }
+.importSuccess { padding: 25px; border-color: rgba(0,199,128,.38); background: linear-gradient(135deg, rgba(0,199,128,.12), rgba(8,32,48,.82)); }
+.importSuccess h2 { margin: 4px 0 8px; }
+
 @keyframes page-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
 @media (max-width: 1100px) {
@@ -316,4 +329,5 @@ details summary { margin-top: 8px; color: #72ddff; font-weight: 750; cursor: poi
   .loginBrandPanel h1 { max-width: 300px; margin: 26px 0 0; font-size: 1.8rem; }
   .loginBrandPanel .lede, .loginBrandFoot { display: none; }
   .loginFormPanel { padding: 30px 25px; }
+  .importHero, .importConfirm { flex-direction: column; align-items: stretch; }
 }

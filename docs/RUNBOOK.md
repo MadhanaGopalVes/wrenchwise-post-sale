@@ -57,6 +57,12 @@ Create and publish the course in TrainerCentral first. In `/admin/batches`, clic
 
 The shared LMS OAuth grant belongs to the separate TrainerCentral administrator identity, not the Operations Zoho mailbox. Individual Operations users never receive or manage this refresh token.
 
+## Historic learner data import
+
+Only an Administrator can open **Administration → Data import**. Download the approved Excel template from that page, preserve the two sheet names and headers, then replace its mock records. The Student ID is the only link from each Collections row to its Learners row. Put the joining amount once in Learners; put only monthly EMI collections in Collections. Use `DD-MMM-YYYY` for dates and `MMM YYYY` for collection months—times are not captured.
+
+Select **Verify learner data** before importing. The preview validates learner identity, portal programme/batch, active Sales and Operations owners, duplicate IDs/emails, and basic collections safety. It intentionally does not require equal monthly payment values or the same number of collection rows for every learner. Correct all listed issues in Excel, re-upload, then select **Confirm and import**. Confirmation does not send Zoho email, assign staff, or enroll a learner in TrainerCentral; it imports history only and records an Administrator audit entry.
+
 ## TrainerCentral integration boundary
 
 TrainerCentral requires a separate OAuth connection from Zoho Mail. Use an India-region server-based OAuth client, request only the documented course and learner scopes, and keep the client secret and refresh token server-side. Email is the learner matching key.

@@ -83,6 +83,15 @@ await sql`CREATE TABLE IF NOT EXISTS payment_ledger_entries (
 )`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_payment_reference ON payment_ledger_entries(lower(payment_reference)) WHERE payment_reference IS NOT NULL AND payment_reference <> ''`;
 await sql`CREATE INDEX IF NOT EXISTS payment_ledger_ticket_date ON payment_ledger_entries(ticket_id, paid_on)`;
+await sql`CREATE TABLE IF NOT EXISTS historic_imports (
+  id TEXT PRIMARY KEY,
+  source_filename TEXT NOT NULL,
+  learner_count INTEGER NOT NULL CHECK (learner_count >= 0),
+  collection_count INTEGER NOT NULL CHECK (collection_count >= 0),
+  imported_by TEXT NOT NULL REFERENCES users(email),
+  imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`CREATE INDEX IF NOT EXISTS historic_imports_imported_at ON historic_imports(imported_at DESC)`;
 await sql`CREATE TABLE IF NOT EXISTS zoho_connection (
   id BOOLEAN PRIMARY KEY CHECK (id),
   refresh_token TEXT NOT NULL,

@@ -13,6 +13,7 @@ export function PortalIcon({ name }: { name: string }) {
     batches: "M4 5h16v16H4zM8 2v6M16 2v6M4 10h16M8 14h2M14 14h2M8 18h2",
     learning: "m2 8 10-5 10 5-10 5-10-5M6 10v7c4 3 8 3 12 0v-7M22 8v8",
     team: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M17 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87",
+    import: "M12 3v12m0-12-4 4m4-4 4 4M5 17v3h14v-3",
   };
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name] ?? paths.tickets} /></svg>;
 }
@@ -28,6 +29,7 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
     { href: "/admin/batches", title: "Program batches", icon: "batches", show: canAccessOperations(user.role), group: "Delivery" },
     { href: "/trainercentral", title: "TrainerCentral", icon: "learning", show: canAccessOperations(user.role), group: "Delivery" },
     { href: "/admin/users", title: "Team access", icon: "team", show: canManageOperationsTeam(user.role), group: "Administration" },
+    { href: "/admin/data-import", title: "Data import", icon: "import", show: user.role === "admin", group: "Administration" },
     { href: "/admin/integrations", title: "Integration health", icon: "dashboard", show: user.role === "admin", group: "Administration" },
   ].filter((link) => link.show && (connected || link.href === "/dashboard"));
   const groups = ["Workspace", "Delivery", "Administration"] as const;

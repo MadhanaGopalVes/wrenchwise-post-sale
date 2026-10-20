@@ -1,0 +1,32 @@
+import { cookies } from "next/headers";
+
+import { importHistoricData, validateHistoricImport } from "@/lib/historic-import";
+import { readSession } from "@/lib/auth";
+
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+const maxWorkbookBytes = 5 * 1024 * 1024;
+
+function message(error: unknown) { return error instanceof Error ? error.message : "Unable to process this workbook."; }
+
+export async function POST(request: Request) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  if (!user || user.role !== "admin") return Response.json({ error: "Administrator access is required." }, { status: 403 });
+  try {
+    const form = await request.formData();
+    const mode = String(form.get("mode") ?? "preview");
+    const file = form.get("workbook");
+    if (!(file instanceof File)) return Response.json({ error: "Choose the completed Excel workbook first." }, { status: 400 });
+    if (!file.name.toLowerCase().endsWith(".xlsx")) return Response.json({ error: "Upload the approved .xlsx Excel template." }, { status: 400 });
+    if (!file.size || file.size > maxWorkbookBytes) return Response.json({ error: "Workbook must be between 1 byte and 5 MB." }, { status: 400 });
+    const { parsed, preview } = await validateHistoricImport(Buffer.from(await file.arrayBuffer()));
+    if (mode === "preview") return Response.json({ preview });
+    if (mode !== "confirm") return Response.json({ error: "Unknown import operation." }, { status: 400 });
+    if (!preview.valid) return Response.json({ error: "Correct the listed validation issues before confirming the import.", preview }, { status: 422 });
+    const result = await importHistoricData(parsed, file.name, user.email);
+    return Response.json({ result });
+  } catch (error) {
+    return Response.json({ error: message(error) }, { status: 400 });
+  }
+}

@@ -37,6 +37,7 @@ Browser
 - The Administrator-only Integration health page reports stored database/OAuth readiness and ticket-level failed email or LMS enrollment work. It is intentionally not a live provider probe, preventing a slow or unavailable provider from blocking normal portal navigation.
 - Batch records are normalized in PostgreSQL; ticket onboarding keeps both the batch ID and a display snapshot for audit history.
 - Batch-to-course mapping is many-to-one: operational cohorts can share a TrainerCentral course. The ticket's assigned batch is the single source for the portal student list and enrollment target.
+- Historic learner migration is an Administrator-only, one-time workflow. A server-side Excel parser verifies Student IDs, learner ownership, programme/batch mappings, and basic payment safety before a final confirmation creates ticket records, immutable payment-ledger entries, payment plans, learner outcomes, and an import audit record. The importer never sends email or changes TrainerCentral access.
 
 ## Initial deployment
 

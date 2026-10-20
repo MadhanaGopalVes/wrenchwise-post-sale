@@ -25,6 +25,7 @@ export type HistoricLearner = {
 export type HistoricCollection = { studentId: string; collectionMonth: string; paidOn?: string; amountPaise?: number; status: "Paid" | "Part paid" | "Pending" | "Waived"; paymentReference?: string; notes: string };
 export type HistoricImport = { learners: HistoricLearner[]; collections: HistoricCollection[]; issues: ImportIssue[] };
 export type HistoricImportPreview = { valid: boolean; learnerCount: number; collectionCount: number; paidCollectionCount: number; pendingCollectionCount: number; issues: ImportIssue[] };
+export type HistoricImportHistory = { imports: Array<{ id: string; sourceFilename: string; learnerCount: number; collectionCount: number; importedBy: string; importedAt: string }>; migrationRequired: boolean };
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const datePattern = /^(\d{2})-([A-Za-z]{3})-(\d{4})$/;
@@ -282,9 +283,16 @@ export async function importHistoricData(parsed: HistoricImport, filename: strin
   return { importId, learnerCount: parsed.learners.length, collectionCount: parsed.collections.filter((collection) => collection.amountPaise).length };
 }
 
-export async function listHistoricImports() {
+export async function listHistoricImports(): Promise<HistoricImportHistory> {
   const sql = database();
-  if (!sql) return [];
-  const rows = await sql`SELECT id, source_filename, learner_count, collection_count, imported_by, imported_at FROM historic_imports ORDER BY imported_at DESC LIMIT 10`;
-  return rows.map((row) => ({ id: String(row.id), sourceFilename: String(row.source_filename), learnerCount: Number(row.learner_count), collectionCount: Number(row.collection_count), importedBy: String(row.imported_by), importedAt: String(row.imported_at) }));
+  if (!sql) return { imports: [], migrationRequired: false };
+  try {
+    const rows = await sql`SELECT id, source_filename, learner_count, collection_count, imported_by, imported_at FROM historic_imports ORDER BY imported_at DESC LIMIT 10`;
+    return { imports: rows.map((row) => ({ id: String(row.id), sourceFilename: String(row.source_filename), learnerCount: Number(row.learner_count), collectionCount: Number(row.collection_count), importedBy: String(row.imported_by), importedAt: String(row.imported_at) })), migrationRequired: false };
+  } catch (error) {
+    const details = error instanceof Error ? error : undefined;
+    const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+    if (code === "42P01" && details?.message.includes("historic_imports")) return { imports: [], migrationRequired: true };
+    throw error;
+  }
 }

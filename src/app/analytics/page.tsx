@@ -1,0 +1,17 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+import AnalyticsWorkspace from "./AnalyticsWorkspace";
+import { readSession } from "@/lib/auth";
+import { getAnalyticsData } from "@/lib/analytics";
+import { canAccessAnalytics } from "@/lib/roles";
+import { hasZohoConnection } from "@/lib/zoho";
+
+export default async function AnalyticsPage() {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  if (!user) redirect("/login");
+  if (!canAccessAnalytics(user.role)) redirect("/dashboard");
+  if (user.role !== "admin" && !(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
+  const data = await getAnalyticsData();
+  return <main className="shell"><header className="topbar analyticsTopbar"><div><h1>Analytics</h1><p className="muted">Explore learner, sales, onboarding, access, batch and collection performance. Filters update every chart and record below.</p></div></header><AnalyticsWorkspace data={data} /></main>;
+}

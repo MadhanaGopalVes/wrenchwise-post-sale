@@ -1,0 +1,115 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+import type { AnalyticsData, AnalyticsRecord } from "@/lib/analytics";
+
+type Filters = {
+  from: string;
+  to: string;
+  programme: string;
+  batch: string;
+  salesAgent: string;
+  operationsOwner: string;
+  lifecycle: string;
+  onboarding: string;
+  trainerCentral: string;
+  paymentPlan: string;
+  collectionStatus: string;
+  emiTenure: string;
+};
+
+const initialFilters: Filters = { from: "", to: "", programme: "", batch: "", salesAgent: "", operationsOwner: "", lifecycle: "", onboarding: "", trainerCentral: "", paymentPlan: "", collectionStatus: "", emiTenure: "" };
+
+function money(paise: number) { return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`; }
+function label(value: string) { return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()); }
+function monthKey(date: string) { return date ? `${date.slice(0, 7)}-01` : ""; }
+function displayMonth(date: string) { return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" }); }
+
+function matches(record: AnalyticsRecord, filters: Filters) {
+  return (!filters.from || record.saleDate >= filters.from)
+    && (!filters.to || record.saleDate <= filters.to)
+    && (!filters.programme || record.programmeKey === filters.programme)
+    && (!filters.batch || record.batchId === filters.batch)
+    && (!filters.salesAgent || record.salesAgentEmail === filters.salesAgent)
+    && (!filters.operationsOwner || record.operationsOwnerEmail === filters.operationsOwner)
+    && (!filters.lifecycle || record.lifecycle === filters.lifecycle)
+    && (!filters.onboarding || record.onboardingStatus === filters.onboarding)
+    && (!filters.trainerCentral || record.trainerCentralStatus === filters.trainerCentral)
+    && (!filters.paymentPlan || record.paymentPlan === filters.paymentPlan)
+    && (!filters.collectionStatus || record.collectionStatus === filters.collectionStatus)
+    && (!filters.emiTenure || String(record.emiTenureMonths) === filters.emiTenure);
+}
+
+function downloadCsv(records: AnalyticsRecord[]) {
+  const headers = ["Student ID", "Learner", "Email", "Sale date", "Programme", "Batch", "Sales agent", "Operations owner", "Lifecycle", "Onboarding", "TrainerCentral", "Payment plan", "EMI tenure", "Collection status", "Agreed fee (INR)", "Collected (INR)", "Pending (INR)", "Ticket reference"];
+  const rows = records.map((record) => [record.studentId, record.learnerName, record.email, record.saleDate, record.programme, record.batchName, record.salesAgentName, record.operationsOwnerName, label(record.lifecycle), label(record.onboardingStatus), label(record.trainerCentralStatus), record.paymentPlan, String(record.emiTenureMonths), label(record.collectionStatus), String(record.agreedFeePaise / 100), String(record.collectedPaise / 100), String(record.pendingPaise / 100), record.reference]);
+  const csv = [headers, ...rows].map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url; anchor.download = `wrenchwise-analytics-${new Date().toISOString().slice(0, 10)}.csv`; anchor.click(); URL.revokeObjectURL(url);
+}
+
+function Kpi({ label: title, value, detail, tone = "teal" }: { label: string; value: string; detail: string; tone?: "teal" | "green" | "amber" | "blue" }) {
+  return <article className={`analyticsKpi analyticsKpi-${tone}`}><span>{title}</span><strong>{value}</strong><small>{detail}</small></article>;
+}
+
+function TrendChart({ records, onSelectMonth }: { records: AnalyticsRecord[]; onSelectMonth: (month: string) => void }) {
+  const months = useMemo(() => {
+    const values = new Map<string, { learners: number; collected: number }>();
+    for (const record of records) { const key = monthKey(record.saleDate); if (!key) continue; const point = values.get(key) ?? { learners: 0, collected: 0 }; point.learners += 1; point.collected += record.collectedPaise; values.set(key, point); }
+    return [...values].sort(([a], [b]) => a.localeCompare(b)).slice(-12);
+  }, [records]);
+  const maxLearners = Math.max(1, ...months.map(([, point]) => point.learners));
+  const maxCollected = Math.max(1, ...months.map(([, point]) => point.collected));
+  if (!months.length) return <div className="analyticsEmpty">Upload/import learners or create sales tickets to see the trend.</div>;
+  return <div className="trendChart" role="img" aria-label="Enrolment and collection trend. Select a month to view matching learners."><div className="chartLegend"><span><i className="legendLearners" />Enrolments</span><span><i className="legendCollections" />Collections</span></div><div className="trendBars">{months.map(([month, point]) => <button type="button" key={month} className="trendColumn" onClick={() => onSelectMonth(month)} title={`View learners sold in ${displayMonth(month)}`}><span className="trendValue">{point.learners}</span><i className="learnerBar" style={{ height: `${Math.max(10, point.learners / maxLearners * 100)}%` }} /><i className="collectionBar" style={{ height: `${Math.max(7, point.collected / maxCollected * 100)}%` }} /><small>{displayMonth(month)}</small></button>)}</div></div>;
+}
+
+function Funnel({ records, onSelect }: { records: AnalyticsRecord[]; onSelect: (status: string) => void }) {
+  const steps = [
+    ["All sales", records.length, ""], ["Onboarding started", records.filter((record) => record.onboardingStatus !== "not_started").length, "started"], ["Onboarded", records.filter((record) => record.onboardingStatus === "onboarded").length, "onboarded"], ["TrainerCentral active", records.filter((record) => record.trainerCentralStatus === "enrolled").length, "enrolled"],
+  ] as const;
+  const max = Math.max(1, records.length);
+  return <div className="analyticsFunnel">{steps.map(([name, count, key], index) => <button type="button" onClick={() => key && onSelect(key)} key={name} className="funnelStep" style={{ width: `${Math.max(42, 100 - index * 16)}%` }}><span>{name}</span><strong>{count}</strong><small>{Math.round(count / max * 100)}%</small></button>)}</div>;
+}
+
+export default function AnalyticsWorkspace({ data }: { data: AnalyticsData }) {
+  const [filters, setFilters] = useState<Filters>(initialFilters);
+  const [selectedMonth, setSelectedMonth] = useState("");
+  const [selected, setSelected] = useState<AnalyticsRecord | null>(null);
+  const records = useMemo(() => data.records.filter((record) => matches(record, filters) && (!selectedMonth || monthKey(record.saleDate) === selectedMonth)), [data.records, filters, selectedMonth]);
+  const programmes = useMemo(() => [...new Map(data.records.map((record) => [record.programmeKey, record.programme])).entries()], [data.records]);
+  const emiTenures = useMemo(() => [...new Set(data.records.map((record) => record.emiTenureMonths).filter(Boolean))].sort((a, b) => a - b), [data.records]);
+  const onboarded = records.filter((record) => record.onboardingStatus === "onboarded").length;
+  const collected = records.reduce((sum, record) => sum + record.collectedPaise, 0);
+  const open = records.filter((record) => record.openTicket).length;
+  const groupedAgents = useMemo(() => [...new Map(records.map((record) => [record.salesAgentEmail, { name: record.salesAgentName, learners: 0, collected: 0, onboarded: 0 }])).entries()].map(([email, item]) => { const owned = records.filter((record) => record.salesAgentEmail === email); return [email, { ...item, learners: owned.length, collected: owned.reduce((sum, record) => sum + record.collectedPaise, 0), onboarded: owned.filter((record) => record.onboardingStatus === "onboarded").length }] as const; }).sort((a, b) => b[1].learners - a[1].learners).slice(0, 5), [records]);
+  const batchHealth = useMemo(() => data.batchNames.map((batch) => { const learners = records.filter((record) => record.batchId === batch.id); const rate = learners.length ? Math.round(learners.filter((record) => record.onboardingStatus === "onboarded").length / learners.length * 100) : 0; return { ...batch, learners, rate, collected: learners.reduce((sum, record) => sum + record.collectedPaise, 0) }; }).filter((batch) => batch.learners.length > 0).sort((a, b) => b.learners.length - a.learners.length), [data.batchNames, records]);
+  const update = (key: keyof Filters, value: string) => setFilters((current) => ({ ...current, [key]: value }));
+  const clear = () => { setFilters(initialFilters); setSelectedMonth(""); setSelected(null); };
+  const selectFunnel = (key: string) => { if (key === "onboarded") update("onboarding", "onboarded"); if (key === "enrolled") update("trainerCentral", "enrolled"); if (key === "started") setFilters((current) => ({ ...current, onboarding: "" })); };
+
+  return <div className="analyticsWorkspace">
+    <section className="analyticsFilterPanel" aria-label="Analytics filters">
+      <label>From<input type="date" value={filters.from} onChange={(event) => update("from", event.target.value)} /></label><label>To<input type="date" value={filters.to} onChange={(event) => update("to", event.target.value)} /></label>
+      <label>Programme<select value={filters.programme} onChange={(event) => update("programme", event.target.value)}><option value="">All programmes</option>{programmes.map(([key, name]) => <option value={key} key={key}>{name}</option>)}</select></label>
+      <label>Batch<select value={filters.batch} onChange={(event) => update("batch", event.target.value)}><option value="">All batches</option>{data.batchNames.map((batch) => <option value={batch.id} key={batch.id}>{batch.name}</option>)}</select></label>
+      <label>Sales agent<select value={filters.salesAgent} onChange={(event) => update("salesAgent", event.target.value)}><option value="">All sales agents</option>{data.salesAgents.map((agent) => <option value={agent.email} key={agent.email}>{agent.name}</option>)}</select></label>
+      <label>Operations owner<select value={filters.operationsOwner} onChange={(event) => update("operationsOwner", event.target.value)}><option value="">All owners</option>{data.operationsOwners.map((owner) => <option value={owner.email} key={owner.email}>{owner.name}</option>)}</select></label>
+      <label>Lifecycle<select value={filters.lifecycle} onChange={(event) => update("lifecycle", event.target.value)}><option value="">All lifecycle</option>{["active", "future_onboarding", "dropped_off", "not_started"].map((value) => <option value={value} key={value}>{label(value)}</option>)}</select></label>
+      <label>Onboarding<select value={filters.onboarding} onChange={(event) => update("onboarding", event.target.value)}><option value="">All stages</option>{["not_started", "in_progress", "onboarded", "future_onboarding", "pending_clarity"].map((value) => <option value={value} key={value}>{label(value)}</option>)}</select></label>
+      <label>LMS access<select value={filters.trainerCentral} onChange={(event) => update("trainerCentral", event.target.value)}><option value="">All access</option>{["not_enrolled", "invited", "enrolled", "failed"].map((value) => <option value={value} key={value}>{label(value)}</option>)}</select></label>
+      <label>Payment plan<select value={filters.paymentPlan} onChange={(event) => update("paymentPlan", event.target.value)}><option value="">All plans</option><option>EMI</option><option>Full payment</option><option>Not recorded</option></select></label>
+      <label>Collection<select value={filters.collectionStatus} onChange={(event) => update("collectionStatus", event.target.value)}><option value="">All collection states</option>{["completed", "part_paid", "not_received"].map((value) => <option value={value} key={value}>{label(value)}</option>)}</select></label>
+      <label>EMI tenure<select value={filters.emiTenure} onChange={(event) => update("emiTenure", event.target.value)}><option value="">All tenures</option>{emiTenures.map((value) => <option value={String(value)} key={value}>{value} months</option>)}</select></label>
+      <div className="analyticsFilterActions"><button type="button" className="secondary" onClick={clear}>Clear filters</button><button type="button" onClick={() => downloadCsv(records)}>Export CSV</button></div>
+    </section>
+    {selectedMonth && <div className="analyticsSelection"><span>Showing learners sold in <strong>{displayMonth(selectedMonth)}</strong>.</span><button type="button" onClick={() => setSelectedMonth("")}>Clear selected range</button></div>}
+    <section className="analyticsKpis"><Kpi label="Learners in view" value={String(records.length)} detail={`${onboarded} onboarded`} /><Kpi label="Collection received" value={money(collected)} detail={`${money(records.reduce((sum, record) => sum + record.pendingPaise, 0))} pending`} tone="green" /><Kpi label="Onboarding completion" value={records.length ? `${Math.round(onboarded / records.length * 100)}%` : "—"} detail={`${onboarded} learner${onboarded === 1 ? "" : "s"} completed`} tone="blue" /><Kpi label="Open tickets" value={String(open)} detail={`${records.filter((record) => record.onboardingStatus === "pending_clarity").length} pending clarity`} tone="amber" /></section>
+    <section className="analyticsGrid"><article className="card analyticsPanel analyticsTrend"><div className="analyticsPanelHeading"><div><h2>Enrolment and collections</h2><p>Click a month to inspect the learner records behind it.</p></div></div><TrendChart records={records} onSelectMonth={setSelectedMonth} /></article><article className="card analyticsPanel"><div className="analyticsPanelHeading"><div><h2>Sales to access funnel</h2><p>Click a stage to focus the table.</p></div></div><Funnel records={records} onSelect={selectFunnel} /></article><article className="card analyticsPanel"><div className="analyticsPanelHeading"><div><h2>Sales performance</h2><p>Based on the active filters.</p></div></div>{groupedAgents.length ? <div className="leaderboard">{groupedAgents.map(([email, item], index) => <button type="button" key={email} onClick={() => update("salesAgent", email)}><span>{index + 1}</span><strong>{item.name}</strong><small>{item.learners} learners · {money(item.collected)} · {item.learners ? Math.round(item.onboarded / item.learners * 100) : 0}% onboarded</small></button>)}</div> : <div className="analyticsEmpty">No sales-agent data for these filters.</div>}</article></section>
+    <section className="card analyticsPanel analyticsBatchPanel"><div className="analyticsPanelHeading"><div><h2>Batch health</h2><p>Batch-level learner count, collections, and onboarding readiness.</p></div></div>{batchHealth.length ? <div className="tableScroll"><table><thead><tr><th>Batch</th><th>Learners</th><th>Collections</th><th>Onboarding</th><th>Open tickets</th></tr></thead><tbody>{batchHealth.map((batch) => <tr key={batch.id} onClick={() => update("batch", batch.id)}><td><strong>{batch.name}</strong></td><td>{batch.learners.length}</td><td>{money(batch.collected)}</td><td><span className="statusBadge status-onboarded">{batch.rate}%</span></td><td>{batch.learners.filter((record) => record.openTicket).length}</td></tr>)}</tbody></table></div> : <div className="analyticsEmpty">Assign learners to batches to populate batch health.</div>}</section>
+    <section className="card analyticsPanel analyticsRecords"><div className="analyticsPanelHeading"><div><h2>Learner records</h2><p>{records.length} matching learner{records.length === 1 ? "" : "s"}. Click a row to inspect the underlying record.</p></div><button type="button" className="secondary" onClick={() => downloadCsv(records)}>Export current view</button></div>{records.length ? <div className="tableScroll"><table><thead><tr><th>Learner</th><th>Programme / batch</th><th>Sales / Operations</th><th>Payments</th><th>Onboarding</th><th>Ticket</th></tr></thead><tbody>{records.map((record) => <tr key={record.ticketId} tabIndex={0} onClick={() => setSelected(record)} onKeyDown={(event) => event.key === "Enter" && setSelected(record)}><td><strong>{record.learnerName}</strong><small>{record.studentId} · {record.saleDate}</small></td><td>{record.programme}<small>{record.batchName}</small></td><td>{record.salesAgentName}<small>{record.operationsOwnerName}</small></td><td>{money(record.collectedPaise)} collected<small>{money(record.pendingPaise)} pending · {record.paymentPlan}{record.emiTenureMonths ? ` (${record.emiTenureMonths} months)` : ""}</small></td><td><span className={`statusBadge status-${record.ticketStatus}`}>{label(record.onboardingStatus)}</span><small>{label(record.trainerCentralStatus)}</small></td><td><a href={`/tickets/${encodeURIComponent(record.ticketId)}`} onClick={(event) => event.stopPropagation()}>{record.reference}</a></td></tr>)}</tbody></table></div> : <div className="analyticsEmpty"><h3>No learner records match this view</h3><p>Clear a filter or import your historic learner workbook when it is ready.</p></div>}</section>
+    {selected && <aside className="analyticsDrawer" aria-label="Selected learner details"><div className="analyticsDrawerHeading"><div><span className="eyebrow">Learner record</span><h2>{selected.learnerName}</h2></div><button type="button" className="secondary" onClick={() => setSelected(null)}>Close</button></div><dl><dt>Student ID</dt><dd>{selected.studentId}</dd><dt>Programme</dt><dd>{selected.programme}</dd><dt>Batch</dt><dd>{selected.batchName}</dd><dt>Sales agent</dt><dd>{selected.salesAgentName}</dd><dt>Operations owner</dt><dd>{selected.operationsOwnerName}</dd><dt>Collection</dt><dd>{money(selected.collectedPaise)} received · {money(selected.pendingPaise)} pending</dd><dt>Onboarding</dt><dd>{label(selected.onboardingStatus)}</dd><dt>TrainerCentral</dt><dd>{label(selected.trainerCentralStatus)}</dd>{selected.dropOffReason && <><dt>Drop-off</dt><dd>{label(selected.dropOffReason)} · {selected.dropOffDate}</dd></>}</dl><a className="button" href={`/tickets/${encodeURIComponent(selected.ticketId)}`}>Open ticket</a></aside>}
+  </div>;
+}

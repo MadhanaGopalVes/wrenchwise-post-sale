@@ -1,6 +1,14 @@
 # Changelog
 
+## 2026-10-21
+
+- Added a secure shared Operations inbox flow: customer mail sent to `operations@wrench-wise.com` is reconciled idempotently, matched only by ticket reference and registered learner email, placed in the ticket timeline, and surfaced to the assigned Operations owner.
+- Added an Operations Manager manual-matching queue for uncertain customer messages and a visible `Customer waiting` state in the Operations queue.
+- Kept agent replies on their own connected Zoho mailbox; no global Zoho Reply-To setting is changed.
+
 ## Unreleased
+
+- Added a leadership-only Analytics workspace built from live ticket, batch, learner outcome, payment-plan, and ledger data. It supports date and operational filters, KPI cards, monthly trend drill-downs, funnel, sales performance, batch health, learner detail panel, ticket links, and CSV export without duplicating financial or learner records.
 
 - Send the root URL directly to the maintained sign-in screen, preventing the obsolete landing card from appearing in production previews.
 - Show a clear Neon migration notice on Data Import instead of a server error when its audit table has not been created yet.

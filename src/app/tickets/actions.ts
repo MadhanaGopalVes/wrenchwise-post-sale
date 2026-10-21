@@ -11,7 +11,6 @@ export async function commentOnTicket(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   const id = String(formData.get("ticketId") ?? "");
   if (!user) redirect("/login");
-  if (user.role !== "admin" && !(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
   try {
     await addComment(id, String(formData.get("body") ?? ""), user);
   } catch (error) {
@@ -47,7 +46,6 @@ export async function updateStatus(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   const ticketId = String(formData.get("ticketId") ?? "");
   if (!user) redirect("/login");
-  if (user.role !== "admin" && !(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
   try {
     const status = String(formData.get("status") ?? "") as TicketStatus;
     if (!["new", "onboarded", "future_onboarding", "pending_clarity"].includes(status)) throw new Error("Invalid ticket status.");
@@ -62,7 +60,6 @@ export async function updateOnboardingAction(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   const ticketId = String(formData.get("ticketId") ?? "");
   if (!user) redirect("/login");
-  if (user.role !== "admin" && !(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
   try {
     await updateOnboarding(ticketId, {
       callCompleted: formData.get("callCompleted") === "on",
@@ -84,7 +81,6 @@ export async function enrollTrainerCentral(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   const ticketId = String(formData.get("ticketId") ?? "");
   if (!user) redirect("/login");
-  if (user.role !== "admin" && !(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
   let status: "enrolled" | "invited";
   try { status = await enrollTicketInTrainerCentral(ticketId, user); }
   catch (error) {

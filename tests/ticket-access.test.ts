@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { canCommentTicket, canManageTicketCommunication, canViewTicket, canViewTicketCommunication, communicationSubject, deduplicateCommunications, isOnboardingSlaBreached, ticketReplyMailboxes, type Ticket } from "../src/lib/tickets.ts";
+import { buildTicketIntelligence } from "../src/lib/ticket-intelligence.ts";
 import type { LocalUser } from "../src/lib/auth.ts";
 
 const ticket = { salesOwnerEmail: "sales@example.com", opsOwnerEmail: "ops@example.com" } as Ticket;
@@ -50,6 +51,12 @@ test("one Zoho message is retained once even when multiple mailboxes expose it",
     { id: "separate", externalMessageId: "zoho-456", direction: "inbound" },
   ] as Ticket["communications"];
   assert.deepEqual(deduplicateCommunications(messages).map((message) => message.id), ["first", "separate"]);
+});
+
+test("ticket intelligence prioritizes ownership before downstream onboarding work", () => {
+  const insight = buildTicketIntelligence({ ...ticket, id: "WW-1", opsOwnerEmail: undefined, createdAt: new Date().toISOString(), status: "new", onboarding: { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" }, activity: [], communications: [], trainerCentral: { status: "not_enrolled", batchId: "", courseId: "" } } as Ticket);
+  assert.equal(insight.nextAction, "Assign an Operations Associate");
+  assert.equal(insight.href, "#details");
 });
 
 test("ticket reference is always included in learner email subjects", () => {

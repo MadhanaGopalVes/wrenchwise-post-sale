@@ -5,13 +5,11 @@ import { canAccessOperations, canEditOperationsTicket } from "@/lib/roles";
 import { listBatches } from "@/lib/batches";
 import { listTickets } from "@/lib/tickets";
 import { isTrainerCentralConfigured } from "@/lib/trainercentral";
-import { hasZohoConnection } from "@/lib/zoho";
 
 export default async function TrainerCentralPage() {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   if (!user) redirect("/login");
   if (!canAccessOperations(user.role)) redirect("/dashboard");
-  if (user.role !== "admin" && !(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
   const [tickets, batches, connected] = await Promise.all([listTickets(), listBatches(undefined, true), isTrainerCentralConfigured()]);
   const assigned = tickets.filter((ticket) => canEditOperationsTicket(user.role, user.email, ticket.opsOwnerEmail));
   return <main className="shell"><header className="topbar"><div><h1>TrainerCentral</h1><p className="muted">Batch allocation and course access for your learners.</p></div><a className="button secondary" href="/admin/batches">Program batches</a></header>

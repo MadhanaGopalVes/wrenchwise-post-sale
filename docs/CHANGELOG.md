@@ -1,5 +1,7 @@
 # Changelog
 
+- Added Ticket Intelligence: transparent next-step guidance, live ticket signals, and an Operations Manager workload view. Operations work, batch assignment, TrainerCentral access, and ticket viewing no longer require a staff member's personal Zoho connection; only sending learner email does.
+
 - Removed the failing manual Operations-inbox OAuth poll. Incoming customer email is now handled only through Zoho's signed outgoing webhook, persisted before acknowledgement, and visible to Operations staff without requiring each staff member to connect the shared mailbox.
 
 ## 2026-10-21

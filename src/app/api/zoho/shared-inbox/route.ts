@@ -1,7 +1,5 @@
-import { after } from "next/server";
-
 import { database } from "@/lib/database";
-import { ingestSharedOperationsInboxMessage, syncSharedOperationsInbox } from "@/lib/tickets";
+import { ingestSharedOperationsInboxMessage } from "@/lib/tickets";
 import { verifyWebhookBootstrapSecret, verifyZohoWebhookSignature } from "@/lib/zoho-webhook";
 
 async function hasValidZohoWebhook(request: Request, body: Buffer) {
@@ -53,27 +51,19 @@ function webhookMessage(body: Buffer) {
   }
 }
 
-/** Zoho Mail outgoing webhook: triggers an idempotent reconciliation of the shared Operations inbox. */
+/** Zoho Mail outgoing webhook: persists one authenticated incoming email idempotently. */
 export async function POST(request: Request) {
   const body = Buffer.from(await request.arrayBuffer());
   if (!(await hasValidZohoWebhook(request, body))) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const message = webhookMessage(body);
 
-  // Zoho requires a prompt 2xx handshake when a configuration is saved. The mailbox
-  // reconciliation can make several retryable Zoho and Neon calls, so it runs after
-  // that acknowledgement instead of turning a temporary provider issue into a failed
-  // webhook configuration. Manual inbox checks and the daily reconciliation remain
-  // independent fallbacks if the background attempt fails.
-  after(async () => {
-    try {
-      // Real-time webhook delivery does not need a second Zoho inbox request.
-      // The manual reconciliation remains a fallback for older/delayed mail.
-      if (message) await ingestSharedOperationsInboxMessage(message);
-      else await syncSharedOperationsInbox();
-    } catch (error) {
-      console.error("Shared Operations inbox reconciliation failed after webhook acknowledgement.", error);
-    }
-  });
+  // The Zoho event already contains the email. Never poll the mailbox here: a
+  // separate OAuth request can fail independently and must not lose this event.
+  if (!message) {
+    console.warn("Operations inbox webhook was accepted without a Zoho message ID. Disable Limited Data List in the Zoho Mail webhook configuration.");
+    return Response.json({ accepted: true, ignored: "No mail message in webhook payload." });
+  }
+  await ingestSharedOperationsInboxMessage(message);
 
-  return Response.json({ accepted: true });
+  return Response.json({ accepted: true, messageId: message.messageId });
 }

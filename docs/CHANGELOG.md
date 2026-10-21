@@ -1,5 +1,7 @@
 # Changelog
 
+- Removed the failing manual Operations-inbox OAuth poll. Incoming customer email is now handled only through Zoho's signed outgoing webhook, persisted before acknowledgement, and visible to Operations staff without requiring each staff member to connect the shared mailbox.
+
 ## 2026-10-21
 
 - Prevented duplicate learner replies when Zoho exposes one message through multiple authorized Operations mailboxes. The ticket-wide Zoho message ID is now the idempotency key, automatic page-load polling was removed, and existing identical duplicate rows are hidden from both the communication view and onboarding activity. Ticket emails now open in a focused read-only dialog with sender, recipient, time, attachments, and full readable content.

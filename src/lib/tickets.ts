@@ -67,11 +67,32 @@ function normaliseTicket(ticket: Ticket) {
     programFeePaise,
     discountPaise: ticket.discountPaise ?? Math.max(0, programFeePaise - ticket.agreedPricePaise),
     comments: ticket.comments ?? [],
-    activity: ticket.activity ?? [{ id: `legacy-${ticket.id}`, type: "submitted" as const, body: "Sale submitted", createdAt: ticket.createdAt, actor: ticket.createdBy }],
-    communications: ticket.communications ?? [],
+    activity: deduplicateActivity(ticket.activity ?? [{ id: `legacy-${ticket.id}`, type: "submitted" as const, body: "Sale submitted", createdAt: ticket.createdAt, actor: ticket.createdBy }]),
+    communications: deduplicateCommunications(ticket.communications ?? []),
     onboarding: ticket.onboarding ? { ...ticket.onboarding, batchId: ticket.onboarding.batchId ?? "" } : { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" },
     trainerCentral: ticket.trainerCentral ?? { status: "not_enrolled", batchId: "", courseId: "" },
   };
+}
+
+/** Removes only identical sync duplicates; all distinct operational history is retained. */
+function deduplicateActivity(activity: TicketActivity[]) {
+  const seen = new Set<string>();
+  return activity.filter((item) => {
+    const key = `${item.type}\u0000${item.body}\u0000${item.createdAt}\u0000${item.actor}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function deduplicateCommunications(communications: TicketCommunication[]) {
+  const externalIds = new Set<string>();
+  return communications.filter((item) => {
+    if (!item.externalMessageId) return true;
+    if (externalIds.has(item.externalMessageId)) return false;
+    externalIds.add(item.externalMessageId);
+    return true;
+  });
 }
 
 async function readTickets(): Promise<Ticket[]> {
@@ -168,12 +189,10 @@ export async function listSharedInboxMessages() {
   return rows.map((row) => ({ id: String(row.id), messageId: String(row.zoho_message_id), fromAddress: String(row.from_address), toAddress: String(row.to_address), subject: String(row.subject), bodyHtml: String(row.body_html), receivedAt: String(row.received_at), hasAttachment: Boolean(row.has_attachment), ticketId: row.ticket_id ? String(row.ticket_id) : undefined, assignedTo: row.assigned_to ? String(row.assigned_to) : undefined, matchStatus: row.match_status as SharedInboxItem["matchStatus"], matchReason: String(row.match_reason) }));
 }
 
-export async function syncSharedOperationsInbox() {
+async function reconcileSharedOperationsMessages(messages: ZohoInboxMessage[]) {
   const sql = database();
   if (!sql) return { added: 0, matched: 0, needsMatching: 0, skipped: 0 };
   await ensureSharedInboxSchema();
-  const knownRows = await sql`SELECT zoho_message_id FROM shared_inbox_messages`;
-  const messages = await getSharedOperationsInboxMessages(new Set(knownRows.map((row) => String(row.zoho_message_id))));
   const [tickets, users] = await Promise.all([readTickets(), listUsers()]);
   const internalAddresses = new Set(users.map((user) => user.email.toLowerCase()));
   let matched = 0; let needsMatching = 0; let skipped = 0;
@@ -199,6 +218,21 @@ export async function syncSharedOperationsInbox() {
     matched += 1;
   }
   return { added: messages.length, matched, needsMatching, skipped };
+}
+
+/** Persists one authenticated Zoho Mail webhook event without making another Zoho API call. */
+export async function ingestSharedOperationsInboxMessage(message: ZohoInboxMessage) {
+  return reconcileSharedOperationsMessages([message]);
+}
+
+/** Manual fallback when a webhook was delayed or unavailable. */
+export async function syncSharedOperationsInbox() {
+  const sql = database();
+  if (!sql) return { added: 0, matched: 0, needsMatching: 0, skipped: 0 };
+  await ensureSharedInboxSchema();
+  const knownRows = await sql`SELECT zoho_message_id FROM shared_inbox_messages`;
+  const messages = await getSharedOperationsInboxMessages(new Set(knownRows.map((row) => String(row.zoho_message_id))));
+  return reconcileSharedOperationsMessages(messages);
 }
 
 export async function manuallyMatchSharedInboxMessage(messageId: string, ticketId: string, user: LocalUser) {
@@ -567,17 +601,22 @@ export function ticketReplyMailboxes(ticket: Ticket) {
 async function syncTicket(ticket: Ticket) {
   let added = 0;
   const failures: string[] = [];
+  // Zoho can surface the same learner reply in more than one authorized
+  // Operations mailbox. Its message ID is therefore ticket-wide, not mailbox-wide.
+  const knownMessageIds = new Set(ticket.communications.flatMap((message) => message.externalMessageId ? [message.externalMessageId] : []));
   for (const mailbox of ticketReplyMailboxes(ticket)) {
-  const known = new Set(ticket.communications.filter((message) => (message.direction === "inbound" ? message.toAddress : message.fromAddress)?.toLowerCase() === mailbox).flatMap((message) => message.externalMessageId ? [message.externalMessageId] : []));
+  const known = new Set(knownMessageIds);
   let replies;
   try { replies = await getZohoReplies(mailbox, ticket.reference, ticket.email, known); }
   catch { failures.push(mailbox); continue; }
   for (const reply of replies) {
+    if (knownMessageIds.has(reply.messageId)) continue;
     const bodyHtml = cleanEmailHtml(reply.bodyHtml);
     ticket.communications.push({ id: randomBytes(5).toString("hex"), direction: "inbound", status: "received", fromAddress: reply.fromAddress, toAddress: reply.toAddress, subject: reply.subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: reply.hasAttachment ? ["Attachment available in Zoho Mail"] : [], createdAt: reply.receivedAt, actor: reply.fromAddress, externalMessageId: reply.messageId, threadId: reply.threadId });
     ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Learner reply received by ${mailbox}`, createdAt: reply.receivedAt, actor: reply.fromAddress });
+    knownMessageIds.add(reply.messageId);
+    added += 1;
   }
-  added += replies.length;
   }
   if (added) await saveTicket(ticket);
   if (failures.length) throw new Error(`Unable to refresh replies for ${failures.join(", ")}. Check the mailbox connection and retry.`);

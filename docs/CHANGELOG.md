@@ -2,6 +2,8 @@
 
 ## 2026-10-21
 
+- Prevented duplicate learner replies when Zoho exposes one message through multiple authorized Operations mailboxes. The ticket-wide Zoho message ID is now the idempotency key, automatic page-load polling was removed, and existing identical duplicate rows are hidden from both the communication view and onboarding activity. Ticket emails now open in a focused read-only dialog with sender, recipient, time, attachments, and full readable content.
+- Changed the shared Operations webhook to match its authenticated Zoho event directly, rather than making a second inbox API request before routing the customer email. Manual inbox refresh remains a fallback and now surfaces Zoho's returned error detail when it cannot complete.
 - Made the Zoho shared-inbox webhook acknowledge its configuration request before mailbox reconciliation. A short-lived Zoho or Neon delay can no longer cause Zoho to reject the webhook setup; the secured daily and manual inbox reconciliation paths remain available. It now enrolls Zoho's first signed-webhook secret through a one-time protected bootstrap request and verifies HMAC signatures thereafter, removing credentials from the permanent webhook URL.
 - Added a secure shared Operations inbox flow: customer mail sent to `operations@wrench-wise.com` is reconciled idempotently, matched only by ticket reference and registered learner email, placed in the ticket timeline, and surfaced to the assigned Operations owner.
 - Added an Operations Manager manual-matching queue for uncertain customer messages and a visible `Customer waiting` state in the Operations queue.

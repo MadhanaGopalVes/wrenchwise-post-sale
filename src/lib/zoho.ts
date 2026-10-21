@@ -114,8 +114,10 @@ async function zohoFetch(path: string, init: RequestInit = {}, email?: string) {
   }
   const payload = await response.json().catch(() => ({})) as ZohoPayload;
   if (!response.ok || (payload.status?.code && payload.status.code >= 300)) {
-    const moreInfo = typeof payload.data === "object" && payload.data && "moreInfo" in payload.data ? String(payload.data.moreInfo) : "";
-    throw new Error([payload.status?.description, moreInfo].filter(Boolean).join(": ") || "Zoho Mail request failed.");
+    const details = typeof payload.data === "object" && payload.data ? payload.data as Record<string, unknown> : {};
+    const moreInfo = String(details.moreInfo ?? details.errorCode ?? details.description ?? "");
+    const status = payload.status?.description || `Zoho Mail request failed (HTTP ${response.status}).`;
+    throw new Error([status, moreInfo].filter(Boolean).join(": "));
   }
   return payload;
 }

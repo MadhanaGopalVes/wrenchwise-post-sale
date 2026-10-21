@@ -65,7 +65,7 @@ Each portal batch stores its dates, college, and student list through assigned t
 
 Send Zoho email from approved company identities, use controlled templates, and record communication alongside calls, notes, and operational effort on a single timeline.
 
-Only Operations can read email bodies, reply content, and attachment metadata. Sales sees only neutral communication activity. The assigned Operations Associate sends from their own Zoho mailbox; Operations Managers and Administrators review and reassign but never impersonate the agent. The shared Operations mailbox is limited to system notifications.
+Only Operations can read email bodies, reply content, and attachment metadata. Sales sees only neutral communication activity. The assigned Operations Associate sends from their own Zoho mailbox; Operations Managers and Administrators review and reassign but never impersonate the agent. Customers may use `operations@wrench-wise.com`; exact sender-and-reference matches appear in the correct ticket and notify its assigned associate. Ambiguous messages remain in the Operations inbox for a manager to match manually.
 
 ### Payments and commitments
 
@@ -78,6 +78,10 @@ Provide common partial-match search by student name, email, phone number, Studen
 Sales Manager workspace contains Sales intake, queue view, Collections, and Common Search. Sales Associate has Sales intake, queue view, and Common Search. Operations Manager has all Operations modules except Team Access. Operations Associate has Operations, Onboarding, TrainerCentral, and Common Search, without Team Access or Collections. Administrator retains full access.
 
 All authenticated team roles can view tickets and search customers by ticket reference, email, phone, name, or Student ID. Ticket status edits are restricted to Administrators and the Operations Manager for any ticket, and the Operations Associate for tickets assigned to that associate.
+
+### Analytics
+
+Administrators, Operations Managers, and Management can use a read-only analytics workspace. It provides date, programme, batch, sales-agent, Operations-owner, lifecycle, onboarding, TrainerCentral, and payment-plan filters; learner and collection KPIs; monthly enrolment and collection trends; conversion funnel; sales performance; batch health; and a drill-down learner table. Clicking a chart month, funnel step, performance row, batch, or learner keeps the selected filter context visible and leads to the existing ticket record. Exports contain only the selected records and are compatible with Excel and Power BI.
 
 Team access is invitation-based: administrators enter a name and company email, the Operations mailbox sends a 48-hour password setup link, and the recipient creates their own password. Sales and Operations managers/associates must connect their own Zoho Mail account before any workspace module is unlocked.
 

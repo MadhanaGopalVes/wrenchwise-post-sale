@@ -71,7 +71,7 @@ The official API can list courses, look up a learner by email, invite a learner 
 
 ## Zoho communication stage
 
-The shared Operations mailbox sends system notifications only. Each Operations person who sends learner email connects their own company mailbox. Operations Associates can send only for their assigned tickets; Operations Managers and Administrators can send from their own connected mailbox but cannot impersonate an associate. Messages send immediately; the portal does not store drafts. Attachments are streamed to Zoho and are not retained.
+The shared Operations mailbox sends system notifications and is the one published customer address. Each Operations person who sends learner email connects their own company mailbox. Operations Associates can send only for their assigned tickets; Operations Managers and Administrators can send from their own connected mailbox but cannot impersonate an associate. Messages send immediately; the portal does not store drafts. Attachments are streamed to Zoho and are not retained.
 
 1. In Zoho API Console, create a **Server-based Application** with redirect URI `https://wrenchwise-post-sale.vercel.app/api/zoho/callback`.
 2. In Vercel, add private Production variables `ZOHO_CLIENT_ID` and `ZOHO_CLIENT_SECRET`; use `ZOHO_ACCOUNTS_BASE=https://accounts.zoho.in` and `ZOHO_MAIL_BASE=https://mail.zoho.in` unless your Zoho tenant uses another region.
@@ -79,6 +79,14 @@ The shared Operations mailbox sends system notifications only. Each Operations p
 4. Redeploy, sign in as the administrator, then open `/api/zoho/connect` and approve the Zoho consent screen for `operations@wrench-wise.com`.
 5. Every team member signs in and completes the mandatory Zoho connection using their own exact portal email. Existing connections must be authorized again because reply synchronization adds the `ZohoMail.folders.READ` scope.
 6. Ticket assignment is automatic. Operations Managers receive the four-hour onboarding SLA alert when the queue/dashboard is opened or during the daily reconciliation check, then use the ticket's assignment control if reassignment is needed.
+
+### Shared customer inbox
+
+1. Publish `operations@wrench-wise.com` as the learner-facing support address. Do **not** change an associate's account-wide Zoho Reply-To setting.
+2. Add a long random `ZOHO_SHARED_INBOX_WEBHOOK_SECRET` in Vercel (Production and Preview if previews are used). It is private and must never start with `NEXT_PUBLIC_`.
+3. In Zoho Mail **Settings → Developer Space → Webhooks**, create an outgoing webhook for incoming mail in the Operations inbox. Set its target to `https://wrenchwise-post-sale.vercel.app/api/zoho/shared-inbox?token=YOUR_SECRET`. Use the exact private secret from Vercel; do not place it in email templates or source control.
+4. Redeploy and, as an Administrator or Operations Manager, open **Customer inbox** and select **Check Operations inbox** once. This verifies the same flow even if the webhook has not fired yet.
+5. Exact reference/email matches reach the ticket and assigned Operations Associate. Messages with no safe match stay in **Customer inbox → Unmatched customer messages** until an Administrator or Operations Manager chooses the ticket manually.
 
 The application stores refresh tokens only in PostgreSQL, never in source control or browser code. `operations@wrench-wise.com` is used for new-sale, invitation, and assignment notices. Learner messages use the assigned associate's address and accept at most five 10 MB PDF, Word, Excel, PNG, JPG, TXT, CSV, or ZIP attachments.
 

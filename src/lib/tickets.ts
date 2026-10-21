@@ -5,7 +5,7 @@ import { listUsers, type LocalUser } from "./auth.ts";
 import { listBatches } from "./batches.ts";
 import { database } from "./database.ts";
 import { getProgram, programs, resolveProgramKey } from "./programs.ts";
-import { getZohoReplies, sendZohoEmail, sendZohoEmailAs } from "./zoho.ts";
+import { getSharedOperationsInboxMessages, getZohoReplies, sendZohoEmail, sendZohoEmailAs, type ZohoInboxMessage } from "./zoho.ts";
 import { grantTrainerCentralAccess } from "./trainercentral.ts";
 import { canEditOperationsTicket } from "./roles.ts";
 
@@ -17,6 +17,7 @@ export type TicketActivity = { id: string; type: "submitted" | "comment" | "assi
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string };
+export type SharedInboxItem = { id: string; messageId: string; fromAddress: string; toAddress: string; subject: string; bodyHtml: string; receivedAt: string; hasAttachment: boolean; ticketId?: string; assignedTo?: string; matchStatus: "matched" | "needs_matching" | "ignored"; matchReason: string };
 
 export type Ticket = {
   id: string;
@@ -94,6 +95,129 @@ async function saveTicket(ticket: Ticket) {
   }
   const tickets = await readTickets();
   await writeFile(ticketsFile, JSON.stringify(tickets.map((item) => item.id === ticket.id ? ticket : item), null, 2), { mode: 0o600 });
+}
+
+let sharedInboxSchema: Promise<void> | undefined;
+async function ensureSharedInboxSchema() {
+  const sql = database();
+  if (!sql) return;
+  sharedInboxSchema ??= sql`CREATE TABLE IF NOT EXISTS shared_inbox_messages (
+    id TEXT PRIMARY KEY,
+    zoho_message_id TEXT NOT NULL UNIQUE,
+    from_address TEXT NOT NULL,
+    to_address TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    body_html TEXT NOT NULL,
+    received_at TIMESTAMPTZ NOT NULL,
+    has_attachment BOOLEAN NOT NULL DEFAULT false,
+    ticket_id TEXT REFERENCES tickets(id),
+    assigned_to TEXT REFERENCES users(email),
+    match_status TEXT NOT NULL CHECK (match_status IN ('matched', 'needs_matching', 'ignored')),
+    match_reason TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    matched_at TIMESTAMPTZ
+  )`.then(() => undefined);
+  await sharedInboxSchema;
+}
+
+function mailboxAddress(value: string) {
+  const bracketed = value.match(/<([^>]+)>/);
+  return (bracketed?.[1] ?? value).trim().toLowerCase();
+}
+
+function inboundCommunication(message: ZohoInboxMessage): TicketCommunication {
+  const bodyHtml = cleanEmailHtml(message.bodyHtml);
+  return { id: randomBytes(5).toString("hex"), direction: "inbound", status: "received", fromAddress: mailboxAddress(message.fromAddress), toAddress: mailboxAddress(message.toAddress), subject: message.subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: message.hasAttachment ? ["Attachment available in Zoho Mail"] : [], createdAt: message.receivedAt, actor: mailboxAddress(message.fromAddress), externalMessageId: message.messageId, threadId: message.threadId };
+}
+
+export function matchSharedOperationsMessage(tickets: Ticket[], message: Pick<ZohoInboxMessage, "fromAddress" | "subject">) {
+  const from = mailboxAddress(message.fromAddress);
+  const subject = message.subject.toLowerCase();
+  const referenceMatches = tickets.filter((ticket) => subject.includes(ticket.reference.toLowerCase()));
+  if (referenceMatches.length === 1) {
+    const ticket = referenceMatches[0];
+    return mailboxAddress(ticket.email) === from
+      ? { ticket, status: "matched" as const, reason: "Matched by ticket reference and registered learner email." }
+      : { status: "needs_matching" as const, reason: "Ticket reference was present, but the sender is not the learner's registered email." };
+  }
+  if (referenceMatches.length > 1) return { status: "needs_matching" as const, reason: "More than one ticket reference matched this message." };
+  const emailMatches = tickets.filter((ticket) => mailboxAddress(ticket.email) === from);
+  if (emailMatches.length === 1) return { ticket: emailMatches[0], status: "matched" as const, reason: "Matched by the learner's registered email." };
+  if (emailMatches.length > 1) return { status: "needs_matching" as const, reason: "This registered email belongs to more than one ticket; select the correct ticket." };
+  return { status: "needs_matching" as const, reason: "No ticket matches the sender's registered email or ticket reference." };
+}
+
+async function persistSharedInboxMessage(message: ZohoInboxMessage, match: ReturnType<typeof matchSharedOperationsMessage> | { status: "ignored"; reason: string }) {
+  const sql = database();
+  if (!sql) return false;
+  await ensureSharedInboxSchema();
+  const status = match.status;
+  const ticketId = "ticket" in match ? match.ticket?.id ?? null : null;
+  const assignedTo = "ticket" in match ? match.ticket?.opsOwnerEmail ?? null : null;
+  const rows = await sql`INSERT INTO shared_inbox_messages (id, zoho_message_id, from_address, to_address, subject, body_html, received_at, has_attachment, ticket_id, assigned_to, match_status, match_reason, matched_at)
+    VALUES (${`INB-${randomBytes(7).toString("hex").toUpperCase()}`}, ${message.messageId}, ${mailboxAddress(message.fromAddress)}, ${mailboxAddress(message.toAddress)}, ${message.subject}, ${cleanEmailHtml(message.bodyHtml)}, ${message.receivedAt}, ${message.hasAttachment}, ${ticketId}, ${assignedTo}, ${status}, ${match.reason}, ${status === "matched" ? new Date().toISOString() : null})
+    ON CONFLICT (zoho_message_id) DO NOTHING RETURNING id`;
+  return rows.length === 1;
+}
+
+export async function listSharedInboxMessages() {
+  const sql = database();
+  if (!sql) return [] as SharedInboxItem[];
+  await ensureSharedInboxSchema();
+  const rows = await sql`SELECT id, zoho_message_id, from_address, to_address, subject, body_html, received_at, has_attachment, ticket_id, assigned_to, match_status, match_reason FROM shared_inbox_messages ORDER BY received_at DESC LIMIT 100`;
+  return rows.map((row) => ({ id: String(row.id), messageId: String(row.zoho_message_id), fromAddress: String(row.from_address), toAddress: String(row.to_address), subject: String(row.subject), bodyHtml: String(row.body_html), receivedAt: String(row.received_at), hasAttachment: Boolean(row.has_attachment), ticketId: row.ticket_id ? String(row.ticket_id) : undefined, assignedTo: row.assigned_to ? String(row.assigned_to) : undefined, matchStatus: row.match_status as SharedInboxItem["matchStatus"], matchReason: String(row.match_reason) }));
+}
+
+export async function syncSharedOperationsInbox() {
+  const sql = database();
+  if (!sql) return { added: 0, matched: 0, needsMatching: 0, skipped: 0 };
+  await ensureSharedInboxSchema();
+  const knownRows = await sql`SELECT zoho_message_id FROM shared_inbox_messages`;
+  const messages = await getSharedOperationsInboxMessages(new Set(knownRows.map((row) => String(row.zoho_message_id))));
+  const [tickets, users] = await Promise.all([readTickets(), listUsers()]);
+  const internalAddresses = new Set(users.map((user) => user.email.toLowerCase()));
+  let matched = 0; let needsMatching = 0; let skipped = 0;
+  for (const message of messages) {
+    if (internalAddresses.has(mailboxAddress(message.fromAddress))) {
+      await persistSharedInboxMessage(message, { status: "ignored", reason: "Internal company message; not treated as learner communication." });
+      skipped += 1;
+      continue;
+    }
+    const match = matchSharedOperationsMessage(tickets, message);
+    const claimed = await persistSharedInboxMessage(message, match);
+    if (!claimed) { skipped += 1; continue; }
+    if (match.status !== "matched" || !("ticket" in match) || !match.ticket) { needsMatching += 1; continue; }
+    const ticket = match.ticket;
+    if (!ticket.communications.some((item) => item.externalMessageId === message.messageId)) {
+      ticket.communications.push(inboundCommunication(message));
+      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Learner email received through operations@wrench-wise.com${ticket.opsOwnerEmail ? ` and routed to ${ticket.opsOwnerEmail}` : "; ticket is unassigned"}.`, createdAt: message.receivedAt, actor: mailboxAddress(message.fromAddress) });
+      await saveTicket(ticket);
+    }
+    if (ticket.opsOwnerEmail) {
+      await sendZohoEmail({ toAddress: ticket.opsOwnerEmail, subject: `Customer reply: ${ticket.reference}`, bodyHtml: `<p>A learner reply was received at <strong>operations@wrench-wise.com</strong> and added to ticket <strong>${ticket.reference}</strong>.</p><p><strong>${ticket.studentName}</strong><br/>${ticket.email}</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open ticket</a></p>`, files: [] }).catch(() => undefined);
+    }
+    matched += 1;
+  }
+  return { added: messages.length, matched, needsMatching, skipped };
+}
+
+export async function manuallyMatchSharedInboxMessage(messageId: string, ticketId: string, user: LocalUser) {
+  if (!['admin', 'ops_manager', 'operations'].includes(user.role)) throw new Error("Only the Administrator or Operations Manager can match shared inbox messages.");
+  const sql = database();
+  if (!sql) throw new Error("Shared inbox matching requires the Neon database.");
+  await ensureSharedInboxSchema();
+  const [row] = await sql`SELECT zoho_message_id, from_address, to_address, subject, body_html, received_at, has_attachment, match_status FROM shared_inbox_messages WHERE zoho_message_id = ${messageId}`;
+  if (!row) throw new Error("Shared inbox message not found.");
+  if (String(row.match_status) === "matched") throw new Error("This message is already matched to a ticket.");
+  const ticket = (await readTickets()).find((item) => item.id === ticketId);
+  if (!ticket) throw new Error("Select a valid ticket.");
+  const message: ZohoInboxMessage = { messageId: String(row.zoho_message_id), fromAddress: String(row.from_address), toAddress: String(row.to_address), subject: String(row.subject), bodyHtml: String(row.body_html), receivedAt: String(row.received_at), hasAttachment: Boolean(row.has_attachment), folderId: "shared" };
+  if (!ticket.communications.some((item) => item.externalMessageId === message.messageId)) {
+    ticket.communications.push(inboundCommunication(message));
+    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Shared Operations inbox email matched manually by ${user.email}.`, createdAt: new Date().toISOString(), actor: user.email });
+    await saveTicket(ticket);
+  }
+  await sql`UPDATE shared_inbox_messages SET ticket_id = ${ticket.id}, assigned_to = ${ticket.opsOwnerEmail || null}, match_status = 'matched', match_reason = ${`Matched manually by ${user.email}.`}, matched_at = now() WHERE zoho_message_id = ${message.messageId}`;
 }
 
 function text(value: unknown, label: string, required = true) {
@@ -200,6 +324,12 @@ export async function listTickets() {
 
 export async function getTicket(id: string) {
   return (await readTickets()).find((item) => item.id === id) ?? null;
+}
+
+/** A learner is waiting when their latest recorded ticket email has not received an Operations reply. */
+export function isCustomerWaiting(ticket: Ticket) {
+  const latest = [...ticket.communications].sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+  return latest?.direction === "inbound" && latest.status === "received";
 }
 
 export async function reassignOpsTicketsForRemoval(email: string, actor: string) {
@@ -456,9 +586,11 @@ async function syncTicket(ticket: Ticket) {
 
 export async function syncTicketReplies(id: string, user: LocalUser) {
   if (!["admin", "ops_manager", "ops_associate", "operations"].includes(user.role)) throw new Error("Only Operations can refresh learner replies.");
+  // Reconcile the shared Operations address too, so the ticket view remains useful if a webhook is delayed.
+  const shared = await syncSharedOperationsInbox().catch(() => ({ matched: 0 }));
   const ticket = (await readTickets()).find((item) => item.id === id);
   if (!ticket) throw new Error("Ticket not found.");
-  return syncTicket(ticket);
+  return (await syncTicket(ticket)) + shared.matched;
 }
 
 export async function syncAllTicketReplies() {

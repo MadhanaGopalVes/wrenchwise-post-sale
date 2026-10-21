@@ -27,6 +27,11 @@ export function canManageBatches(role: Role) {
   return ["admin", "ops_manager", "operations"].includes(role);
 }
 
+/** Analytics contains learner, collection and team performance data, so it is limited to leadership. */
+export function canAccessAnalytics(role: Role) {
+  return ["admin", "ops_manager", "management"].includes(role);
+}
+
 /** Operations Managers administer their own delivery team; only Admin administers the whole organisation. */
 export function canManageOperationsTeam(role: Role) {
   return ["admin", "ops_manager"].includes(role);

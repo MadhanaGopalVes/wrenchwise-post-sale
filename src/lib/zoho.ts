@@ -177,23 +177,33 @@ export async function sendZohoEmail(input: { toAddress: string; subject: string;
 export async function sendZohoEmailAs(email: string, input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; replyToMessageId?: string }) { return send(input, email.toLowerCase()); }
 
 function millisToIso(value: unknown) { const number = Number(value); return Number.isFinite(number) ? new Date(number).toISOString() : new Date().toISOString(); }
-export async function getZohoReplies(email: string, reference: string, studentEmail: string, knownMessageIds: Set<string>) {
+async function inboxMessages(email?: string, knownMessageIds = new Set<string>()) {
   const { accountId } = await accessToken(email);
   const folders = await zohoFetch(`/api/accounts/${accountId}/folders`, {}, email);
   const folderList = Array.isArray(folders.data) ? folders.data as Array<{ folderId?: string | number; folderType?: string; folderName?: string }> : [];
   const inbox = folderList.find((folder) => folder.folderType?.toLowerCase() === "inbox" || folder.folderName?.toLowerCase() === "inbox");
   if (!inbox?.folderId) throw new Error("Zoho Inbox folder was not found.");
-  // shortcut: newest 200 inbox messages cover the pilot; add a persisted cursor if mailbox volume exceeds this window.
   const messages = await zohoFetch(`/api/accounts/${accountId}/messages/view?folderId=${encodeURIComponent(String(inbox.folderId))}&start=1&limit=200&status=all&includeto=true`, {}, email);
   const list = Array.isArray(messages.data) ? messages.data as Array<Record<string, unknown>> : [];
-  const matches = list.filter((message) => {
+  const unseen = list.filter((message) => {
     const id = String(message.messageId ?? "");
-    return id && !knownMessageIds.has(id) && String(message.subject ?? "").toLowerCase().includes(reference.toLowerCase()) && String(message.fromAddress ?? "").toLowerCase().includes(studentEmail.toLowerCase());
+    return Boolean(id) && !knownMessageIds.has(id);
   });
-  return Promise.all(matches.map(async (message): Promise<ZohoInboxMessage> => {
+  return Promise.all(unseen.map(async (message): Promise<ZohoInboxMessage> => {
     const folderId = String(message.folderId ?? inbox.folderId); const messageId = String(message.messageId);
     const content = await zohoFetch(`/api/accounts/${accountId}/folders/${folderId}/messages/${messageId}/content?includeBlockContent=false`, {}, email);
     const data = content.data as { content?: string } | undefined;
-    return { messageId, threadId: message.threadId ? String(message.threadId) : undefined, folderId, fromAddress: String(message.fromAddress ?? ""), toAddress: String(message.toAddress ?? email), subject: String(message.subject ?? ""), bodyHtml: String(data?.content ?? message.summary ?? ""), receivedAt: millisToIso(message.receivedTime ?? message.receivedtime ?? message.sentDateInGMT), hasAttachment: String(message.hasAttachment ?? "0") !== "0" };
+    return { messageId, threadId: message.threadId ? String(message.threadId) : undefined, folderId, fromAddress: String(message.fromAddress ?? ""), toAddress: String(message.toAddress ?? email ?? configuredSender), subject: String(message.subject ?? ""), bodyHtml: String(data?.content ?? message.summary ?? ""), receivedAt: millisToIso(message.receivedTime ?? message.receivedtime ?? message.sentDateInGMT), hasAttachment: String(message.hasAttachment ?? "0") !== "0" };
   }));
+}
+
+/** Reads new mail addressed to the shared Operations mailbox. The caller owns matching and persistence. */
+export async function getSharedOperationsInboxMessages(knownMessageIds: Set<string>) {
+  return inboxMessages(undefined, knownMessageIds);
+}
+
+export async function getZohoReplies(email: string, reference: string, studentEmail: string, knownMessageIds: Set<string>) {
+  const messages = await inboxMessages(email, knownMessageIds);
+  const learnerEmail = studentEmail.trim().toLowerCase();
+  return messages.filter((message) => message.subject.toLowerCase().includes(reference.toLowerCase()) && message.fromAddress.toLowerCase().includes(learnerEmail));
 }

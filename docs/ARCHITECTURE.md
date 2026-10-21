@@ -25,7 +25,7 @@ Browser
 - The application stores scrypt password hashes and signed sessions; server-side authorization enforces roles.
 - Zoho email is communication and notification, never the ticket source of truth.
 - Zoho OAuth derives the callback from the current environment, keeps local development tokens in git-ignored storage, and stores production refresh tokens in PostgreSQL. The shared `operations@wrench-wise.com` grant is reserved for system notifications. Each team identity has a separate OAuth record; learner communication resolves the ticket owner and requires that Zoho expose that exact address as send-enabled. Short-lived access tokens are cached per mailbox until near expiry.
-- Outbound learner sends use a unique persisted attempt ID. Replies are read from the assigned associate's Inbox, matched by short ticket reference plus exact learner sender, and stored on the ticket timeline. Vercel invokes a secured daily reconciliation route; ticket views also request a non-blocking on-demand sync.
+- Outbound learner sends use a unique persisted attempt ID from the assigned associate's connected Zoho mailbox. Customers may also write to `operations@wrench-wise.com`: Zoho's signed outgoing webhook triggers an idempotent shared-inbox reconciliation, with the daily secured route as fallback. The portal matches the ticket reference and registered learner email, routes an exact match to the assigned associate, and exposes uncertain messages only to Operations leadership for manual matching. It never guesses. Shared-inbox message IDs make retries safe.
 - Round-robin assignment happens synchronously at ticket creation. A four-hour SLA check runs when the Operations queue/dashboard is opened and through the secured daily free-tier reconciliation route; the alert is persisted on the ticket so it is sent once, and reassignment remains a manager decision.
 - TrainerCentral remains the learning system of record.
 - TrainerCentral uses its own server-side OAuth grant. Student email is the canonical LMS identity key; phone is not used for LMS matching.
@@ -38,6 +38,7 @@ Browser
 - Batch records are normalized in PostgreSQL; ticket onboarding keeps both the batch ID and a display snapshot for audit history.
 - Batch-to-course mapping is many-to-one: operational cohorts can share a TrainerCentral course. The ticket's assigned batch is the single source for the portal student list and enrollment target.
 - Historic learner migration is an Administrator-only, one-time workflow. A server-side Excel parser verifies Student IDs, learner ownership, programme/batch mappings, and basic payment safety before a final confirmation creates ticket records, immutable payment-ledger entries, payment plans, learner outcomes, and an import audit record. The importer never sends email or changes TrainerCentral access.
+- Analytics is a read-only projection of those same ticket, batch, learner-outcome, payment-plan, and append-only ledger records. It does not create a second learner store. Administrator, Operations Manager, and Management roles can filter by dates, ownership, programme, batch, lifecycle, onboarding, LMS and payment-plan status; each chart selection narrows the underlying learner table and the current view exports as CSV.
 
 ## Initial deployment
 

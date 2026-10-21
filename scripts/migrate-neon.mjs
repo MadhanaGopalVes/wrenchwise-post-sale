@@ -92,6 +92,24 @@ await sql`CREATE TABLE IF NOT EXISTS historic_imports (
   imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`;
 await sql`CREATE INDEX IF NOT EXISTS historic_imports_imported_at ON historic_imports(imported_at DESC)`;
+await sql`CREATE TABLE IF NOT EXISTS shared_inbox_messages (
+  id TEXT PRIMARY KEY,
+  zoho_message_id TEXT NOT NULL UNIQUE,
+  from_address TEXT NOT NULL,
+  to_address TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body_html TEXT NOT NULL,
+  received_at TIMESTAMPTZ NOT NULL,
+  has_attachment BOOLEAN NOT NULL DEFAULT false,
+  ticket_id TEXT REFERENCES tickets(id),
+  assigned_to TEXT REFERENCES users(email),
+  match_status TEXT NOT NULL CHECK (match_status IN ('matched', 'needs_matching', 'ignored')),
+  match_reason TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  matched_at TIMESTAMPTZ
+)`;
+await sql`CREATE INDEX IF NOT EXISTS shared_inbox_messages_status_received_at ON shared_inbox_messages(match_status, received_at DESC)`;
+await sql`CREATE INDEX IF NOT EXISTS shared_inbox_messages_assigned_to_received_at ON shared_inbox_messages(assigned_to, received_at DESC) WHERE assigned_to IS NOT NULL`;
 await sql`CREATE TABLE IF NOT EXISTS zoho_connection (
   id BOOLEAN PRIMARY KEY CHECK (id),
   refresh_token TEXT NOT NULL,

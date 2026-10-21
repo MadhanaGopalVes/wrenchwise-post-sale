@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { canAccessOperations, canManageOperationsTeam, canSubmitSales, labelForRole, type Role } from "@/lib/roles";
+import { canAccessAnalytics, canAccessOperations, canManageOperationsTeam, canSubmitSales, labelForRole, type Role } from "@/lib/roles";
 
 export function PortalIcon({ name }: { name: string }) {
   const paths: Record<string, string> = {
     dashboard: "M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9",
     sales: "M14 2H5v20h14V7l-5-5v5h5M8 12h8M8 16h5",
     tickets: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+    inbox: "M4 4h16v16H4zM4 6l8 6 8-6M8 14h8",
     search: "m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
     batches: "M4 5h16v16H4zM8 2v6M16 2v6M4 10h16M8 14h2M14 14h2M8 18h2",
     learning: "m2 8 10-5 10 5-10 5-10-5M6 10v7c4 3 8 3 12 0v-7M22 8v8",
     team: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M17 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87",
     import: "M12 3v12m0-12-4 4m4-4 4 4M5 17v3h14v-3",
+    analytics: "M4 19V9m5 10V5m5 14v-7m5 7V3M2 21h20",
   };
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name] ?? paths.tickets} /></svg>;
 }
@@ -25,7 +27,9 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
     { href: "/dashboard", title: "Dashboard", icon: "dashboard", show: true, group: "Workspace" },
     { href: "/sales", title: "Sales intake", icon: "sales", show: canSubmitSales(user.role), group: "Workspace" },
     { href: "/tickets", title: "Operations queue", icon: "tickets", show: true, group: "Workspace" },
+    { href: "/tickets/inbox", title: "Customer inbox", icon: "inbox", show: canAccessOperations(user.role), group: "Workspace" },
     { href: "/search", title: "Common search", icon: "search", show: true, group: "Workspace" },
+    { href: "/analytics", title: "Analytics", icon: "analytics", show: canAccessAnalytics(user.role), group: "Workspace" },
     { href: "/admin/batches", title: "Program batches", icon: "batches", show: canAccessOperations(user.role), group: "Delivery" },
     { href: "/trainercentral", title: "TrainerCentral", icon: "learning", show: canAccessOperations(user.role), group: "Delivery" },
     { href: "/admin/users", title: "Team access", icon: "team", show: canManageOperationsTeam(user.role), group: "Administration" },

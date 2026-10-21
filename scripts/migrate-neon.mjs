@@ -110,6 +110,11 @@ await sql`CREATE TABLE IF NOT EXISTS shared_inbox_messages (
 )`;
 await sql`CREATE INDEX IF NOT EXISTS shared_inbox_messages_status_received_at ON shared_inbox_messages(match_status, received_at DESC)`;
 await sql`CREATE INDEX IF NOT EXISTS shared_inbox_messages_assigned_to_received_at ON shared_inbox_messages(assigned_to, received_at DESC) WHERE assigned_to IS NOT NULL`;
+await sql`CREATE TABLE IF NOT EXISTS zoho_shared_inbox_webhook (
+  id BOOLEAN PRIMARY KEY CHECK (id),
+  hook_secret TEXT NOT NULL,
+  enrolled_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
 await sql`CREATE TABLE IF NOT EXISTS zoho_connection (
   id BOOLEAN PRIMARY KEY CHECK (id),
   refresh_token TEXT NOT NULL,

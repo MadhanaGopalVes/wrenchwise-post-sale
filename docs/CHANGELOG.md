@@ -2,6 +2,7 @@
 
 ## 2026-10-21
 
+- Made the Zoho shared-inbox webhook acknowledge its configuration request before mailbox reconciliation. A short-lived Zoho or Neon delay can no longer cause Zoho to reject the webhook setup; the secured daily and manual inbox reconciliation paths remain available. It now enrolls Zoho's first signed-webhook secret through a one-time protected bootstrap request and verifies HMAC signatures thereafter, removing credentials from the permanent webhook URL.
 - Added a secure shared Operations inbox flow: customer mail sent to `operations@wrench-wise.com` is reconciled idempotently, matched only by ticket reference and registered learner email, placed in the ticket timeline, and surfaced to the assigned Operations owner.
 - Added an Operations Manager manual-matching queue for uncertain customer messages and a visible `Customer waiting` state in the Operations queue.
 - Kept agent replies on their own connected Zoho mailbox; no global Zoho Reply-To setting is changed.

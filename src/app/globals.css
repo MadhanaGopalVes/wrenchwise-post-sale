@@ -232,9 +232,21 @@ tbody tr:hover { background: rgba(68, 145, 176, .12); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .toolbar button { min-height: 34px; border-color: var(--line); padding: 6px 9px; background: rgba(14, 43, 62, .8); box-shadow: none; color: var(--ink); }
 .richEditor { min-height: 160px; outline: none; }
-.communicationList { display: grid; gap: 16px; margin-top: 28px; }
+.communicationList { display: grid; gap: 12px; margin-top: 28px; }
+.communicationItem { width: 100%; border-top: 0; border-right: 0; border-bottom: 0; border-radius: 0 13px 13px 0; padding: 14px 16px 14px 18px; background: rgba(7, 35, 53, .52); box-shadow: none; text-align: left; transition: background 160ms ease, transform 160ms ease; }
+.communicationItem:hover, .communicationItem:focus-visible { background: rgba(0, 199, 128, .11); outline: 2px solid rgba(105, 241, 184, .68); outline-offset: 2px; transform: translateX(2px); }
+.communicationItem strong { color: #dff8ed; font-size: 12px; text-transform: capitalize; }
+.emailDialog { width: min(760px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 32px)); border: 1px solid rgba(121, 219, 255, .28); border-radius: 20px; padding: 0; background: #08263a; color: var(--ink); box-shadow: 0 30px 100px rgba(0, 0, 0, .58); }
+.emailDialog::backdrop { background: rgba(0, 10, 18, .74); backdrop-filter: blur(5px); }
+.emailDialogContent { padding: 26px; }
+.emailDialogHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; border-bottom: 1px solid var(--line); padding-bottom: 17px; }
+.emailDialogHeader h2 { margin: 0; overflow-wrap: anywhere; }
+.emailMetadata { margin-top: 18px; }
+.emailContent { max-height: 360px; overflow: auto; margin-top: 22px; border: 1px solid rgba(145,205,232,.13); border-radius: 12px; padding: 17px; background: rgba(0, 12, 23, .35); white-space: pre-wrap; line-height: 1.65; }
+.emailContent p { margin: 0; }
 .messageBody { white-space: pre-wrap; }
-.replySync { margin: 12px 0; }
+.replySync { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 12px 0; }
+.replySync .muted { font-size: .82rem; }
 dl { display: grid; grid-template-columns: minmax(130px, .7fr) 1.3fr; gap: 12px 18px; margin: 20px 0 0; }
 dt { color: #819eaf; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 dd { margin: 0; color: #e1eff5; overflow-wrap: anywhere; white-space: pre-wrap; }

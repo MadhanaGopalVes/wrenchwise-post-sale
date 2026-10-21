@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canCommentTicket, canManageTicketCommunication, canViewTicket, canViewTicketCommunication, communicationSubject, isOnboardingSlaBreached, ticketReplyMailboxes, type Ticket } from "../src/lib/tickets.ts";
+import { canCommentTicket, canManageTicketCommunication, canViewTicket, canViewTicketCommunication, communicationSubject, deduplicateCommunications, isOnboardingSlaBreached, ticketReplyMailboxes, type Ticket } from "../src/lib/tickets.ts";
 import type { LocalUser } from "../src/lib/auth.ts";
 
 const ticket = { salesOwnerEmail: "sales@example.com", opsOwnerEmail: "ops@example.com" } as Ticket;
@@ -41,6 +41,15 @@ test("reply sync includes manager and previous agent mailboxes once, excluding f
   ] as Ticket["communications"];
   assert.deepEqual(ticketReplyMailboxes({ ...ticket, communications: messages }), ["ops@example.com", "manager@example.com", "previous@example.com"]);
   assert.deepEqual(ticketReplyMailboxes({ ...ticket, opsOwnerEmail: undefined, communications: [] }), []);
+});
+
+test("one Zoho message is retained once even when multiple mailboxes expose it", () => {
+  const messages = [
+    { id: "first", externalMessageId: "zoho-123", direction: "inbound" },
+    { id: "duplicate", externalMessageId: "zoho-123", direction: "inbound" },
+    { id: "separate", externalMessageId: "zoho-456", direction: "inbound" },
+  ] as Ticket["communications"];
+  assert.deepEqual(deduplicateCommunications(messages).map((message) => message.id), ["first", "separate"]);
 });
 
 test("ticket reference is always included in learner email subjects", () => {

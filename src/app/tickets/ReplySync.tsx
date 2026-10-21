@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 export function ReplySync({ ticketId }: { ticketId: string }) {
@@ -17,6 +17,5 @@ export function ReplySync({ ticketId }: { ticketId: string }) {
       if (result.added) router.refresh();
     } catch { setState("failed"); }
   };
-  useEffect(() => { void sync(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="replySync"><button className="secondary" type="button" onClick={() => void sync()} disabled={state === "syncing"}>{state === "syncing" ? "Checking replies…" : "Refresh replies"}</button>{state === "failed" && <span className="error">Reply sync failed. Check the agent&apos;s Zoho connection.</span>}</div>;
+  return <div className="replySync"><button className="secondary" type="button" onClick={() => void sync()} disabled={state === "syncing"}>{state === "syncing" ? "Checking replies…" : "Check personal mailbox replies"}</button><span className="muted">Use this only when a reply to an Operations person is missing. Emails to Operations arrive automatically.</span>{state === "done" && <span className="success">Mailbox checked.</span>}{state === "failed" && <span className="error">Reply sync failed. Check the agent&apos;s Zoho connection.</span>}</div>;
 }

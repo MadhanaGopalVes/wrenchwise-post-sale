@@ -625,11 +625,9 @@ async function syncTicket(ticket: Ticket) {
 
 export async function syncTicketReplies(id: string, user: LocalUser) {
   if (!["admin", "ops_manager", "ops_associate", "operations"].includes(user.role)) throw new Error("Only Operations can refresh learner replies.");
-  // Reconcile the shared Operations address too, so the ticket view remains useful if a webhook is delayed.
-  const shared = await syncSharedOperationsInbox().catch(() => ({ matched: 0 }));
   const ticket = (await readTickets()).find((item) => item.id === id);
   if (!ticket) throw new Error("Ticket not found.");
-  return (await syncTicket(ticket)) + shared.matched;
+  return syncTicket(ticket);
 }
 
 export async function syncAllTicketReplies() {

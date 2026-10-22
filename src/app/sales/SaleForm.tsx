@@ -10,6 +10,7 @@ const money = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { m
 export function SaleForm() {
   const [programKey, setProgramKey] = useState<string>(programs[0].key);
   const [agreedFee, setAgreedFee] = useState("");
+  const [paymentPlan, setPaymentPlan] = useState<"full_payment" | "emi">("full_payment");
   const program = programs.find((item) => item.key === programKey) ?? programs[0];
   const agreedPaise = Math.round(Number(agreedFee || 0) * 100);
   const discountPaise = program.feePaise - agreedPaise;
@@ -25,8 +26,9 @@ export function SaleForm() {
         <label>Agreed fee / discounted price (₹)<input name="agreedPrice" type="number" min="0.01" step="0.01" value={agreedFee} onChange={(event) => setAgreedFee(event.target.value)} required /></label>
         <label>Discount amount (auto)<input value={discountLabel} readOnly /></label>
         <label>Initial payment (₹)<input name="initialPayment" type="number" min="0" step="0.01" /></label>
-        <label>Payment ID<input name="paymentId" /></label>
-        <label>EMI / payment commitment<input name="paymentCommitment" required /></label>
+        <label>Payment ID / receipt reference<input name="paymentId" /></label>
+        <label>Payment plan<select name="paymentPlanType" value={paymentPlan} onChange={(event) => setPaymentPlan(event.target.value as "full_payment" | "emi")}><option value="full_payment">Full payment</option><option value="emi">Monthly EMI</option></select></label>
+        {paymentPlan === "emi" && <><label>Monthly EMI (₹)<input name="monthlyEmi" type="number" min="0.01" step="0.01" required /></label><label>EMI tenure (months)<input name="emiTenure" type="number" min="1" max="120" required /></label><label>First EMI month<input name="emiStartsOn" type="date" required /></label></>}
         <label>Batch / timing expectations<input name="batchTiming" required /></label>
         <label>Prerequisite confirmation<input name="prerequisiteConfirmation" required /></label>
       </div>

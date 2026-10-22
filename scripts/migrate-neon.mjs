@@ -81,6 +81,7 @@ await sql`CREATE TABLE IF NOT EXISTS payment_ledger_entries (
   created_by TEXT REFERENCES users(email),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`;
+await sql`ALTER TABLE payment_ledger_entries ADD COLUMN IF NOT EXISTS installment_key TEXT`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_payment_reference ON payment_ledger_entries(lower(payment_reference)) WHERE payment_reference IS NOT NULL AND payment_reference <> ''`;
 await sql`CREATE INDEX IF NOT EXISTS payment_ledger_ticket_date ON payment_ledger_entries(ticket_id, paid_on)`;
 await sql`CREATE TABLE IF NOT EXISTS historic_imports (

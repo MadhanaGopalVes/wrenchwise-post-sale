@@ -12,11 +12,13 @@ import { canEditOperationsTicket } from "./roles.ts";
 const ticketsFile = `${process.cwd()}/.data/tickets.json`;
 
 export type TicketStatus = "new" | "onboarded" | "future_onboarding" | "pending_clarity";
+export type TicketQueue = "live" | "monitoring";
 export type TicketComment = { id: string; body: string; createdAt: string; createdBy: string; createdByRole: LocalUser["role"] };
 export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status" | "onboarding" | "trainercentral"; body: string; createdAt: string; actor: string };
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string };
+export type TicketPaymentPlan = { kind: "full_payment" | "emi"; monthlyInstallmentPaise?: number; tenureMonths?: number; startsOn?: string };
 export type SharedInboxItem = { id: string; messageId: string; fromAddress: string; toAddress: string; subject: string; bodyHtml: string; receivedAt: string; hasAttachment: boolean; ticketId?: string; assignedTo?: string; matchStatus: "matched" | "needs_matching" | "ignored"; matchReason: string };
 
 export type Ticket = {
@@ -40,6 +42,7 @@ export type Ticket = {
   initialPaymentPaise: number;
   paymentId: string;
   paymentCommitment: string;
+  paymentPlan?: TicketPaymentPlan;
   specialInstructions: string;
   trainerExpectations: string;
   batchTiming: string;
@@ -277,15 +280,27 @@ export function parseSale(input: Record<string, unknown>) {
   const phone = text(input.phone, "Phone number");
   if (phone.replace(/\D/g, "").length < 7) throw new Error("Phone number must contain at least 7 digits.");
   const agreedPricePaise = rupeesToPaise(input.agreedPrice, "Agreed price");
+  const initialPaymentPaise = rupeesToPaise(input.initialPayment, "Initial payment", false);
+  const paymentPlanType = text(input.paymentPlanType, "Payment plan");
+  const paymentPlan = paymentPlanType === "emi"
+    ? { kind: "emi" as const, monthlyInstallmentPaise: rupeesToPaise(input.monthlyEmi, "Monthly EMI"), tenureMonths: Number(text(input.emiTenure, "EMI tenure")), startsOn: text(input.emiStartsOn, "EMI start month") }
+    : paymentPlanType === "full_payment" ? { kind: "full_payment" as const } : undefined;
+  if (!paymentPlan) throw new Error("Select Full payment or EMI.");
+  if (paymentPlan.kind === "emi") {
+    if (!Number.isInteger(paymentPlan.tenureMonths) || paymentPlan.tenureMonths < 1 || paymentPlan.tenureMonths > 120) throw new Error("EMI tenure must be between 1 and 120 months.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentPlan.startsOn)) throw new Error("Select the first EMI month.");
+    if (initialPaymentPaise + paymentPlan.monthlyInstallmentPaise * paymentPlan.tenureMonths !== agreedPricePaise) throw new Error("Initial payment plus every EMI must exactly equal the agreed fee.");
+  } else if (initialPaymentPaise > agreedPricePaise) throw new Error("Initial payment cannot exceed the agreed fee.");
   return {
     studentName: text(input.studentName, "Student name"), email, phone,
     programKey, program: program.name,
     programFeePaise: program.feePaise,
     agreedPricePaise,
     discountPaise: program.feePaise - agreedPricePaise,
-    initialPaymentPaise: rupeesToPaise(input.initialPayment, "Initial payment", false),
+    initialPaymentPaise,
     paymentId: text(input.paymentId, "Payment ID", false),
-    paymentCommitment: text(input.paymentCommitment, "Payment commitment"),
+    paymentCommitment: paymentPlan.kind === "emi" ? `EMI ₹${(paymentPlan.monthlyInstallmentPaise / 100).toLocaleString("en-IN")} × ${paymentPlan.tenureMonths}` : "Full payment",
+    paymentPlan,
     specialInstructions: text(input.specialInstructions, "Special instructions", false),
     trainerExpectations: text(input.trainerExpectations, "Trainer expectations", false),
     batchTiming: text(input.batchTiming, "Batch / timing expectations"),
@@ -312,7 +327,12 @@ export async function createTicket(input: Record<string, unknown>, createdBy: st
   const ticket: Ticket = { ...sale, id, reference, studentId, status: "new", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", comments: [], activity, communications: [], onboarding: { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" }, trainerCentral: { status: "not_enrolled", batchId: "", courseId: "" } };
   const sql = database();
   if (sql) {
-    await sql`INSERT INTO tickets (id, student_id, status, created_at, email, phone, sales_owner_email, ops_owner_email, payment_id, payload) VALUES (${ticket.id}, ${ticket.studentId}, ${ticket.status}, ${ticket.createdAt}, ${ticket.email}, ${ticket.phone}, ${ticket.salesOwnerEmail}, ${ticket.opsOwnerEmail || null}, ${ticket.paymentId || null}, ${JSON.stringify(ticket)}::jsonb)`;
+    await sql.transaction((tx) => {
+      const queries = [tx`INSERT INTO tickets (id, student_id, status, created_at, email, phone, sales_owner_email, ops_owner_email, payment_id, payload) VALUES (${ticket.id}, ${ticket.studentId}, ${ticket.status}, ${ticket.createdAt}, ${ticket.email}, ${ticket.phone}, ${ticket.salesOwnerEmail}, ${ticket.opsOwnerEmail || null}, ${ticket.paymentId || null}, ${JSON.stringify(ticket)}::jsonb)`];
+      if (ticket.paymentPlan?.kind === "emi") queries.push(tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 1, ${ticket.agreedPricePaise}, ${ticket.paymentPlan.monthlyInstallmentPaise!}, ${ticket.paymentPlan.tenureMonths!}, ${ticket.paymentPlan.startsOn!}, 'sales_initial', 'Plan captured at sale.', ${createdBy})`);
+      if (ticket.initialPaymentPaise > 0) queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 'initial', ${ticket.initialPaymentPaise}, ${ticket.createdAt.slice(0, 10)}, ${ticket.paymentId || null}, 'Sale intake', 'Initial amount recorded at sale.', 'payment', ${createdBy})`);
+      return queries;
+    });
     await notifyTicketCreated(ticket);
     return ticket;
   }
@@ -511,6 +531,14 @@ export function canViewTicket(ticket: Ticket, user: LocalUser) {
   return ["admin", "sales_manager", "sales_associate", "ops_manager", "ops_associate", "sales", "operations", "management"].includes(user.role);
 }
 
+/** A learner record is never closed. Queue membership is derived from the next operational action. */
+export function ticketQueue(ticket: Ticket): TicketQueue {
+  if (isCustomerWaiting(ticket)) return "live";
+  if (!ticket.opsOwnerEmail || ticket.status === "new" || ticket.status === "pending_clarity") return "live";
+  if (ticket.status === "onboarded" && ticket.trainerCentral.status !== "enrolled") return "live";
+  return "monitoring";
+}
+
 export function canCommentTicket(ticket: Ticket, user: LocalUser) {
   if (["admin", "sales_manager", "ops_manager", "operations"].includes(user.role)) return true;
   if (user.role === "sales_associate" || user.role === "sales") return ticket.salesOwnerEmail === user.email;
@@ -646,7 +674,8 @@ export async function communicationHealth() {
   return { failed: messages.filter((message) => message.status === "failed").length, latestInbound };
 }
 
-export async function addComment(id: string, body: string, user: LocalUser) {
+/** Routes internal comments only to the person who has an action; it never emails the learner. */
+export async function addComment(id: string, body: string, user: LocalUser, requestSalesAction = false) {
   if (user.role === "management") throw new Error("Management access is read-only.");
   const tickets = await readTickets();
   const ticket = tickets.find((item) => item.id === id);
@@ -657,6 +686,19 @@ export async function addComment(id: string, body: string, user: LocalUser) {
   ticket.comments.push({ id: randomBytes(5).toString("hex"), body: cleanBody, createdAt: now, createdBy: user.email, createdByRole: user.role });
   ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "comment", body: cleanBody, createdAt: now, actor: user.email });
   await saveTicket(ticket);
+  const salesComment = ["sales", "sales_associate", "sales_manager"].includes(user.role);
+  const recipients = salesComment
+    ? [ticket.opsOwnerEmail ?? (await listUsers()).find((candidate) => candidate.role === "ops_manager")?.email].filter(Boolean) as string[]
+    : requestSalesAction && ["admin", "ops_manager", "ops_associate", "operations"].includes(user.role) ? [ticket.salesOwnerEmail] : [];
+  for (const recipient of recipients) {
+    try {
+      await sendZohoEmail({ toAddress: recipient, subject: `Action requested: ${ticket.reference}`, bodyHtml: `<p><strong>${user.email}</strong> added a comment to <strong>${ticket.reference}</strong>.</p><blockquote>${cleanBody.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</blockquote><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`, files: [] });
+      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Internal comment notification sent to ${recipient}.`, createdAt: new Date().toISOString(), actor: "system" });
+    } catch {
+      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Internal comment notification could not be sent to ${recipient}.`, createdAt: new Date().toISOString(), actor: "system" });
+    }
+  }
+  if (recipients.length) await saveTicket(ticket);
 }
 
 export async function searchTickets(query: string, user: LocalUser) {

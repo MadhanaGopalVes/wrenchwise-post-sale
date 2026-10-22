@@ -1,5 +1,7 @@
 # Changelog
 
+- Began the permanent learner-record and collections stage: every ticket remains a lifelong learner record, the Operations queue now separates live work from resolved/monitoring records, and Sales intake captures either a full-payment or reconciled monthly-EMI commitment. Ticket collections derive their total from the append-only Neon ledger and show an Initial plus month-by-month schedule; Operations Managers record a new manual payment entry rather than changing history. Internal comments now notify only the Operations owner/manager or, when explicitly requested, the Sales owner.
+
 - Added Ticket Intelligence: transparent next-step guidance, live ticket signals, and an Operations Manager workload view. Operations work, batch assignment, TrainerCentral access, and ticket viewing no longer require a staff member's personal Zoho connection; only sending learner email does.
 
 - Added Analytics Intelligence: private, data-driven exception cards for unassigned tickets, onboarding work, LMS access, collections, and drop-offs. Each card filters the existing charts and learner table to the supporting records; no external AI service or learner-content processing is used.

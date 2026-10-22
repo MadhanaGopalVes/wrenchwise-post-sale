@@ -1,0 +1,101 @@
+import { randomBytes } from "node:crypto";
+
+import { database } from "./database.ts";
+import { validatePaymentLedgerEntry } from "./learner-records.ts";
+import type { LocalUser } from "./auth.ts";
+import type { Ticket } from "./tickets.ts";
+
+export type CollectionInstallment = {
+  key: string;
+  label: string;
+  dueOn: string;
+  amountPaise: number;
+  receivedPaise: number;
+  status: "paid" | "pending" | "overdue" | "upcoming";
+  paymentReferences: string[];
+  paidOn?: string;
+};
+
+export type TicketCollections = {
+  agreedTotalPaise: number;
+  collectedPaise: number;
+  pendingPaise: number;
+  installments: CollectionInstallment[];
+  planAvailable: boolean;
+};
+
+type LedgerRow = { amount: number; paidOn: string; reference?: string; installmentKey?: string; note: string };
+type PlanRow = { monthlyAmount: number; tenure: number; startsOn?: string };
+
+function dateOnly(value: string) { return value.slice(0, 10); }
+function firstOfMonth(value: string) { return `${dateOnly(value).slice(0, 7)}-01`; }
+function monthAfter(value: string, increment: number) {
+  const [year, month] = value.slice(0, 7).split("-").map(Number);
+  return `${year + Math.floor((month - 1 + increment) / 12)}-${String(((month - 1 + increment) % 12) + 1).padStart(2, "0")}-01`;
+}
+
+function statusFor(dueOn: string, amountPaise: number, receivedPaise: number): CollectionInstallment["status"] {
+  if (receivedPaise >= amountPaise) return "paid";
+  const today = new Date().toISOString().slice(0, 10);
+  if (dueOn > today) return "upcoming";
+  return dueOn < today ? "overdue" : "pending";
+}
+
+function planFromTicket(ticket: Ticket): PlanRow | undefined {
+  const plan = ticket.paymentPlan;
+  if (!plan || plan.kind !== "emi") return undefined;
+  return { monthlyAmount: plan.monthlyInstallmentPaise!, tenure: plan.tenureMonths!, startsOn: plan.startsOn };
+}
+
+function buildSchedule(ticket: Ticket, plan: PlanRow | undefined, entries: LedgerRow[]): CollectionInstallment[] {
+  const initialKey = "initial";
+  const initialReceived = entries.filter((entry) => entry.installmentKey === initialKey || (!entry.installmentKey && /initial/i.test(entry.note))).reduce((total, entry) => total + entry.amount, 0);
+  const initial: CollectionInstallment = {
+    key: initialKey, label: "Initial", dueOn: dateOnly(ticket.createdAt), amountPaise: ticket.initialPaymentPaise,
+    receivedPaise: initialReceived, status: statusFor(dateOnly(ticket.createdAt), ticket.initialPaymentPaise, initialReceived),
+    paymentReferences: entries.filter((entry) => entry.installmentKey === initialKey || (!entry.installmentKey && /initial/i.test(entry.note))).map((entry) => entry.reference).filter(Boolean) as string[],
+    paidOn: entries.filter((entry) => entry.installmentKey === initialKey || (!entry.installmentKey && /initial/i.test(entry.note))).sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn,
+  };
+  if (!plan) {
+    const remainingAmount = Math.max(0, ticket.agreedPricePaise - ticket.initialPaymentPaise);
+    const remainingEntries = entries.filter((entry) => entry.installmentKey === "full-balance" || (!entry.installmentKey && !/initial/i.test(entry.note)));
+    const receivedPaise = remainingEntries.reduce((total, entry) => total + entry.amount, 0);
+    const balance: CollectionInstallment = { key: "full-balance", label: "Full payment balance", dueOn: dateOnly(ticket.createdAt), amountPaise: remainingAmount, receivedPaise, status: statusFor(dateOnly(ticket.createdAt), remainingAmount, receivedPaise), paymentReferences: remainingEntries.map((entry) => entry.reference).filter(Boolean) as string[], paidOn: remainingEntries.sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn };
+    return [initial, balance].filter((item) => item.amountPaise > 0);
+  }
+  const start = firstOfMonth(plan.startsOn || ticket.createdAt);
+  const unallocated = entries.filter((entry) => entry.installmentKey !== initialKey && !/initial/i.test(entry.note));
+  return [initial, ...Array.from({ length: plan.tenure }, (_, index) => {
+    const key = `emi-${index + 1}`;
+    const linked = unallocated.filter((entry) => entry.installmentKey === key || (!entry.installmentKey && entry.paidOn.slice(0, 7) === monthAfter(start, index).slice(0, 7)));
+    const receivedPaise = linked.reduce((total, entry) => total + entry.amount, 0);
+    const dueOn = monthAfter(start, index);
+    return { key, label: new Date(`${dueOn}T00:00:00Z`).toLocaleString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }), dueOn, amountPaise: plan.monthlyAmount, receivedPaise, status: statusFor(dueOn, plan.monthlyAmount, receivedPaise), paymentReferences: linked.map((entry) => entry.reference).filter(Boolean) as string[], paidOn: linked.sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn };
+  })].filter((item) => item.amountPaise > 0);
+}
+
+/** Reads the immutable ledger and derives the current monthly schedule. No totals are stored on the ticket. */
+export async function getTicketCollections(ticket: Ticket): Promise<TicketCollections> {
+  const sql = database();
+  if (!sql) return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise: ticket.initialPaymentPaise, pendingPaise: Math.max(0, ticket.agreedPricePaise - ticket.initialPaymentPaise), installments: buildSchedule(ticket, planFromTicket(ticket), []), planAvailable: Boolean(planFromTicket(ticket)) };
+  const [plans, entries] = await Promise.all([
+    sql`SELECT monthly_installment_paise, tenure_months, starts_on FROM payment_plans WHERE ticket_id = ${ticket.id} AND superseded_at IS NULL ORDER BY version DESC LIMIT 1`,
+    sql`SELECT amount_paise, paid_on, payment_reference, installment_key, note FROM payment_ledger_entries WHERE ticket_id = ${ticket.id} ORDER BY paid_on, created_at`,
+  ]);
+  const plan = plans[0] ? { monthlyAmount: Number(plans[0].monthly_installment_paise), tenure: Number(plans[0].tenure_months), startsOn: plans[0].starts_on ? dateOnly(String(plans[0].starts_on)) : undefined } : planFromTicket(ticket);
+  const ledger = entries.map((entry) => ({ amount: Number(entry.amount_paise), paidOn: dateOnly(String(entry.paid_on)), reference: entry.payment_reference ? String(entry.payment_reference) : undefined, installmentKey: entry.installment_key ? String(entry.installment_key) : undefined, note: String(entry.note ?? "") }));
+  const collectedPaise = ledger.reduce((total, entry) => total + entry.amount, 0);
+  return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise, pendingPaise: Math.max(0, ticket.agreedPricePaise - collectedPaise), installments: buildSchedule(ticket, plan, ledger), planAvailable: Boolean(plan) };
+}
+
+export async function recordManualCollection(input: { ticket: Ticket; installmentKey: string; amountPaise: number; paidOn: string; paymentReference?: string; paymentMethod?: string; note?: string }, user: LocalUser) {
+  if (!["admin", "ops_manager", "operations"].includes(user.role)) throw new Error("Only an Operations Manager or Administrator can record collections.");
+  const sql = database();
+  if (!sql) throw new Error("Manual collections require the Neon database connection.");
+  const snapshot = await getTicketCollections(input.ticket);
+  const installment = snapshot.installments.find((item) => item.key === input.installmentKey);
+  if (!installment) throw new Error("Select a valid scheduled payment.");
+  if (input.amountPaise > Math.max(0, installment.amountPaise - installment.receivedPaise)) throw new Error("The recorded amount exceeds the remaining amount for this payment. Use a separate adjustment with an auditable note if needed.");
+  validatePaymentLedgerEntry({ amountPaise: input.amountPaise, paidOn: input.paidOn, paymentReference: input.paymentReference, paymentMethod: input.paymentMethod, entryType: "payment", note: input.note });
+  await sql`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(7).toString("hex").toUpperCase()}`}, ${input.ticket.id}, ${input.installmentKey}, ${input.amountPaise}, ${input.paidOn}, ${input.paymentReference?.trim() || null}, ${input.paymentMethod?.trim() || "Manual"}, 'payment', ${input.note?.trim() || `Recorded against ${installment.label}.`}, ${user.email})`;
+}

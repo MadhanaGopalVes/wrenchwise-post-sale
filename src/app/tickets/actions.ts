@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { readSession } from "@/lib/auth";
-import { addComment, assignTicket, enrollTicketInTrainerCentral, sendCommunication, updateOnboarding, updateTicketStatus, type TicketStatus } from "@/lib/tickets";
+import { addComment, assignTicket, enrollTicketInTrainerCentral, getTicket, sendCommunication, updateOnboarding, updateTicketStatus, type TicketStatus } from "@/lib/tickets";
+import { recordManualCollection } from "@/lib/ticket-collections";
 import { hasZohoConnection } from "@/lib/zoho";
 
 export async function commentOnTicket(formData: FormData) {
@@ -12,11 +13,27 @@ export async function commentOnTicket(formData: FormData) {
   const id = String(formData.get("ticketId") ?? "");
   if (!user) redirect("/login");
   try {
-    await addComment(id, String(formData.get("body") ?? ""), user);
+    await addComment(id, String(formData.get("body") ?? ""), user, formData.get("requestSalesAction") === "on");
   } catch (error) {
     redirect(`/tickets/${id}?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to add comment.")}`);
   }
   redirect(`/tickets/${id}?comment=added`);
+}
+
+export async function recordCollectionAction(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try {
+    const ticket = await getTicket(ticketId);
+    if (!ticket) throw new Error("Ticket not found.");
+    const amount = Number(formData.get("amount") ?? 0);
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter a valid payment amount.");
+    await recordManualCollection({ ticket, installmentKey: String(formData.get("installmentKey") ?? ""), amountPaise: Math.round(amount * 100), paidOn: String(formData.get("paidOn") ?? ""), paymentReference: String(formData.get("paymentReference") ?? ""), paymentMethod: String(formData.get("paymentMethod") ?? ""), note: String(formData.get("note") ?? "") }, user);
+  } catch (error) {
+    redirect(`/tickets/${ticketId}?collectionError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to record payment.")}`);
+  }
+  redirect(`/tickets/${ticketId}?collection=recorded`);
 }
 
 export async function sendTicketEmail(formData: FormData) {

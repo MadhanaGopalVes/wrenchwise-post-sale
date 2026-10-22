@@ -1,5 +1,9 @@
 # Changelog
 
+- Team access is now restricted server-side to exact `@wrench-wise.com` addresses across provisioning, invitation setup, login, and signed-session validation. Password setup returns the member to Login with their company email prefilled; no automatic sign-in is created.
+
+- Restructured the ticket interface into a focused learner workspace: persistent Live/Resolved/All queue views, a compact ticket header, section tabs for Overview, Communication, Onboarding, Collections and TrainerCentral, and a responsive learner-context rail. The permanent record, ownership, permissions, payment ledger, and existing operations flow remain unchanged.
+
 - Began the permanent learner-record and collections stage: every ticket remains a lifelong learner record, the Operations queue now separates live work from resolved/monitoring records, and Sales intake captures either a full-payment or reconciled monthly-EMI commitment. Ticket collections derive their total from the append-only Neon ledger and show an Initial plus month-by-month schedule; Operations Managers record a new manual payment entry rather than changing history. Internal comments now notify only the Operations owner/manager or, when explicitly requested, the Sales owner.
 
 - Added Ticket Intelligence: transparent next-step guidance, live ticket signals, and an Operations Manager workload view. Operations work, batch assignment, TrainerCentral access, and ticket viewing no longer require a staff member's personal Zoho connection; only sending learner email does.

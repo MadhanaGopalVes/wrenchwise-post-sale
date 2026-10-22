@@ -29,7 +29,7 @@ export async function setPassword(formData: FormData) {
   if (password !== String(formData.get("confirmPassword") ?? "")) redirect(`/set-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}&error=Passwords%20do%20not%20match`);
   try { await completeInvitation(email, token, password); }
   catch (error) { redirect(`/set-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}&error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to set password.")}`); }
-  redirect("/login?success=password");
+  redirect(`/login?success=password&email=${encodeURIComponent(email)}`);
 }
 
 export async function logout() {

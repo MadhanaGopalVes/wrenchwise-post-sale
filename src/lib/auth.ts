@@ -14,6 +14,11 @@ type StoredAuth = { users: StoredUser[]; sessionSecret: string };
 
 export { cookieName };
 
+/** Only provisioned WrenchWise company accounts may hold portal access. */
+export function isWrenchWiseEmail(value: string) {
+  return /^[^@\s]+@wrench-wise\.com$/i.test(value.trim());
+}
+
 async function readAuth(): Promise<StoredAuth | null> {
   const sql = database();
   if (sql) {
@@ -36,7 +41,7 @@ export async function isConfigured() { return Boolean(await readAuth()); }
 
 export async function setupUser(email: string, password: string) {
   if (await readAuth()) throw new Error("Admin setup is already complete.");
-  if (!email || password.length < 8) throw new Error("Use a valid email and a password of at least 8 characters.");
+  if (!isWrenchWiseEmail(email) || password.length < 8) throw new Error("Use a WrenchWise company email and a password of at least 8 characters.");
   const salt = randomBytes(16);
   const passwordHash = (await scrypt(password, salt, 64)) as Buffer;
   const auth: StoredAuth = {
@@ -55,6 +60,7 @@ export async function setupUser(email: string, password: string) {
 }
 
 export async function verifyCredentials(email: string, password: string) {
+  if (!isWrenchWiseEmail(email)) return null;
   const auth = await readAuth();
   const user = auth?.users.find((candidate) => candidate.email === email.toLowerCase());
   if (!auth || !user || user.active === false || !user.salt || !user.passwordHash) return null;
@@ -79,7 +85,7 @@ export async function readSession(value: string | undefined): Promise<LocalUser 
   const expected = createHmac("sha256", auth.sessionSecret).update(payload).digest("hex");
   if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
   const user = auth.users.find((candidate) => candidate.email === email);
-  if (!user || user.active === false) return null;
+  if (!user || user.active === false || !isWrenchWiseEmail(user.email)) return null;
   return { email: user.email, fullName: user.fullName, role: user.role, managerEmail: user.managerEmail, zohoConnectedAt: user.zohoConnectedAt, active: true };
 }
 
@@ -92,7 +98,7 @@ export async function createUser(input: { email: string; fullName: string; role:
   if (!auth) throw new Error("Complete admin setup first.");
   const email = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim();
-  if (!email.includes("@") || !fullName) throw new Error("Enter a valid name and email.");
+  if (!isWrenchWiseEmail(email) || !fullName) throw new Error("Team access is limited to an active @wrench-wise.com company email and a full name.");
   const existingUser = auth.users.find((user) => user.email === email);
   if (existingUser && existingUser.active !== false) throw new Error("That email already has access.");
   if ((input.role === "sales_manager" || input.role === "ops_manager") && auth.users.some((user) => user.active !== false && user.role === input.role)) throw new Error("Only one team manager can be created for this team.");
@@ -131,6 +137,7 @@ export async function createUser(input: { email: string; fullName: string; role:
 
 export async function completeInvitation(email: string, token: string, password: string) {
   if (password.length < 8) throw new Error("Password must be at least 8 characters.");
+  if (!isWrenchWiseEmail(email)) throw new Error("This password setup link is valid only for a WrenchWise company email.");
   const auth = await readAuth();
   if (!auth) throw new Error("Complete administrator setup first.");
   const user = auth.users.find((candidate) => candidate.email === email.trim().toLowerCase());
@@ -146,6 +153,7 @@ export async function completeInvitation(email: string, token: string, password:
 export async function createInvitation(email: string) {
   const auth = await readAuth();
   if (!auth) throw new Error("Complete administrator setup first.");
+  if (!isWrenchWiseEmail(email)) throw new Error("Team access is limited to @wrench-wise.com company emails.");
   const user = auth.users.find((candidate) => candidate.email === email.trim().toLowerCase());
   if (!user || user.active === false) throw new Error("That user does not have active access.");
   const inviteToken = randomBytes(32).toString("hex");
@@ -175,6 +183,7 @@ export async function updateUserAccess(input: { email: string; fullName: string;
   const auth = await readAuth();
   if (!auth) throw new Error("Complete administrator setup first.");
   const email = input.email.trim().toLowerCase();
+  if (!isWrenchWiseEmail(email)) throw new Error("Team access is limited to @wrench-wise.com company emails.");
   const user = auth.users.find((candidate) => candidate.email === email && candidate.active !== false);
   if (!user || user.role === "admin" || input.role === "admin") throw new Error("Administrator access cannot be changed here.");
   const fullName = input.fullName.trim();

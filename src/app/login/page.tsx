@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import { login } from "@/app/auth/actions";
 import { isConfigured, readSession } from "@/lib/auth";
 
-type LoginPageProps = { searchParams: Promise<{ error?: string; success?: string }> };
+type LoginPageProps = { searchParams: Promise<{ email?: string; error?: string; success?: string }> };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   if (await readSession((await cookies()).get("ww_session")?.value)) redirect("/dashboard");
   const configured = await isConfigured();
-  const { error, success } = await searchParams;
+  const { email = "", error, success } = await searchParams;
   return (
     <main className="authShell loginShell">
       <section className="loginFrame" aria-label="WrenchWise sign in">
@@ -31,8 +31,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           {!configured && <p className="notice">First time here? Complete the one-time admin setup.</p>}
           {error && <p className="error">Unable to sign in with those details.</p>}
           {success === "setup" && <p className="notice">Setup complete. Sign in with your new password.</p>}
+          {success === "password" && <p className="notice">Password created securely. Sign in to open your WrenchWise workspace.</p>}
           <form action={login}>
-            <label>Email<input name="email" type="email" autoComplete="email" placeholder="you@wrench-wise.com" required /></label>
+            <label>Company email<input name="email" type="email" autoComplete="email" defaultValue={email} placeholder="you@wrench-wise.com" pattern="^[^@\\s]+@wrench-wise\\.com$" title="Use your @wrench-wise.com company email" required /></label>
             <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
             <button type="submit" disabled={!configured}>Sign in</button>
           </form>

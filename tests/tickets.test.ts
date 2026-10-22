@@ -6,7 +6,7 @@ import { deriveOnboardingStatus, parseSale } from "../src/lib/tickets.ts";
 test("sales intake stores rupee amounts as paise", () => {
   const sale = parseSale({
     studentName: "Asha Rao", email: "asha@example.com", phone: "9876543210", programKey: "aiml",
-    agreedPrice: "25000", initialPayment: "5000", paymentCommitment: "₹5,000 monthly",
+    agreedPrice: "25000", initialPayment: "5000", paymentPlanType: "full_payment",
     batchTiming: "Weekday evening", prerequisiteConfirmation: "Confirmed",
   });
   assert.equal(sale.agreedPricePaise, 2_500_000);
@@ -15,8 +15,12 @@ test("sales intake stores rupee amounts as paise", () => {
   assert.equal(sale.discountPaise, 12_500_000);
 });
 
+test("sales intake requires an EMI schedule to reconcile to the agreed fee", () => {
+  assert.throws(() => parseSale({ studentName: "Asha Rao", email: "asha@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "25000", initialPayment: "5000", paymentPlanType: "emi", monthlyEmi: "5000", emiTenure: "3", emiStartsOn: "2026-04-01", batchTiming: "Weekday evening", prerequisiteConfirmation: "Confirmed" }), /exactly equal/);
+});
+
 test("sales intake rejects incomplete trust-boundary input", () => {
-  assert.throws(() => parseSale({ email: "valid@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "10000" }), /Student name is required/);
+  assert.throws(() => parseSale({ email: "valid@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "10000", paymentPlanType: "full_payment" }), /Student name is required/);
 });
 
 test("onboarding details derive the requested ticket statuses", () => {

@@ -4,6 +4,8 @@
 
 - Added Analytics Intelligence: private, data-driven exception cards for unassigned tickets, onboarding work, LMS access, collections, and drop-offs. Each card filters the existing charts and learner table to the supporting records; no external AI service or learner-content processing is used.
 
+- Added the Operations Command Center: a ranked journey view with click-to-open learner briefings, ticket handover summaries, related-ticket warnings, guided communication templates, EMI collections attention, drop-off patterns, and Operations quality measures derived only from recorded portal activity.
+
 - Removed the failing manual Operations-inbox OAuth poll. Incoming customer email is now handled only through Zoho's signed outgoing webhook, persisted before acknowledgement, and visible to Operations staff without requiring each staff member to connect the shared mailbox.
 
 ## 2026-10-21

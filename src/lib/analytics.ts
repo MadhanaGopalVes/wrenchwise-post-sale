@@ -1,7 +1,7 @@
 import { database } from "./database.ts";
 import { listBatches } from "./batches.ts";
 import { listUsers } from "./auth.ts";
-import { listTickets, type Ticket } from "./tickets.ts";
+import { isCustomerWaiting, listTickets, type Ticket } from "./tickets.ts";
 
 export type AnalyticsRecord = {
   ticketId: string;
@@ -31,6 +31,9 @@ export type AnalyticsRecord = {
   openTicket: boolean;
   dropOffReason: string;
   dropOffDate: string;
+  learnerWaiting: boolean;
+  firstResponseMinutes?: number;
+  reopened: boolean;
 };
 
 export type AnalyticsData = {
@@ -55,6 +58,12 @@ function derivedOnboarding(ticket: Ticket): AnalyticsRecord["onboardingStatus"] 
   if (ticket.status === "pending_clarity") return "pending_clarity";
   if (ticket.onboarding.updatedAt || ticket.onboarding.callCompleted || ticket.onboarding.followUpAttempts > 0) return "in_progress";
   return "not_started";
+}
+
+function firstResponseMinutes(ticket: Ticket) {
+  const first = ticket.communications.filter((message) => message.direction === "outbound" && message.status === "sent").sort((left, right) => left.createdAt.localeCompare(right.createdAt))[0];
+  if (!first) return undefined;
+  return Math.max(0, Math.round((new Date(first.createdAt).getTime() - new Date(ticket.createdAt).getTime()) / 60_000));
 }
 
 /**
@@ -126,6 +135,9 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
       openTicket: ticket.status !== "onboarded",
       dropOffReason: outcome?.dropOffReason ?? "",
       dropOffDate: outcome?.dropOffDate ?? "",
+      learnerWaiting: isCustomerWaiting(ticket),
+      firstResponseMinutes: firstResponseMinutes(ticket),
+      reopened: ticket.activity.some((item) => item.type === "status" && item.body.includes("Status changed to New") && item.createdAt > ticket.createdAt),
     } satisfies AnalyticsRecord;
   });
 

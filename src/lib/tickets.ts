@@ -21,7 +21,7 @@ export type TicketWorkItem = { id: string; title: string; type: "sales_clarifica
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string };
-export type TicketPaymentPlan = { kind: "full_payment" | "emi"; monthlyInstallmentPaise?: number; tenureMonths?: number; startsOn?: string };
+export type TicketPaymentPlan = { kind: "full_payment" | "emi"; monthlyInstallmentPaise?: number; tenureMonths?: number; startsOn?: string; scheduledTotalPaise?: number };
 export type SharedInboxItem = { id: string; messageId: string; fromAddress: string; toAddress: string; subject: string; bodyHtml: string; receivedAt: string; hasAttachment: boolean; ticketId?: string; assignedTo?: string; matchStatus: "matched" | "needs_matching" | "ignored"; matchReason: string };
 
 export type Ticket = {
@@ -297,13 +297,16 @@ export function parseSale(input: Record<string, unknown>) {
   const initialPaymentPaise = rupeesToPaise(input.initialPayment, "Initial payment", false);
   const paymentPlanType = text(input.paymentPlanType, "Payment plan");
   const paymentPlan = paymentPlanType === "emi"
-    ? { kind: "emi" as const, monthlyInstallmentPaise: rupeesToPaise(input.monthlyEmi, "Monthly EMI"), tenureMonths: Number(text(input.emiTenure, "EMI tenure")), startsOn: text(input.emiStartsOn, "EMI start month") }
+    ? { kind: "emi" as const, monthlyInstallmentPaise: rupeesToPaise(input.monthlyEmi, "Monthly EMI"), tenureMonths: Number(text(input.emiTenure, "EMI tenure")), startsOn: text(input.emiStartsOn, "EMI start month"), scheduledTotalPaise: 0 }
     : paymentPlanType === "full_payment" ? { kind: "full_payment" as const } : undefined;
   if (!paymentPlan) throw new Error("Select Full payment or EMI.");
   if (paymentPlan.kind === "emi") {
     if (!Number.isInteger(paymentPlan.tenureMonths) || paymentPlan.tenureMonths < 1 || paymentPlan.tenureMonths > 120) throw new Error("EMI tenure must be between 1 and 120 months.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentPlan.startsOn)) throw new Error("Select the first EMI month.");
-    if (initialPaymentPaise + paymentPlan.monthlyInstallmentPaise * paymentPlan.tenureMonths !== agreedPricePaise) throw new Error("Initial payment plus every EMI must exactly equal the agreed fee.");
+    const remainingPaise = agreedPricePaise - initialPaymentPaise;
+    if (remainingPaise <= 0) throw new Error("An EMI plan needs a remaining balance after the initial payment.");
+    if (paymentPlan.monthlyInstallmentPaise * (paymentPlan.tenureMonths - 1) >= remainingPaise) throw new Error("Monthly EMI is too high for the selected tenure. Leave enough for the final EMI.");
+    paymentPlan.scheduledTotalPaise = remainingPaise;
   } else if (initialPaymentPaise > agreedPricePaise) throw new Error("Initial payment cannot exceed the agreed fee.");
   return {
     studentName: text(input.studentName, "Student name"), email, phone,
@@ -313,7 +316,7 @@ export function parseSale(input: Record<string, unknown>) {
     discountPaise: program.feePaise - agreedPricePaise,
     initialPaymentPaise,
     paymentId: text(input.paymentId, "Payment ID", false),
-    paymentCommitment: paymentPlan.kind === "emi" ? `EMI ₹${(paymentPlan.monthlyInstallmentPaise / 100).toLocaleString("en-IN")} × ${paymentPlan.tenureMonths}` : "Full payment",
+    paymentCommitment: paymentPlan.kind === "emi" ? `EMI ₹${(paymentPlan.monthlyInstallmentPaise / 100).toLocaleString("en-IN")} × ${paymentPlan.tenureMonths} (final EMI adjusted)` : "Full payment",
     paymentPlan,
     specialInstructions: text(input.specialInstructions, "Special instructions", false),
     trainerExpectations: text(input.trainerExpectations, "Trainer expectations", false),
@@ -351,7 +354,7 @@ export async function createTicket(input: Record<string, unknown>, createdBy: st
   if (sql) {
     await sql.transaction((tx) => {
       const queries = [tx`INSERT INTO tickets (id, student_id, status, created_at, email, phone, sales_owner_email, ops_owner_email, payment_id, payload) VALUES (${ticket.id}, ${ticket.studentId}, ${ticket.status}, ${ticket.createdAt}, ${ticket.email}, ${ticket.phone}, ${ticket.salesOwnerEmail}, ${ticket.opsOwnerEmail || null}, ${ticket.paymentId || null}, ${JSON.stringify(ticket)}::jsonb)`];
-      if (ticket.paymentPlan?.kind === "emi") queries.push(tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 1, ${ticket.agreedPricePaise}, ${ticket.paymentPlan.monthlyInstallmentPaise!}, ${ticket.paymentPlan.tenureMonths!}, ${ticket.paymentPlan.startsOn!}, 'sales_initial', 'Plan captured at sale.', ${createdBy})`);
+      if (ticket.paymentPlan?.kind === "emi") queries.push(tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, scheduled_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 1, ${ticket.agreedPricePaise}, ${ticket.paymentPlan.scheduledTotalPaise!}, ${ticket.paymentPlan.monthlyInstallmentPaise!}, ${ticket.paymentPlan.tenureMonths!}, ${ticket.paymentPlan.startsOn!}, 'sales_initial', 'Plan captured at sale. Final EMI may be adjusted by paise.', ${createdBy})`);
       if (ticket.initialPaymentPaise > 0) queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 'initial', ${ticket.initialPaymentPaise}, ${ticket.createdAt.slice(0, 10)}, ${ticket.paymentId || null}, 'Sale intake', 'Initial amount recorded at sale.', 'payment', ${createdBy})`);
       return queries;
     });

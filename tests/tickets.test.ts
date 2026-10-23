@@ -15,8 +15,9 @@ test("sales intake stores rupee amounts as paise", () => {
   assert.equal(sale.discountPaise, 12_500_000);
 });
 
-test("sales intake requires an EMI schedule to reconcile to the agreed fee", () => {
-  assert.throws(() => parseSale({ studentName: "Asha Rao", email: "asha@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "25000", initialPayment: "5000", paymentPlanType: "emi", monthlyEmi: "5000", emiTenure: "3", emiStartsOn: "2026-04-01", batchTiming: "Weekday evening", prerequisiteConfirmation: "Confirmed" }), /exactly equal/);
+test("sales intake reserves a final EMI adjustment for custom schedules", () => {
+  assert.doesNotThrow(() => parseSale({ studentName: "Asha Rao", email: "asha@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "25000", initialPayment: "5000", paymentPlanType: "emi", monthlyEmi: "5000", emiTenure: "3", emiStartsOn: "2026-04-01", batchTiming: "Weekday evening", prerequisiteConfirmation: "Confirmed" }));
+  assert.throws(() => parseSale({ studentName: "Asha Rao", email: "asha@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "25000", initialPayment: "5000", paymentPlanType: "emi", monthlyEmi: "10000", emiTenure: "3", emiStartsOn: "2026-04-01", batchTiming: "Weekday evening", prerequisiteConfirmation: "Confirmed" }), /too high/);
 });
 
 test("sales intake rejects incomplete trust-boundary input", () => {

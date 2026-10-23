@@ -321,6 +321,39 @@ tbody tr:hover { background: rgba(68, 145, 176, .12); }
 .emailContent { max-height: 360px; overflow: auto; margin-top: 22px; border: 1px solid rgba(145,205,232,.13); border-radius: 12px; padding: 17px; background: rgba(0, 12, 23, .35); white-space: pre-wrap; line-height: 1.65; }
 .emailContent p { margin: 0; }
 .messageBody { white-space: pre-wrap; }
+
+/* The email reader is a self-contained surface: it must not inherit page-theme text
+   colours onto a contrasting modal background. */
+.emailDialog { margin: auto; overflow: hidden; }
+.emailDialogContent { color: #e8f3f7; }
+.emailDialog .eyebrow { color: #6de4bd; }
+.emailDialog h2, .emailDialog dd { color: #f4fbfd; }
+.emailDialog dt { color: #93b4c2; }
+.emailDialog .emailContent { border-color: rgba(145,205,232,.22); background: #061b2a; color: #e8f3f7; }
+.emailDialog .emailContent p { color: inherit; }
+.emailDialog .secondary { border-color: rgba(145,205,232,.38); background: rgba(255,255,255,.12); color: #eff9fb; }
+.emailDialog .secondary:hover { background: rgba(255,255,255,.2); }
+html[data-theme="light"] .emailDialog { border-color: #c5d7e1; background: #ffffff; box-shadow: 0 28px 90px rgba(13,38,57,.3); }
+html[data-theme="light"] .emailDialogContent { color: #172b3a; }
+html[data-theme="light"] .emailDialog .eyebrow { color: #087d59; }
+html[data-theme="light"] .emailDialog h2, html[data-theme="light"] .emailDialog dd { color: #172b3a; }
+html[data-theme="light"] .emailDialog dt { color: #5b7282; }
+html[data-theme="light"] .emailDialog .emailContent { border-color: #d8e4ea; background: #f6fafc; color: #172b3a; }
+html[data-theme="light"] .emailDialog .secondary { border-color: #b9ccd7; background: #edf4f7; color: #164154; }
+html[data-theme="light"] .emailDialog .secondary:hover { background: #dfecef; }
+
+.collectionPlanEditor { margin: 1rem 0; border: 1px solid rgba(105, 241, 184, .32); border-radius: .95rem; padding: .85rem 1rem; background: rgba(0, 199, 128, .07); }
+.collectionPlanEditor summary { color: #73e6bf; cursor: pointer; font-weight: 800; }
+.collectionPlanEditor form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; margin-top: .9rem; }
+.collectionPlanEditor label { display: grid; gap: .3rem; font-size: .77rem; font-weight: 750; }
+.collectionPlanEditor label:last-of-type, .collectionPlanEditor p, .collectionPlanEditor button { grid-column: 1 / -1; }
+.collectionPlanEditor p { margin: 0; color: var(--muted); font-size: .78rem; }
+.collectionPlanEditor button { justify-self: start; }
+html[data-theme="light"] .collectionPlanEditor { border-color: #9cd9bd; background: #eefaf3; }
+html[data-theme="light"] .collectionPlanEditor summary { color: #087d59; }
+@media (max-width: 720px) { .collectionPlanEditor form { grid-template-columns: 1fr; } }
+
+.alertSummary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin: 1rem 0; }.alertSummary > div { display: grid; gap: .25rem; border: 1px solid var(--line); border-radius: .9rem; padding: 1rem; background: rgba(7,29,45,.45); }.alertSummary span { color: var(--muted); font-size: .72rem; font-weight: 800; text-transform: uppercase; }.alertSummary strong { font-size: 1.75rem; }.alertSummary small { color: var(--faint); }.alertPanel { padding: 0; overflow: hidden; }.alertPanel .tableHeading { padding: 1rem 1.1rem; }.alertList { display: grid; border-top: 1px solid var(--line); }.alertRow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .9rem; padding: 1rem 1.1rem; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }.alertRow:hover { background: rgba(0,199,128,.08); }.alertRow > div { display: grid; gap: .18rem; }.alertRow p, .alertRow small { margin: 0; }.alertRow p { color: var(--muted); font-size: .78rem; }.alertRow small { color: var(--faint); }.alertRow em { color: #75e7c0; font-size: .78rem; font-style: normal; font-weight: 800; white-space: nowrap; }.alertBadge-urgent { color: #ff9ba5; border-color: rgba(237,105,118,.55); background: rgba(237,105,118,.12); }.alertBadge-attention { color: #ffd477; border-color: rgba(232,177,84,.55); background: rgba(232,177,84,.12); }.alertBadge-info { color: #7dd9ff; border-color: rgba(86,174,232,.55); background: rgba(86,174,232,.12); }html[data-theme="light"] .alertSummary > div { background: #ffffff; border-color: #d9e4ea; }html[data-theme="light"] .alertRow { color: #172b3a; }html[data-theme="light"] .alertRow:hover { background: #effaf5; }html[data-theme="light"] .alertBadge-urgent { color: #b4232f; }html[data-theme="light"] .alertBadge-attention { color: #8e5f05; }html[data-theme="light"] .alertBadge-info { color: #056f9b; }@media (max-width: 640px) { .alertSummary { grid-template-columns: 1fr; }.alertRow { grid-template-columns: auto minmax(0, 1fr); }.alertRow em { grid-column: 2; } }
 .replySync { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 12px 0; }
 .replySync .muted { font-size: .82rem; }
 dl { display: grid; grid-template-columns: minmax(130px, .7fr) 1.3fr; gap: 12px 18px; margin: 20px 0 0; }

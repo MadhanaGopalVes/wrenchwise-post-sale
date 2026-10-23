@@ -1,13 +1,14 @@
 import type { TicketCollections as Collections } from "@/lib/ticket-collections";
 import type { Ticket } from "@/lib/tickets";
-import { recordCollectionAction } from "./actions";
+import { recordCollectionAction, reviseEmiPlanAction } from "./actions";
 
 const money = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
 const today = new Date().toISOString().slice(0, 10);
 
 export function TicketCollections({ ticket, collections, canRecord }: { ticket: Ticket; collections: Collections; canRecord: boolean }) {
   return <section id="collections" className="card collectionsCard"><div className="tableHeading"><div><p className="eyebrow">Permanent financial record</p><h2>Collections tracker</h2><p className="muted">Record what was actually received. The next EMI automatically carries any shortfall or prepayment.</p></div><span className="collectionTotal">Received <strong>{money(collections.collectedPaise)}</strong><small>Pending {money(collections.pendingPaise)}</small></span></div>
-    {!collections.planAvailable && <p className="notice">This historic learner has no EMI plan yet. New EMI sales create every monthly provision at intake; existing plans can continue to use the append-only ledger.</p>}
+    {!collections.planAvailable && <p className="notice">This historic learner has no EMI plan yet. Create the remaining schedule below; earlier payments stay untouched in the permanent ledger.</p>}
+    {canRecord && collections.pendingPaise > 0 && <details className="collectionPlanEditor"><summary>{collections.planAvailable ? "Revise remaining EMI plan" : "Create remaining EMI plan"}</summary><form action={reviseEmiPlanAction}><input type="hidden" name="ticketId" value={ticket.id} /><label>Monthly EMI (₹)<input name="monthlyAmount" type="number" min="0.01" step="0.01" required defaultValue={ticket.paymentPlan?.monthlyInstallmentPaise ? (ticket.paymentPlan.monthlyInstallmentPaise / 100).toFixed(2) : ""} /></label><label>Remaining months<input name="tenureMonths" type="number" min="1" max="120" required defaultValue={ticket.paymentPlan?.tenureMonths ?? ""} /></label><label>First remaining EMI month<input name="startsOn" type="date" required defaultValue={ticket.paymentPlan?.startsOn ?? today.slice(0, 7) + "-01"} /></label><label>Reason for this plan <textarea name="note" rows={2} required placeholder="Example: historic plan confirmed with learner" /></label><p>Monthly EMI × remaining months must equal the current pending balance of <strong>{money(collections.pendingPaise)}</strong>. Saving creates a new plan version; it never edits earlier payments.</p><button type="submit">Save EMI plan</button></form></details>}
     <div className="installmentGrid">{collections.installments.map((item) => {
       const remaining = Math.max(0, item.amountPaise - item.receivedPaise);
       const canCollectThis = canRecord && remaining > 0 && collections.pendingPaise > 0;

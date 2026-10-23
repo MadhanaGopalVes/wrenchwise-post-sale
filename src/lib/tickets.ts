@@ -16,7 +16,7 @@ const ticketsFile = `${process.cwd()}/.data/tickets.json`;
 export type TicketStatus = "new" | "onboarded" | "future_onboarding" | "pending_clarity";
 export type TicketQueue = "live" | "monitoring";
 export type TicketComment = { id: string; body: string; createdAt: string; createdBy: string; createdByRole: LocalUser["role"] };
-export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status" | "onboarding" | "trainercentral" | "work_item" | "sla"; body: string; createdAt: string; actor: string };
+export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status" | "onboarding" | "trainercentral" | "work_item" | "sla" | "collection"; body: string; createdAt: string; actor: string };
 export type TicketWorkItem = { id: string; title: string; type: "sales_clarification" | "operations_follow_up" | "collections_follow_up"; ownerEmail: string; dueOn?: string; status: "open" | "completed"; createdAt: string; createdBy: string; completedAt?: string; completedBy?: string };
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
@@ -120,7 +120,7 @@ async function readTickets(): Promise<Ticket[]> {
   }
 }
 
-async function saveTicket(ticket: Ticket) {
+export async function saveTicket(ticket: Ticket) {
   const sql = database();
   if (sql) {
     const nextRevision = (ticket.revision ?? 0) + 1;

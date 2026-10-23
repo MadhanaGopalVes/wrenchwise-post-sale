@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { readSession } from "@/lib/auth";
 import { addComment, assignTicket, completeWorkItem, createWorkItem, enrollTicketInTrainerCentral, getTicket, sendCommunication, updateOnboarding, updateTicketStatus, type TicketStatus, type TicketWorkItem } from "@/lib/tickets";
-import { recordManualCollection } from "@/lib/ticket-collections";
+import { recordManualCollection, reviseEmiPlan } from "@/lib/ticket-collections";
 import { hasZohoConnection } from "@/lib/zoho";
 
 export async function commentOnTicket(formData: FormData) {
@@ -52,6 +52,21 @@ export async function recordCollectionAction(formData: FormData) {
     redirect(`/tickets/${ticketId}?collectionError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to record payment.")}`);
   }
   redirect(`/tickets/${ticketId}?collection=recorded`);
+}
+
+export async function reviseEmiPlanAction(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try {
+    const ticket = await getTicket(ticketId);
+    if (!ticket) throw new Error("Ticket not found.");
+    const monthlyAmount = Number(formData.get("monthlyAmount") ?? 0);
+    await reviseEmiPlan({ ticket, monthlyAmountPaise: Math.round(monthlyAmount * 100), tenureMonths: Number(formData.get("tenureMonths") ?? 0), startsOn: String(formData.get("startsOn") ?? ""), note: String(formData.get("note") ?? "") }, user);
+  } catch (error) {
+    redirect(`/tickets/${ticketId}?collectionError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to revise EMI plan.")}`);
+  }
+  redirect(`/tickets/${ticketId}?collection=plan-revised`);
 }
 
 export async function sendTicketEmail(formData: FormData) {

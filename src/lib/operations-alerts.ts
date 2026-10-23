@@ -1,0 +1,21 @@
+import { isCustomerWaiting, isOnboardingSlaBreached, type Ticket } from "./tickets.ts";
+import type { CollectionInstallment } from "./ticket-collections.ts";
+
+export type OperationsAlert = { id: string; ticketId: string; reference: string; learnerName: string; severity: "urgent" | "attention" | "info"; title: string; detail: string; action: string };
+
+/** Derives the live alert feed from the permanent learner record; no second notification state can drift. */
+export function getOperationsAlerts(ticket: Ticket, installments: CollectionInstallment[], now = Date.now()): OperationsAlert[] {
+  const alert = (suffix: string, severity: OperationsAlert["severity"], title: string, detail: string, action: string): OperationsAlert => ({ id: `${ticket.id}:${suffix}`, ticketId: ticket.id, reference: ticket.reference, learnerName: ticket.studentName, severity, title, detail, action });
+  const alerts: OperationsAlert[] = [];
+  if (isCustomerWaiting(ticket)) alerts.push(alert("learner-reply", "urgent", "Learner reply is waiting", "The learner's latest message has no recorded Operations reply.", "Open communication"));
+  if (!ticket.opsOwnerEmail) alerts.push(alert("ownership", "urgent", "Ticket needs an Operations owner", "This learner has not yet been assigned to an Operations Associate.", "Assign owner"));
+  if (isOnboardingSlaBreached(ticket.createdAt, Boolean(ticket.onboarding.updatedAt), now)) alerts.push(alert("onboarding-sla", "urgent", "Onboarding SLA is at risk", "Onboarding has not been started within the service target.", "Start onboarding"));
+  if (ticket.onboarding.batchId && ticket.trainerCentral.status !== "enrolled") {
+    alerts.push(alert("lms", "attention", "TrainerCentral access pending", `Batch is assigned; current access status is ${ticket.trainerCentral.status.replaceAll("_", " ")}.`, "Open TrainerCentral"));
+  }
+  const due = installments.find((item) => item.key !== "initial" && (item.status === "overdue" || item.status === "pending"));
+  if (due) alerts.push(alert(`collection:${due.key}`, due.status === "overdue" ? "urgent" : "attention", due.status === "overdue" ? "EMI payment is overdue" : "EMI payment is due", `${due.label}: ₹${(Math.max(0, due.amountPaise - due.receivedPaise) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })} remains.`, "Open collections"));
+  const latestAssignment = ticket.activity.slice().reverse().find((item) => item.type === "assignment");
+  if (latestAssignment && now - new Date(latestAssignment.createdAt).getTime() < 86_400_000) alerts.push(alert(`assignment:${latestAssignment.id}`, "info", "Ticket assignment updated", latestAssignment.body, "Review handover"));
+  return alerts;
+}

@@ -1,5 +1,10 @@
 # Changelog
 
+- Refined Operations-led learner work: Common Search now provides Operations Associates a view-only complete learner history without requiring a personal mailbox connection, while every write action (comment, reply refresh, onboarding change, collection entry, status change) remains server-enforced to the owner, Operations Manager, or Admin.
+- Reworked ticket controls into labelled toggle cards, corrected TrainerCentral guidance so an existing invitation is verified rather than sent again, strengthened the daylight theme contrast, and rebuilt collections into individual monthly payment cards. New EMI sales automatically show every monthly provision; short payments require a reason and carry forward, while prepayments reduce the later amounts due without rewriting the ledger.
+
+- Added the Secure Operations Core: direct server-enforced learner-record ownership for associates, optimistic ticket revision protection, Neon-backed append-only audit events (including a safe historic backfill), durable work-item and SLA records, two-level SLA escalation (owner then Manager, or Admin when unassigned), and a Manager Integration Recovery view. Failed portal notification email is retained as a retryable, capped job; customer messages are never resent automatically.
+
 - Added focused Operations control layers: capacity-aware least-live-work routing for new and reassigned learners, accountable ticket work items across Sales/Operations/Collections, and administrator-managed SLA targets for onboarding, learner replies and TrainerCentral access. Work items and SLA alerts are retained in the permanent learner record.
 
 - Rebuilt the Operations Associate landing experience as a personal learner workbench: private assigned-learner metrics, a left-side Active learners list, a separate Resolved / monitoring list, and personal onboarding and TrainerCentral progress. Associates never see unassigned learner work; awaiting assignment remains an Operations Manager responsibility. Reworked light-theme contrast and replaced the browser icon with a WrenchWise cap-and-lightbulb mark.

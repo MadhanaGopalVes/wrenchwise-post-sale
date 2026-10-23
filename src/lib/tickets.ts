@@ -8,7 +8,8 @@ import { getProgram, programs, resolveProgramKey } from "./programs.ts";
 import { getSharedOperationsInboxMessages, getZohoReplies, sendZohoEmail, sendZohoEmailAs, type ZohoInboxMessage } from "./zoho.ts";
 import { grantTrainerCentralAccess } from "./trainercentral.ts";
 import { canEditOperationsTicket } from "./roles.ts";
-import { isSlaDue, listSlaPolicies } from "./sla-policies.ts";
+import { isSlaDue, isSlaEscalated, listSlaPolicies } from "./sla-policies.ts";
+import { claimSlaAlert, enqueueEmailJob, persistOperationsRecords } from "./operations-core.ts";
 
 const ticketsFile = `${process.cwd()}/.data/tickets.json`;
 
@@ -57,6 +58,7 @@ export type Ticket = {
   activity: TicketActivity[];
   communications: TicketCommunication[];
   workItems?: TicketWorkItem[];
+  revision?: number;
 };
 
 function normaliseTicket(ticket: Ticket) {
@@ -78,6 +80,7 @@ function normaliseTicket(ticket: Ticket) {
     activity: deduplicateActivity(ticket.activity ?? [{ id: `legacy-${ticket.id}`, type: "submitted" as const, body: "Sale submitted", createdAt: ticket.createdAt, actor: ticket.createdBy }]),
     communications: deduplicateCommunications(ticket.communications ?? []),
     workItems: ticket.workItems ?? [],
+    revision: ticket.revision ?? 0,
     onboarding: ticket.onboarding ? { ...ticket.onboarding, batchId: ticket.onboarding.batchId ?? "" } : { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" },
     trainerCentral: ticket.trainerCentral ?? { status: "not_enrolled", batchId: "", courseId: "" },
   };
@@ -107,8 +110,8 @@ export function deduplicateCommunications(communications: TicketCommunication[])
 async function readTickets(): Promise<Ticket[]> {
   const sql = database();
   if (sql) {
-    const rows = await sql`SELECT payload FROM tickets ORDER BY created_at DESC`;
-    return rows.map((row) => normaliseTicket(typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload as Ticket));
+    const rows = await sql`SELECT payload, revision FROM tickets ORDER BY created_at DESC`;
+    return rows.map((row) => normaliseTicket({ ...(typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload as Ticket), revision: Number(row.revision ?? 0) }));
   }
   try {
     return (JSON.parse(await readFile(ticketsFile, "utf8")) as Ticket[]).map(normaliseTicket);
@@ -120,7 +123,12 @@ async function readTickets(): Promise<Ticket[]> {
 async function saveTicket(ticket: Ticket) {
   const sql = database();
   if (sql) {
-    await sql`UPDATE tickets SET ops_owner_email = ${ticket.opsOwnerEmail || null}, payment_id = ${ticket.paymentId || null}, payload = ${JSON.stringify(ticket)}::jsonb WHERE id = ${ticket.id}`;
+    const nextRevision = (ticket.revision ?? 0) + 1;
+    const payload = { ...ticket, revision: nextRevision };
+    const rows = await sql`UPDATE tickets SET ops_owner_email = ${ticket.opsOwnerEmail || null}, payment_id = ${ticket.paymentId || null}, payload = ${JSON.stringify(payload)}::jsonb, revision = revision + 1 WHERE id = ${ticket.id} AND revision = ${ticket.revision ?? 0} RETURNING revision`;
+    if (!rows.length) throw new Error("This learner record was updated by another user. Reload it before making another change.");
+    ticket.revision = Number(rows[0].revision);
+    await persistOperationsRecords(ticket);
     return;
   }
   const tickets = await readTickets();
@@ -368,6 +376,7 @@ async function notifyTicketCreated(ticket: Ticket) {
     ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: "Operations mailbox notified", createdAt: new Date().toISOString(), actor: ticket.createdBy });
     ticket.communications.push({ id: randomBytes(5).toString("hex"), direction: "outbound", status: "sent", fromAddress: "operations@wrench-wise.com", toAddress: "operations@wrench-wise.com", subject: `New sale ticket ${ticket.reference}`, bodyHtml: "", bodyText: "New sale ticket notification", attachmentNames: [], createdAt: new Date().toISOString(), actor: "system", externalMessageId: messageId });
   } catch {
+    await enqueueEmailJob({ ticketId: ticket.id, toAddress: "operations@wrench-wise.com", subject: `New sale ticket ${ticket.reference}`, bodyHtml: `<p>A new closed sale was submitted.</p><p><strong>${ticket.reference}</strong> — ${ticket.studentName}<br/>${ticket.email}<br/>${ticket.program}</p>`, dedupeKey: `sale-notice:${ticket.id}` });
     ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: "Operations mailbox notification pending", createdAt: new Date().toISOString(), actor: ticket.createdBy });
   }
   if (ticket.opsOwnerEmail) await notifyAssignment(ticket, ticket.opsOwnerEmail).catch((error) => {
@@ -377,13 +386,15 @@ async function notifyTicketCreated(ticket: Ticket) {
 }
 
 async function notifyAssignment(ticket: Ticket, assigneeEmail: string) {
-  await sendZohoEmail({
-    toAddress: assigneeEmail,
-    subject: `Ticket assigned: ${ticket.reference}`,
-    bodyHtml: `<p>${ticket.reference} has been assigned to you.</p><p><strong>${ticket.studentName}</strong><br/>${ticket.program}</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open ticket</a></p>`,
-    files: [],
-  });
-  ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Assignment notification sent to ${assigneeEmail}`, createdAt: new Date().toISOString(), actor: "system" });
+  const subject = `Ticket assigned: ${ticket.reference}`;
+  const bodyHtml = `<p>${ticket.reference} has been assigned to you.</p><p><strong>${ticket.studentName}</strong><br/>${ticket.program}</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open ticket</a></p>`;
+  try {
+    await sendZohoEmail({ toAddress: assigneeEmail, subject, bodyHtml, files: [] });
+    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Assignment notification sent to ${assigneeEmail}`, createdAt: new Date().toISOString(), actor: "system" });
+  } catch {
+    await enqueueEmailJob({ ticketId: ticket.id, toAddress: assigneeEmail, subject, bodyHtml, dedupeKey: `assignment:${ticket.id}:${assigneeEmail}` });
+    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Assignment notification queued for retry to ${assigneeEmail}`, createdAt: new Date().toISOString(), actor: "system" });
+  }
 }
 
 export async function listTickets() {
@@ -436,46 +447,37 @@ export function isOnboardingSlaBreached(createdAt: string, onboardingStarted: bo
 }
 
 export async function checkOnboardingSla() {
-  const manager = (await listUsers()).find((candidate) => candidate.role === "ops_manager");
+  const users = await listUsers();
+  const manager = users.find((candidate) => candidate.role === "ops_manager" && candidate.active);
+  const admin = users.find((candidate) => candidate.role === "admin" && candidate.active);
   if (!manager) return { alerted: 0, skipped: 0 };
   const policies = await listSlaPolicies();
-  const onboardingPolicy = policies.find((policy) => policy.key === "onboarding_start") ?? { key: "onboarding_start" as const, label: "Start onboarding", targetMinutes: 240, escalationMinutes: 480, active: false };
-  const onboardingEnabled = onboardingPolicy.active;
   let alerted = 0;
   let skipped = 0;
-  for (const ticket of await readTickets()) {
-    const onboardingStarted = Boolean(ticket.onboarding.updatedAt) || ticket.activity.some((item) => item.type === "onboarding");
-    if (!onboardingEnabled || ticket.onboardingSlaAlertedAt || onboardingStarted || !isSlaDue(ticket.createdAt, onboardingPolicy)) continue;
-    try {
-      await sendZohoEmail({
-        toAddress: manager.email,
-        subject: `SLA alert: onboarding not started ${ticket.reference}`,
-        bodyHtml: `<p>Onboarding has not been initiated within the configured ${onboardingPolicy.targetMinutes}-minute target.</p><p><strong>${ticket.reference}</strong> — ${ticket.studentName}<br/>Assigned associate: ${ticket.opsOwnerEmail ?? "Unassigned"}<br/>Created: ${new Date(ticket.createdAt).toLocaleString("en-IN")}</p><p>Review the ticket and reassign it if required.</p>`,
-        files: [],
-      });
-      const now = new Date().toISOString();
-      ticket.onboardingSlaAlertedAt = now;
-      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "sla", body: `Onboarding SLA alert sent to Operations Manager ${manager.email} after ${onboardingPolicy.targetMinutes} minutes.`, createdAt: now, actor: "system" });
-      await saveTicket(ticket);
-      alerted += 1;
-    } catch {
-      skipped += 1;
-    }
-  }
-  const sendLifecycleAlert = async (ticket: Ticket, policyKey: "learner_reply" | "lms_access", since: string, detail: string) => {
+  const alert = async (ticket: Ticket, policyKey: "onboarding_start" | "learner_reply" | "lms_access", since: string, detail: string) => {
     const policy = policies.find((candidate) => candidate.key === policyKey);
-    if (!policy?.active || ticket.slaAlerts?.[policyKey] || !isSlaDue(since, policy)) return;
-    try {
-      await sendZohoEmail({ toAddress: manager.email, subject: `SLA alert: ${policy.label} ${ticket.reference}`, bodyHtml: `<p>${detail}</p><p><strong>${ticket.reference}</strong> — ${ticket.studentName}<br/>Assigned associate: ${ticket.opsOwnerEmail ?? "Unassigned"}</p><p>Configured target: ${policy.targetMinutes} minutes.</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`, files: [] });
-      (ticket.slaAlerts ??= {})[policyKey] = new Date().toISOString();
-      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "sla", body: `${policy.label} SLA alert sent to Operations Manager ${manager.email} after ${policy.targetMinutes} minutes.`, createdAt: ticket.slaAlerts[policyKey], actor: "system" });
-      await saveTicket(ticket); alerted += 1;
-    } catch { skipped += 1; }
+    if (!policy?.active) return;
+    const levels: ("target" | "escalation")[] = isSlaDue(since, policy) ? ["target"] : [];
+    if (isSlaEscalated(since, policy)) levels.push("escalation");
+    for (const level of levels) {
+      if (!(await claimSlaAlert(ticket.id, policyKey, level))) continue;
+      const recipient = level === "target" ? ticket.opsOwnerEmail ?? manager.email : ticket.opsOwnerEmail === manager.email ? admin?.email ?? manager.email : manager.email;
+      const now = new Date().toISOString();
+      ticket.slaAlerts ??= {};
+      if (level === "target") ticket.slaAlerts[policyKey] = now;
+      if (policyKey === "onboarding_start" && level === "target") ticket.onboardingSlaAlertedAt = now;
+      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "sla", body: `${policy.label} ${level === "target" ? "target" : "escalation"} recorded for ${recipient} after ${level === "target" ? policy.targetMinutes : policy.escalationMinutes} minutes.`, createdAt: now, actor: "system" });
+      await saveTicket(ticket);
+      await enqueueEmailJob({ ticketId: ticket.id, toAddress: recipient, subject: `SLA ${level === "target" ? "alert" : "escalation"}: ${policy.label} ${ticket.reference}`, bodyHtml: `<p>${detail}</p><p><strong>${ticket.reference}</strong> — ${ticket.studentName}<br/>Assigned associate: ${ticket.opsOwnerEmail ?? "Unassigned"}</p><p>Configured ${level === "target" ? "target" : "escalation"}: ${level === "target" ? policy.targetMinutes : policy.escalationMinutes} minutes.</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`, dedupeKey: `sla:${ticket.id}:${policyKey}:${level}` });
+      alerted += 1;
+    }
   };
   for (const ticket of await readTickets()) {
+    const onboardingStarted = Boolean(ticket.onboarding.updatedAt) || ticket.activity.some((item) => item.type === "onboarding");
+    if (!onboardingStarted) await alert(ticket, "onboarding_start", ticket.createdAt, "Onboarding has not been initiated within its configured target.");
     const latestInbound = ticket.communications.filter((item) => item.direction === "inbound" && item.status === "received").sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
-    if (latestInbound && isCustomerWaiting(ticket)) await sendLifecycleAlert(ticket, "learner_reply", latestInbound.createdAt, "A learner reply is waiting without an Operations response.");
-    if (ticket.onboarding.batchId && ticket.trainerCentral.status !== "enrolled") await sendLifecycleAlert(ticket, "lms_access", ticket.onboarding.updatedAt ?? ticket.createdAt, "TrainerCentral access remains pending after batch assignment.");
+    if (latestInbound && isCustomerWaiting(ticket)) await alert(ticket, "learner_reply", latestInbound.createdAt, "A learner reply is waiting without an Operations response.");
+    if (ticket.onboarding.batchId && ticket.trainerCentral.status !== "enrolled") await alert(ticket, "lms_access", ticket.onboarding.updatedAt ?? ticket.createdAt, "TrainerCentral access remains pending after batch assignment.");
   }
   return { alerted, skipped };
 }
@@ -560,7 +562,11 @@ export async function enrollTicketInTrainerCentral(id: string, user: LocalUser) 
 }
 
 export function canViewTicket(ticket: Ticket, user: LocalUser) {
-  return ["admin", "sales_manager", "sales_associate", "ops_manager", "ops_associate", "sales", "operations", "management"].includes(user.role);
+  if (["admin", "sales_manager", "ops_manager", "operations", "management"].includes(user.role)) return true;
+  // Operations Associates can investigate any learner record, but mutations stay owner-only below.
+  if (user.role === "ops_associate") return true;
+  if (user.role === "sales_associate" || user.role === "sales") return ticket.salesOwnerEmail.toLowerCase() === user.email.toLowerCase();
+  return false;
 }
 
 /** A learner record is never closed. Queue membership is derived from the next operational action. */
@@ -687,6 +693,7 @@ export async function syncTicketReplies(id: string, user: LocalUser) {
   if (!["admin", "ops_manager", "ops_associate", "operations"].includes(user.role)) throw new Error("Only Operations can refresh learner replies.");
   const ticket = (await readTickets()).find((item) => item.id === id);
   if (!ticket) throw new Error("Ticket not found.");
+  if (user.role === "ops_associate" && ticket.opsOwnerEmail !== user.email) throw new Error("You can only refresh replies for tickets assigned to you.");
   return syncTicket(ticket);
 }
 
@@ -727,6 +734,7 @@ export async function addComment(id: string, body: string, user: LocalUser, requ
       await sendZohoEmail({ toAddress: recipient, subject: `Action requested: ${ticket.reference}`, bodyHtml: `<p><strong>${user.email}</strong> added a comment to <strong>${ticket.reference}</strong>.</p><blockquote>${cleanBody.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</blockquote><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`, files: [] });
       ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Internal comment notification sent to ${recipient}.`, createdAt: new Date().toISOString(), actor: "system" });
     } catch {
+      await enqueueEmailJob({ ticketId: ticket.id, toAddress: recipient, subject: `Action requested: ${ticket.reference}`, bodyHtml: `<p><strong>${user.email}</strong> added a comment to <strong>${ticket.reference}</strong>.</p><blockquote>${cleanBody.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</blockquote><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`, dedupeKey: `comment:${ticket.id}:${recipient}:${now}` });
       ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Internal comment notification could not be sent to ${recipient}.`, createdAt: new Date().toISOString(), actor: "system" });
     }
   }
@@ -749,7 +757,10 @@ export async function createWorkItem(id: string, input: { title: string; type: T
   (ticket.workItems ??= []).push(item);
   ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "work_item", body: `Work item assigned to ${ownerEmail}: ${title}`, createdAt: now, actor: user.email });
   await saveTicket(ticket);
-  await sendZohoEmail({ toAddress: ownerEmail, subject: `Work item: ${ticket.reference}`, bodyHtml: `<p>You have a new internal work item for <strong>${ticket.reference}</strong>.</p><p>${title}</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`, files: [] }).catch(() => undefined);
+  const subject = `Work item: ${ticket.reference}`;
+  const bodyHtml = `<p>You have a new internal work item for <strong>${ticket.reference}</strong>.</p><p>${title}</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`;
+  try { await sendZohoEmail({ toAddress: ownerEmail, subject, bodyHtml, files: [] }); }
+  catch { await enqueueEmailJob({ ticketId: ticket.id, toAddress: ownerEmail, subject, bodyHtml, dedupeKey: `work-item:${item.id}` }); }
 }
 
 export async function completeWorkItem(ticketId: string, workItemId: string, user: LocalUser) {

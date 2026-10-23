@@ -1,4 +1,5 @@
 import { checkOnboardingSla, syncAllTicketReplies } from "@/lib/tickets";
+import { processIntegrationJobs } from "@/lib/operations-core";
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -6,5 +7,6 @@ export async function GET(request: Request) {
   const replies = await syncAllTicketReplies().catch((error) => ({ added: 0, failures: 1, error: error instanceof Error ? error.message : "Reply reconciliation failed." }));
   // A temporary mailbox issue must never prevent the independent onboarding SLA check.
   const sla = await checkOnboardingSla();
-  return Response.json({ replies, sla });
+  const jobs = await processIntegrationJobs().catch((error) => ({ completed: 0, failed: 1, error: error instanceof Error ? error.message : "Integration retry failed." }));
+  return Response.json({ replies, sla, jobs });
 }

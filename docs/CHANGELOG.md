@@ -40,6 +40,8 @@
 
 ## Unreleased
 
+- Replaced the conflicting light-mode overrides with two named daisyUI WrenchWise themes. Light mode now uses a clean neutral canvas, white operational surfaces, readable navy text, and restrained green actions; dark mode uses the same semantic tokens without leaking dark cards or pale text into light mode.
+
 - Added a leadership-only Analytics workspace built from live ticket, batch, learner outcome, payment-plan, and ledger data. It supports date and operational filters, KPI cards, monthly trend drill-downs, funnel, sales performance, batch health, learner detail panel, ticket links, and CSV export without duplicating financial or learner records.
 
 - Send the root URL directly to the maintained sign-in screen, preventing the obsolete landing card from appearing in production previews.

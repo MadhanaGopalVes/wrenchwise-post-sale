@@ -1,5 +1,9 @@
 # Changelog
 
+- Added focused Operations control layers: capacity-aware least-live-work routing for new and reassigned learners, accountable ticket work items across Sales/Operations/Collections, and administrator-managed SLA targets for onboarding, learner replies and TrainerCentral access. Work items and SLA alerts are retained in the permanent learner record.
+
+- Rebuilt the Operations Associate landing experience as a personal learner workbench: private assigned-learner metrics, a left-side Active learners list, a separate Resolved / monitoring list, and personal onboarding and TrainerCentral progress. Associates never see unassigned learner work; awaiting assignment remains an Operations Manager responsibility. Reworked light-theme contrast and replaced the browser icon with a WrenchWise cap-and-lightbulb mark.
+
 - Team access is now restricted server-side to exact `@wrench-wise.com` addresses across provisioning, invitation setup, login, and signed-session validation. Password setup returns the member to Login with their company email prefilled; no automatic sign-in is created.
 
 - Restructured the ticket interface into a focused learner workspace: persistent Live/Resolved/All queue views, a compact ticket header, section tabs for Overview, Communication, Onboarding, Collections and TrainerCentral, and a responsive learner-context rail. The permanent record, ownership, permissions, payment ledger, and existing operations flow remain unchanged.

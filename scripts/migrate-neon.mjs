@@ -42,6 +42,19 @@ await sql`CREATE TABLE IF NOT EXISTS tickets (
 )`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_ticket_payment_id ON tickets(payment_id) WHERE payment_id IS NOT NULL AND payment_id <> ''`;
 await sql`CREATE INDEX IF NOT EXISTS ticket_search_index ON tickets(email, phone, student_id)`;
+await sql`CREATE TABLE IF NOT EXISTS sla_policies (
+  policy_key TEXT PRIMARY KEY CHECK (policy_key IN ('onboarding_start', 'learner_reply', 'lms_access')),
+  label TEXT NOT NULL,
+  target_minutes INTEGER NOT NULL CHECK (target_minutes BETWEEN 15 AND 10080),
+  escalation_minutes INTEGER NOT NULL CHECK (escalation_minutes >= target_minutes AND escalation_minutes <= 20160),
+  active BOOLEAN NOT NULL DEFAULT true,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`INSERT INTO sla_policies (policy_key, label, target_minutes, escalation_minutes) VALUES
+  ('onboarding_start', 'Start onboarding', 240, 480),
+  ('learner_reply', 'Respond to learner', 120, 240),
+  ('lms_access', 'Grant TrainerCentral access', 240, 480)
+  ON CONFLICT (policy_key) DO NOTHING`;
 await sql`CREATE TABLE IF NOT EXISTS learner_outcomes (
   ticket_id TEXT PRIMARY KEY REFERENCES tickets(id),
   status TEXT NOT NULL CHECK (status IN ('not_started', 'active', 'future_onboarding', 'dropped_off')),

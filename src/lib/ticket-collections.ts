@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { database } from "./database.ts";
 import { validatePaymentLedgerEntry } from "./learner-records.ts";
 import type { LocalUser } from "./auth.ts";
-import type { Ticket } from "./tickets.ts";
+import { saveTicket, type Ticket } from "./tickets.ts";
 
 export type CollectionInstallment = {
   key: string;
@@ -107,4 +107,33 @@ export async function recordManualCollection(input: { ticket: Ticket; installmen
   if (input.amountPaise < Math.max(0, installment.amountPaise - installment.receivedPaise) && !input.note?.trim()) throw new Error("Add a remark when the learner pays less than the amount due.");
   validatePaymentLedgerEntry({ amountPaise: input.amountPaise, paidOn: input.paidOn, paymentReference: input.paymentReference, paymentMethod: input.paymentMethod, entryType: "payment", note: input.note });
   await sql`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(7).toString("hex").toUpperCase()}`}, ${input.ticket.id}, ${input.installmentKey}, ${input.amountPaise}, ${input.paidOn}, ${input.paymentReference?.trim() || null}, ${input.paymentMethod?.trim() || "Manual"}, 'payment', ${input.note?.trim() || `Recorded against ${installment.label}.`}, ${user.email})`;
+}
+
+export function validateRevisedEmiPlan(input: { monthlyAmountPaise: number; tenureMonths: number; startsOn: string; remainingPaise: number }) {
+  if (!Number.isInteger(input.monthlyAmountPaise) || input.monthlyAmountPaise <= 0) throw new Error("Enter a valid monthly EMI amount.");
+  if (!Number.isInteger(input.tenureMonths) || input.tenureMonths < 1 || input.tenureMonths > 120) throw new Error("EMI tenure must be between 1 and 120 months.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startsOn)) throw new Error("Select the first remaining EMI month.");
+  if (input.remainingPaise <= 0) throw new Error("This learner has no remaining balance to schedule.");
+  if (input.monthlyAmountPaise * input.tenureMonths !== input.remainingPaise) throw new Error("Monthly EMI multiplied by tenure must exactly equal the current pending balance.");
+}
+
+/** Supersedes the active schedule without ever changing payment history. */
+export async function reviseEmiPlan(input: { ticket: Ticket; monthlyAmountPaise: number; tenureMonths: number; startsOn: string; note: string }, user: LocalUser) {
+  if (!["admin", "ops_manager", "ops_associate", "operations"].includes(user.role)) throw new Error("Only Operations can revise an EMI plan.");
+  if (user.role === "ops_associate" && input.ticket.opsOwnerEmail?.toLowerCase() !== user.email.toLowerCase()) throw new Error("You can only revise the EMI plan for learners assigned to you.");
+  if (!input.note.trim()) throw new Error("Add a reason for the revised EMI plan.");
+  const sql = database();
+  if (!sql) throw new Error("EMI plan revision requires the Neon database connection.");
+  const collections = await getTicketCollections(input.ticket);
+  validateRevisedEmiPlan({ ...input, remainingPaise: collections.pendingPaise });
+  const current = await sql`SELECT version FROM payment_plans WHERE ticket_id = ${input.ticket.id} AND superseded_at IS NULL ORDER BY version DESC LIMIT 1`;
+  const version = Number(current[0]?.version ?? 0) + 1;
+  await sql.transaction((tx) => [
+    tx`UPDATE payment_plans SET superseded_at = now(), superseded_by = ${user.email} WHERE ticket_id = ${input.ticket.id} AND superseded_at IS NULL`,
+    tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${input.ticket.id}, ${version}, ${input.ticket.agreedPricePaise}, ${input.monthlyAmountPaise}, ${input.tenureMonths}, ${input.startsOn}, 'operations_revision', ${input.note.trim()}, ${user.email})`,
+  ]);
+  input.ticket.paymentPlan = { kind: "emi", monthlyInstallmentPaise: input.monthlyAmountPaise, tenureMonths: input.tenureMonths, startsOn: input.startsOn };
+  input.ticket.paymentCommitment = `EMI ₹${(input.monthlyAmountPaise / 100).toLocaleString("en-IN")} × ${input.tenureMonths}`;
+  input.ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "collection", body: `EMI plan revised: ₹${(input.monthlyAmountPaise / 100).toLocaleString("en-IN")} × ${input.tenureMonths} from ${input.startsOn}. Reason: ${input.note.trim()}`, createdAt: new Date().toISOString(), actor: user.email });
+  await saveTicket(input.ticket);
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+- Added Operations Alerts: a role-aware in-app control feed for learner replies, unassigned tickets, onboarding SLA risk, pending TrainerCentral access, overdue/due EMI, and recent assignments. Alerts derive from the permanent learner record and clear when the underlying action is resolved.
+- Operations can now create or revise the remaining EMI plan for historic or changing learner commitments. The new schedule must reconcile exactly to the live remaining balance, captures a reason, versions the payment plan, and never overwrites prior ledger entries.
+- Limited Next.js production page-data generation to one worker, trading a little build speed for reliable builds on constrained Windows and CI machines.
+
+- Fixed the ticket email reader contrast regression in daylight mode. The reader now owns its foreground and background colours in both themes, so message content, metadata, and controls remain readable instead of inheriting conflicting page colours.
+
 - Refined Operations-led learner work: Common Search now provides Operations Associates a view-only complete learner history without requiring a personal mailbox connection, while every write action (comment, reply refresh, onboarding change, collection entry, status change) remains server-enforced to the owner, Operations Manager, or Admin.
 - Reworked ticket controls into labelled toggle cards, corrected TrainerCentral guidance so an existing invitation is verified rather than sent again, strengthened the daylight theme contrast, and rebuilt collections into individual monthly payment cards. New EMI sales automatically show every monthly provision; short payments require a reason and carry forward, while prepayments reduce the later amounts due without rewriting the ledger.
 

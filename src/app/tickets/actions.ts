@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { readSession } from "@/lib/auth";
-import { addComment, assignTicket, enrollTicketInTrainerCentral, getTicket, sendCommunication, updateOnboarding, updateTicketStatus, type TicketStatus } from "@/lib/tickets";
+import { addComment, assignTicket, completeWorkItem, createWorkItem, enrollTicketInTrainerCentral, getTicket, sendCommunication, updateOnboarding, updateTicketStatus, type TicketStatus, type TicketWorkItem } from "@/lib/tickets";
 import { recordManualCollection } from "@/lib/ticket-collections";
 import { hasZohoConnection } from "@/lib/zoho";
 
@@ -18,6 +18,24 @@ export async function commentOnTicket(formData: FormData) {
     redirect(`/tickets/${id}?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to add comment.")}`);
   }
   redirect(`/tickets/${id}?comment=added`);
+}
+
+export async function createTicketWorkItemAction(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try { await createWorkItem(ticketId, { title: String(formData.get("title") ?? ""), type: String(formData.get("type") ?? "") as TicketWorkItem["type"], ownerEmail: String(formData.get("ownerEmail") ?? ""), dueOn: String(formData.get("dueOn") ?? "") }, user); }
+  catch (error) { redirect(`/tickets/${ticketId}?workItemError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to create work item.")}`); }
+  redirect(`/tickets/${ticketId}?workItem=created`);
+}
+
+export async function completeTicketWorkItemAction(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try { await completeWorkItem(ticketId, String(formData.get("workItemId") ?? ""), user); }
+  catch (error) { redirect(`/tickets/${ticketId}?workItemError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to complete work item.")}`); }
+  redirect(`/tickets/${ticketId}?workItem=completed`);
 }
 
 export async function recordCollectionAction(formData: FormData) {

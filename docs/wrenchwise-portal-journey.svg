@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980" role="img" aria-labelledby="title description">
+  <title id="title">WrenchWise Post-Sale Portal Journey</title>
+  <desc id="description">The journey from sale handover to a permanent learner record, operations work, TrainerCentral access, collections, and monitoring.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06283b"/><stop offset="1" stop-color="#071522"/></linearGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00c780"/><stop offset="1" stop-color="#00a4c7"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-25%" width="140%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#00121d" flood-opacity=".34"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#55d9c1"/></marker>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#71ccec"/></marker>
+    <style>
+      .eyebrow{font:700 16px Arial,sans-serif;letter-spacing:3px;fill:#65e5bd}.title{font:700 44px Arial,sans-serif;fill:#efffff}.subtitle{font:400 18px Arial,sans-serif;fill:#a9cbd4}.step{font:700 13px Arial,sans-serif;letter-spacing:2px;fill:#70eac2}.head{font:700 23px Arial,sans-serif;fill:#f2fbfd}.body{font:400 16px Arial,sans-serif;fill:#b9d3db}.small{font:700 13px Arial,sans-serif;fill:#8eb5c1}.pill{font:700 13px Arial,sans-serif;fill:#d9fff1}.note{font:600 14px Arial,sans-serif;fill:#b8e6ee}.caption{font:700 14px Arial,sans-serif;letter-spacing:1px;fill:#93b9c5}
+    </style>
+  </defs>
+  <rect width="1600" height="980" rx="32" fill="url(#bg)"/>
+  <circle cx="1460" cy="78" r="230" fill="#00c780" opacity=".06"/><circle cx="87" cy="880" r="250" fill="#00a4c7" opacity=".07"/>
+
+  <text x="82" y="80" class="eyebrow">WRENCHWISE POST-SALE</text>
+  <text x="82" y="132" class="title">Learner journey in one permanent record</text>
+  <text x="82" y="167" class="subtitle">One Ticket ID and Student ID from handover to future support — never closed, always traceable.</text>
+  <rect x="82" y="207" width="1436" height="1" fill="#2c5566"/>
+
+  <!-- Main journey -->
+  <path d="M322 366 H390" stroke="#55d9c1" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+  <path d="M628 366 H696" stroke="#55d9c1" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+  <path d="M934 366 H1002" stroke="#55d9c1" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+  <path d="M1240 366 H1307" stroke="#55d9c1" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+
+  <g filter="url(#shadow)"><rect x="82" y="278" width="240" height="178" rx="20" fill="#0a3447" stroke="#237c8e"/></g>
+  <circle cx="119" cy="319" r="20" fill="url(#brand)"/><text x="112" y="325" font-family="Arial" font-size="19" font-weight="700" fill="#06283b">1</text>
+  <text x="150" y="315" class="step">SALES</text><text x="106" y="358" class="head">Sales intake</text><text x="106" y="390" class="body">Sale, programme, agreed fee,</text><text x="106" y="415" class="body">initial payment and EMI plan.</text>
+
+  <g filter="url(#shadow)"><rect x="390" y="278" width="238" height="178" rx="20" fill="#0a3447" stroke="#237c8e"/></g>
+  <circle cx="427" cy="319" r="20" fill="url(#brand)"/><text x="420" y="325" font-family="Arial" font-size="19" font-weight="700" fill="#06283b">2</text>
+  <text x="458" y="315" class="step">SYSTEM</text><text x="414" y="358" class="head">Learner record</text><text x="414" y="390" class="body">Permanent Ticket ID + Student ID.</text><text x="414" y="415" class="body">Full history starts here.</text>
+
+  <g filter="url(#shadow)"><rect x="696" y="278" width="238" height="178" rx="20" fill="#0a3447" stroke="#237c8e"/></g>
+  <circle cx="733" cy="319" r="20" fill="url(#brand)"/><text x="726" y="325" font-family="Arial" font-size="19" font-weight="700" fill="#06283b">3</text>
+  <text x="764" y="315" class="step">OPERATIONS MANAGER</text><text x="720" y="358" class="head">Assign ownership</text><text x="720" y="390" class="body">Round-robin or Manager assigns</text><text x="720" y="415" class="body">the responsible Operations Agent.</text>
+
+  <g filter="url(#shadow)"><rect x="1002" y="278" width="238" height="178" rx="20" fill="#0a3447" stroke="#237c8e"/></g>
+  <circle cx="1039" cy="319" r="20" fill="url(#brand)"/><text x="1032" y="325" font-family="Arial" font-size="19" font-weight="700" fill="#06283b">4</text>
+  <text x="1070" y="315" class="step">OPS AGENT</text><text x="1026" y="358" class="head">Live learner work</text><text x="1026" y="390" class="body">Reply, onboard, assign batch,</text><text x="1026" y="415" class="body">and grant LMS access.</text>
+
+  <g filter="url(#shadow)"><rect x="1307" y="278" width="211" height="178" rx="20" fill="#0a3447" stroke="#237c8e"/></g>
+  <circle cx="1344" cy="319" r="20" fill="url(#brand)"/><text x="1337" y="325" font-family="Arial" font-size="19" font-weight="700" fill="#06283b">5</text>
+  <text x="1375" y="315" class="step">LIFECYCLE</text><text x="1331" y="358" class="head">Monitoring</text><text x="1331" y="390" class="body">Current work complete.</text><text x="1331" y="415" class="body">Record remains available.</text>
+
+  <!-- Work lanes -->
+  <text x="82" y="532" class="caption">THE LIVE LEARNER WORKSPACE</text>
+  <rect x="82" y="555" width="1436" height="302" rx="24" fill="#08263a" stroke="#244e60"/>
+  <path d="M392 641 H455" stroke="#71ccec" stroke-width="3" fill="none" marker-end="url(#arrowBlue)"/>
+  <path d="M743 641 H806" stroke="#71ccec" stroke-width="3" fill="none" marker-end="url(#arrowBlue)"/>
+  <path d="M1094 641 H1157" stroke="#71ccec" stroke-width="3" fill="none" marker-end="url(#arrowBlue)"/>
+
+  <rect x="112" y="594" width="280" height="224" rx="17" fill="#0b3448" stroke="#356d80"/>
+  <text x="138" y="632" class="step">COMMUNICATION</text><text x="138" y="669" class="head">Customer email</text><text x="138" y="702" class="body">Customer replies to Operations.</text><text x="138" y="728" class="body">Matched by Ticket ID or email.</text><rect x="138" y="758" width="196" height="29" rx="14" fill="#103f55"/><text x="152" y="778" class="pill">OPS AGENT IS NOTIFIED</text>
+
+  <rect x="455" y="594" width="288" height="224" rx="17" fill="#0b3448" stroke="#356d80"/>
+  <text x="481" y="632" class="step">ONBOARDING</text><text x="481" y="669" class="head">Delivery steps</text><text x="481" y="702" class="body">Update status, select batch,</text><text x="481" y="728" class="body">record onboarding progress.</text><rect x="481" y="758" width="171" height="29" rx="14" fill="#103f55"/><text x="495" y="778" class="pill">SLA WATCH: 4 HOURS</text>
+
+  <rect x="806" y="594" width="288" height="224" rx="17" fill="#0b3448" stroke="#356d80"/>
+  <text x="832" y="632" class="step">TRAINERCENTRAL</text><text x="832" y="669" class="head">Learner access</text><text x="832" y="702" class="body">Grant course access after batch</text><text x="832" y="728" class="body">assignment; track invite status.</text><rect x="832" y="758" width="173" height="29" rx="14" fill="#103f55"/><text x="846" y="778" class="pill">LMS STATUS STORED</text>
+
+  <rect x="1157" y="594" width="331" height="224" rx="17" fill="#0b3448" stroke="#356d80"/>
+  <text x="1183" y="632" class="step">COLLECTIONS</text><text x="1183" y="669" class="head">Manual EMI ledger</text><text x="1183" y="702" class="body">Initial amount and each monthly</text><text x="1183" y="728" class="body">instalment remain auditable.</text><rect x="1183" y="758" width="207" height="29" rx="14" fill="#103f55"/><text x="1197" y="778" class="pill">PAID · PENDING · OVERDUE</text>
+
+  <!-- Return loop -->
+  <path d="M1412 858 C1412 917 1020 917 1020 874 C1020 849 1020 839 1020 818" stroke="#55d9c1" stroke-width="3" fill="none" stroke-dasharray="8 8" marker-end="url(#arrow)"/>
+  <text x="1090" y="936" class="note">A new learner reply, payment follow-up, or delivery task automatically returns the record to My active learners.</text>
+  <text x="82" y="928" class="small">OPERATIONS MANAGER: owns Awaiting assignment and team workload. OPS AGENT: sees only assigned learners.</text>
+</svg>

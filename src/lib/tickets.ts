@@ -8,13 +8,15 @@ import { getProgram, programs, resolveProgramKey } from "./programs.ts";
 import { getSharedOperationsInboxMessages, getZohoReplies, sendZohoEmail, sendZohoEmailAs, type ZohoInboxMessage } from "./zoho.ts";
 import { grantTrainerCentralAccess } from "./trainercentral.ts";
 import { canEditOperationsTicket } from "./roles.ts";
+import { isSlaDue, listSlaPolicies } from "./sla-policies.ts";
 
 const ticketsFile = `${process.cwd()}/.data/tickets.json`;
 
 export type TicketStatus = "new" | "onboarded" | "future_onboarding" | "pending_clarity";
 export type TicketQueue = "live" | "monitoring";
 export type TicketComment = { id: string; body: string; createdAt: string; createdBy: string; createdByRole: LocalUser["role"] };
-export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status" | "onboarding" | "trainercentral"; body: string; createdAt: string; actor: string };
+export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status" | "onboarding" | "trainercentral" | "work_item" | "sla"; body: string; createdAt: string; actor: string };
+export type TicketWorkItem = { id: string; title: string; type: "sales_clarification" | "operations_follow_up" | "collections_follow_up"; ownerEmail: string; dueOn?: string; status: "open" | "completed"; createdAt: string; createdBy: string; completedAt?: string; completedBy?: string };
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string };
@@ -31,6 +33,7 @@ export type Ticket = {
   salesOwnerEmail: string;
   opsOwnerEmail?: string;
   onboardingSlaAlertedAt?: string;
+  slaAlerts?: Record<string, string>;
   studentName: string;
   email: string;
   phone: string;
@@ -53,6 +56,7 @@ export type Ticket = {
   comments: TicketComment[];
   activity: TicketActivity[];
   communications: TicketCommunication[];
+  workItems?: TicketWorkItem[];
 };
 
 function normaliseTicket(ticket: Ticket) {
@@ -66,12 +70,14 @@ function normaliseTicket(ticket: Ticket) {
     studentId: ticket.studentId ?? `LEGACY-${ticket.id}`,
     salesOwnerEmail: ticket.salesOwnerEmail ?? ticket.createdBy,
     onboardingSlaAlertedAt: ticket.onboardingSlaAlertedAt,
+    slaAlerts: ticket.slaAlerts ?? {},
     programKey,
     programFeePaise,
     discountPaise: ticket.discountPaise ?? Math.max(0, programFeePaise - ticket.agreedPricePaise),
     comments: ticket.comments ?? [],
     activity: deduplicateActivity(ticket.activity ?? [{ id: `legacy-${ticket.id}`, type: "submitted" as const, body: "Sale submitted", createdAt: ticket.createdAt, actor: ticket.createdBy }]),
     communications: deduplicateCommunications(ticket.communications ?? []),
+    workItems: ticket.workItems ?? [],
     onboarding: ticket.onboarding ? { ...ticket.onboarding, batchId: ticket.onboarding.batchId ?? "" } : { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" },
     trainerCentral: ticket.trainerCentral ?? { status: "not_enrolled", batchId: "", courseId: "" },
   };
@@ -308,6 +314,16 @@ export function parseSale(input: Record<string, unknown>) {
   };
 }
 
+/** Chooses the least-loaded available Associate; ties are deterministic to keep routing fair and auditable. */
+export function selectOperationsOwner(tickets: Ticket[], associates: Pick<LocalUser, "email" | "active">[]) {
+  const candidates = associates.filter((person) => person.active).map((person) => ({
+    ...person,
+    liveWork: tickets.filter((ticket) => ticket.opsOwnerEmail?.toLowerCase() === person.email.toLowerCase() && ticketQueue(ticket) === "live").length,
+    totalWork: tickets.filter((ticket) => ticket.opsOwnerEmail?.toLowerCase() === person.email.toLowerCase()).length,
+  }));
+  return candidates.sort((left, right) => left.liveWork - right.liveWork || left.totalWork - right.totalWork || left.email.localeCompare(right.email))[0];
+}
+
 export async function createTicket(input: Record<string, unknown>, createdBy: string) {
   const sale = parseSale(input);
   if (sale.agreedPricePaise >= sale.programFeePaise) throw new Error("Agreed fee must be lower than the program fee.");
@@ -315,16 +331,14 @@ export async function createTicket(input: Record<string, unknown>, createdBy: st
   if (sale.paymentId && tickets.some((ticket) => ticket.paymentId === sale.paymentId)) {
     throw new Error("That payment ID is already recorded.");
   }
-  const opsAssociates = (await listUsers()).filter((user) => user.role === "ops_associate");
-  const assignedCount = tickets.filter((ticket) => ticket.opsOwnerEmail).length;
-  const opsOwnerEmail = opsAssociates.length ? opsAssociates[assignedCount % opsAssociates.length].email : undefined;
+  const opsOwnerEmail = selectOperationsOwner(tickets, (await listUsers()).filter((user) => user.role === "ops_associate"))?.email;
   const date = new Date().toISOString();
   const id = `WW-${date.slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
   const reference = `WW-${date.slice(2, 10).replaceAll("-", "")}-${randomBytes(2).toString("hex").toUpperCase()}`;
   const studentId = `WW-STU-${date.slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
   const activity: TicketActivity[] = [{ id: randomBytes(5).toString("hex"), type: "submitted", body: "Sale submitted", createdAt: date, actor: createdBy }];
   if (opsOwnerEmail) activity.push({ id: randomBytes(5).toString("hex"), type: "assignment", body: `Assigned to Operations Associate ${opsOwnerEmail}`, createdAt: date, actor: createdBy });
-  const ticket: Ticket = { ...sale, id, reference, studentId, status: "new", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", comments: [], activity, communications: [], onboarding: { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" }, trainerCentral: { status: "not_enrolled", batchId: "", courseId: "" } };
+  const ticket: Ticket = { ...sale, id, reference, studentId, status: "new", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", comments: [], activity, communications: [], workItems: [], onboarding: { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" }, trainerCentral: { status: "not_enrolled", batchId: "", courseId: "" } };
   const sql = database();
   if (sql) {
     await sql.transaction((tx) => {
@@ -391,7 +405,7 @@ export async function reassignOpsTicketsForRemoval(email: string, actor: string)
   const tickets = await readTickets();
   const assigned = tickets.filter((ticket) => ticket.opsOwnerEmail === from);
   if (!assigned.length) return;
-  const replacement = (await listUsers()).find((user) => user.role === "ops_associate" && user.email !== from);
+  const replacement = selectOperationsOwner(tickets.filter((ticket) => ticket.opsOwnerEmail !== from), (await listUsers()).filter((user) => user.role === "ops_associate" && user.email !== from));
   if (!replacement) throw new Error("Create another Operations Associate before removing this user because tickets are assigned to them.");
   for (const ticket of assigned) {
     ticket.opsOwnerEmail = replacement.email;
@@ -424,26 +438,44 @@ export function isOnboardingSlaBreached(createdAt: string, onboardingStarted: bo
 export async function checkOnboardingSla() {
   const manager = (await listUsers()).find((candidate) => candidate.role === "ops_manager");
   if (!manager) return { alerted: 0, skipped: 0 };
+  const policies = await listSlaPolicies();
+  const onboardingPolicy = policies.find((policy) => policy.key === "onboarding_start") ?? { key: "onboarding_start" as const, label: "Start onboarding", targetMinutes: 240, escalationMinutes: 480, active: false };
+  const onboardingEnabled = onboardingPolicy.active;
   let alerted = 0;
   let skipped = 0;
   for (const ticket of await readTickets()) {
     const onboardingStarted = Boolean(ticket.onboarding.updatedAt) || ticket.activity.some((item) => item.type === "onboarding");
-    if (ticket.onboardingSlaAlertedAt || !isOnboardingSlaBreached(ticket.createdAt, onboardingStarted)) continue;
+    if (!onboardingEnabled || ticket.onboardingSlaAlertedAt || onboardingStarted || !isSlaDue(ticket.createdAt, onboardingPolicy)) continue;
     try {
       await sendZohoEmail({
         toAddress: manager.email,
         subject: `SLA alert: onboarding not started ${ticket.reference}`,
-        bodyHtml: `<p>Onboarding has not been initiated within four hours.</p><p><strong>${ticket.reference}</strong> — ${ticket.studentName}<br/>Assigned associate: ${ticket.opsOwnerEmail ?? "Unassigned"}<br/>Created: ${new Date(ticket.createdAt).toLocaleString("en-IN")}</p><p>Review the ticket and reassign it if required.</p>`,
+        bodyHtml: `<p>Onboarding has not been initiated within the configured ${onboardingPolicy.targetMinutes}-minute target.</p><p><strong>${ticket.reference}</strong> — ${ticket.studentName}<br/>Assigned associate: ${ticket.opsOwnerEmail ?? "Unassigned"}<br/>Created: ${new Date(ticket.createdAt).toLocaleString("en-IN")}</p><p>Review the ticket and reassign it if required.</p>`,
         files: [],
       });
       const now = new Date().toISOString();
       ticket.onboardingSlaAlertedAt = now;
-      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "communication", body: `Four-hour onboarding SLA alert sent to Operations Manager ${manager.email}`, createdAt: now, actor: "system" });
+      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "sla", body: `Onboarding SLA alert sent to Operations Manager ${manager.email} after ${onboardingPolicy.targetMinutes} minutes.`, createdAt: now, actor: "system" });
       await saveTicket(ticket);
       alerted += 1;
     } catch {
       skipped += 1;
     }
+  }
+  const sendLifecycleAlert = async (ticket: Ticket, policyKey: "learner_reply" | "lms_access", since: string, detail: string) => {
+    const policy = policies.find((candidate) => candidate.key === policyKey);
+    if (!policy?.active || ticket.slaAlerts?.[policyKey] || !isSlaDue(since, policy)) return;
+    try {
+      await sendZohoEmail({ toAddress: manager.email, subject: `SLA alert: ${policy.label} ${ticket.reference}`, bodyHtml: `<p>${detail}</p><p><strong>${ticket.reference}</strong> — ${ticket.studentName}<br/>Assigned associate: ${ticket.opsOwnerEmail ?? "Unassigned"}</p><p>Configured target: ${policy.targetMinutes} minutes.</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`, files: [] });
+      (ticket.slaAlerts ??= {})[policyKey] = new Date().toISOString();
+      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "sla", body: `${policy.label} SLA alert sent to Operations Manager ${manager.email} after ${policy.targetMinutes} minutes.`, createdAt: ticket.slaAlerts[policyKey], actor: "system" });
+      await saveTicket(ticket); alerted += 1;
+    } catch { skipped += 1; }
+  };
+  for (const ticket of await readTickets()) {
+    const latestInbound = ticket.communications.filter((item) => item.direction === "inbound" && item.status === "received").sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+    if (latestInbound && isCustomerWaiting(ticket)) await sendLifecycleAlert(ticket, "learner_reply", latestInbound.createdAt, "A learner reply is waiting without an Operations response.");
+    if (ticket.onboarding.batchId && ticket.trainerCentral.status !== "enrolled") await sendLifecycleAlert(ticket, "lms_access", ticket.onboarding.updatedAt ?? ticket.createdAt, "TrainerCentral access remains pending after batch assignment.");
   }
   return { alerted, skipped };
 }
@@ -699,6 +731,38 @@ export async function addComment(id: string, body: string, user: LocalUser, requ
     }
   }
   if (recipients.length) await saveTicket(ticket);
+}
+
+/** Creates an accountable internal action without splitting the learner's permanent record into another ticket. */
+export async function createWorkItem(id: string, input: { title: string; type: TicketWorkItem["type"]; ownerEmail: string; dueOn?: string }, user: LocalUser) {
+  const ticket = (await readTickets()).find((item) => item.id === id);
+  if (!ticket || !canCommentTicket(ticket, user)) throw new Error("You cannot create work for this learner record.");
+  const title = input.title.trim();
+  const ownerEmail = input.ownerEmail.trim().toLowerCase();
+  if (!title || title.length > 240) throw new Error("Work item title is required and must be under 240 characters.");
+  if (!["sales_clarification", "operations_follow_up", "collections_follow_up"].includes(input.type)) throw new Error("Select a valid work type.");
+  const owner = (await listUsers()).find((candidate) => candidate.active && candidate.email === ownerEmail);
+  if (!owner) throw new Error("Assign this work item to an active team member.");
+  if (input.dueOn && !/^\d{4}-\d{2}-\d{2}$/.test(input.dueOn)) throw new Error("Use a valid due date.");
+  const now = new Date().toISOString();
+  const item: TicketWorkItem = { id: `WORK-${randomBytes(5).toString("hex").toUpperCase()}`, title, type: input.type, ownerEmail, dueOn: input.dueOn || undefined, status: "open", createdAt: now, createdBy: user.email };
+  (ticket.workItems ??= []).push(item);
+  ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "work_item", body: `Work item assigned to ${ownerEmail}: ${title}`, createdAt: now, actor: user.email });
+  await saveTicket(ticket);
+  await sendZohoEmail({ toAddress: ownerEmail, subject: `Work item: ${ticket.reference}`, bodyHtml: `<p>You have a new internal work item for <strong>${ticket.reference}</strong>.</p><p>${title}</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`, files: [] }).catch(() => undefined);
+}
+
+export async function completeWorkItem(ticketId: string, workItemId: string, user: LocalUser) {
+  const ticket = (await readTickets()).find((item) => item.id === ticketId);
+  const item = ticket?.workItems?.find((candidate) => candidate.id === workItemId);
+  if (!ticket || !item) throw new Error("Work item not found.");
+  const manager = ["admin", "ops_manager", "operations"].includes(user.role);
+  if (!manager && item.ownerEmail !== user.email) throw new Error("Only the assigned owner or Operations Manager can complete this work item.");
+  if (item.status === "completed") return;
+  const now = new Date().toISOString();
+  item.status = "completed"; item.completedAt = now; item.completedBy = user.email;
+  ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "work_item", body: `Work item completed: ${item.title}`, createdAt: now, actor: user.email });
+  await saveTicket(ticket);
 }
 
 export async function searchTickets(query: string, user: LocalUser) {

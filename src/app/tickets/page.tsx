@@ -6,6 +6,7 @@ import { canViewTicket, checkOnboardingSla, isCustomerWaiting, isOnboardingSlaBr
 import { rankCommandCards } from "@/lib/operations-command";
 import { getTicketCollections } from "@/lib/ticket-collections";
 import { OperationsCommandCenter } from "./OperationsCommandCenter";
+import { OperationsAssociateWorkbench } from "./OperationsAssociateWorkbench";
 
 export default async function TicketsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; owner?: string; waiting?: string; queue?: string }> }) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
@@ -25,6 +26,10 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
     return { person, total: owned.length, overdue: owned.filter((ticket) => isOnboardingSlaBreached(ticket.createdAt, Boolean(ticket.onboarding.updatedAt))).length, waiting: owned.filter(isCustomerWaiting).length };
   });
   const commandCards = canSeeWorkload ? rankCommandCards(visible.filter((ticket) => queueFor(ticket) === "live"), names) : [];
+  if (user.role === "ops_associate") {
+    const assigned = visible.filter((ticket) => ticket.opsOwnerEmail === user.email);
+    return <OperationsAssociateWorkbench userName={user.fullName} assigned={assigned} live={assigned.filter((ticket) => queueFor(ticket) === "live")} monitoring={assigned.filter((ticket) => queueFor(ticket) === "monitoring")} names={names} />;
+  }
   return <main className="shell"><header className="topbar"><div><h1>Operations queue</h1><p className="muted">Learner onboarding and ownership</p></div>{canSubmitSales(user.role) && <a className="button" href="/sales">Submit a sale</a>}</header>
     <section className="queueViews" aria-label="Ticket queue overview"><a className={`queueView ${queue === "live" ? "active" : ""}`} href="/tickets?queue=live"><span>Live queue</span><strong>{visible.filter((ticket) => queueFor(ticket) === "live").length}</strong><small>Needs action now</small></a><a className={`queueView ${queue === "monitoring" ? "active" : ""}`} href="/tickets?queue=monitoring"><span>Resolved / monitoring</span><strong>{visible.filter((ticket) => queueFor(ticket) === "monitoring").length}</strong><small>Quiet learner records</small></a><a className={`queueView ${queue === "all" ? "active" : ""}`} href="/tickets?queue=all"><span>All learner records</span><strong>{visible.length}</strong><small>Full permanent history</small></a></section>
     {canSeeWorkload && <OperationsCommandCenter cards={commandCards} />}

@@ -28,7 +28,7 @@ export function SaleForm() {
         <label>Initial payment (₹)<input name="initialPayment" type="number" min="0" step="0.01" /></label>
         <label>Payment ID / receipt reference<input name="paymentId" /></label>
         <label>Payment plan<select name="paymentPlanType" value={paymentPlan} onChange={(event) => setPaymentPlan(event.target.value as "full_payment" | "emi")}><option value="full_payment">Full payment</option><option value="emi">Monthly EMI</option></select></label>
-        {paymentPlan === "emi" && <><label>Monthly EMI (₹)<input name="monthlyEmi" type="number" min="0.01" step="0.01" required /></label><label>EMI tenure (months)<input name="emiTenure" type="number" min="1" max="120" required /></label><label>First EMI month<input name="emiStartsOn" type="date" required /></label></>}
+        {paymentPlan === "emi" && <><label>Regular monthly EMI (₹)<input name="monthlyEmi" type="number" min="0.01" step="0.01" required /><small>The final EMI is adjusted automatically so any custom month count reconciles exactly.</small></label><label>EMI tenure (months)<input name="emiTenure" type="number" min="1" max="120" required /><small>Choose the agreed custom tenure, such as 5, 7, 11, 14, or 18 months.</small></label><label>First EMI month<input name="emiStartsOn" type="date" required /></label></>}
         <label>Batch / timing expectations<input name="batchTiming" required /></label>
         <label>Prerequisite confirmation<input name="prerequisiteConfirmation" required /></label>
       </div>

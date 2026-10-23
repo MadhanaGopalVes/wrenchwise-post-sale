@@ -124,6 +124,7 @@ await sql`CREATE TABLE IF NOT EXISTS payment_plans (
   ticket_id TEXT NOT NULL REFERENCES tickets(id),
   version INTEGER NOT NULL CHECK (version >= 1),
   agreed_total_paise BIGINT NOT NULL CHECK (agreed_total_paise >= 0),
+  scheduled_total_paise BIGINT,
   monthly_installment_paise BIGINT NOT NULL CHECK (monthly_installment_paise > 0),
   tenure_months INTEGER NOT NULL CHECK (tenure_months BETWEEN 1 AND 120),
   starts_on DATE,
@@ -135,6 +136,8 @@ await sql`CREATE TABLE IF NOT EXISTS payment_plans (
   superseded_by TEXT REFERENCES users(email),
   UNIQUE (ticket_id, version)
 )`;
+await sql`ALTER TABLE payment_plans ADD COLUMN IF NOT EXISTS scheduled_total_paise BIGINT`;
+await sql`UPDATE payment_plans SET scheduled_total_paise = monthly_installment_paise * tenure_months WHERE scheduled_total_paise IS NULL`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_active_payment_plan_per_ticket ON payment_plans(ticket_id) WHERE superseded_at IS NULL`;
 await sql`CREATE TABLE IF NOT EXISTS payment_ledger_entries (
   id TEXT PRIMARY KEY,

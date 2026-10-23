@@ -8,10 +8,11 @@ import type { LocalUser } from "../src/lib/auth.ts";
 const ticket = { salesOwnerEmail: "sales@example.com", opsOwnerEmail: "ops@example.com" } as Ticket;
 const user = (email: string, role: LocalUser["role"]) => ({ email, fullName: "Test", role }) as LocalUser;
 
-test("all team members can view shared tickets", () => {
+test("Operations Associates can investigate any record but remain action-limited by ownership", () => {
   assert.equal(canViewTicket(ticket, user("sales@example.com", "sales_associate")), true);
-  assert.equal(canViewTicket(ticket, user("other@example.com", "sales_associate")), true);
+  assert.equal(canViewTicket(ticket, user("other@example.com", "sales_associate")), false);
   assert.equal(canViewTicket(ticket, user("ops@example.com", "ops_associate")), true);
+  assert.equal(canViewTicket(ticket, user("other@example.com", "ops_associate")), true);
   assert.equal(canViewTicket(ticket, user("manager@example.com", "ops_manager")), true);
 });
 

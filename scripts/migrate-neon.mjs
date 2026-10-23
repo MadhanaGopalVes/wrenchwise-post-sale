@@ -40,8 +40,54 @@ await sql`CREATE TABLE IF NOT EXISTS tickets (
   payment_id TEXT,
   payload JSONB NOT NULL
 )`;
+await sql`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 0`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_ticket_payment_id ON tickets(payment_id) WHERE payment_id IS NOT NULL AND payment_id <> ''`;
 await sql`CREATE INDEX IF NOT EXISTS ticket_search_index ON tickets(email, phone, student_id)`;
+await sql`CREATE TABLE IF NOT EXISTS ticket_events (
+  event_id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES tickets(id),
+  event_type TEXT NOT NULL,
+  body TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  occurred_at TIMESTAMPTZ NOT NULL,
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`CREATE INDEX IF NOT EXISTS ticket_events_ticket_occurred_at ON ticket_events(ticket_id, occurred_at)`;
+await sql`CREATE OR REPLACE FUNCTION deny_ticket_event_mutation() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'ticket_events are append-only'; END; $$ LANGUAGE plpgsql`;
+await sql`DROP TRIGGER IF EXISTS ticket_events_append_only ON ticket_events`;
+await sql`CREATE TRIGGER ticket_events_append_only BEFORE UPDATE OR DELETE ON ticket_events FOR EACH ROW EXECUTE FUNCTION deny_ticket_event_mutation()`;
+await sql`CREATE TABLE IF NOT EXISTS ticket_work_items (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES tickets(id),
+  title TEXT NOT NULL,
+  work_type TEXT NOT NULL,
+  owner_email TEXT NOT NULL REFERENCES users(email),
+  due_on DATE,
+  status TEXT NOT NULL CHECK (status IN ('open', 'completed')),
+  created_at TIMESTAMPTZ NOT NULL,
+  created_by TEXT NOT NULL REFERENCES users(email),
+  completed_at TIMESTAMPTZ,
+  completed_by TEXT REFERENCES users(email)
+)`;
+await sql`CREATE INDEX IF NOT EXISTS ticket_work_items_owner_status ON ticket_work_items(owner_email, status, due_on)`;
+await sql`CREATE TABLE IF NOT EXISTS integration_jobs (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES tickets(id),
+  job_type TEXT NOT NULL CHECK (job_type = 'email_notification'),
+  payload JSONB NOT NULL,
+  dedupe_key TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'retrying', 'processing', 'succeeded', 'failed')),
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  run_after TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  completed_at TIMESTAMPTZ
+)`;
+await sql`ALTER TABLE integration_jobs ADD COLUMN IF NOT EXISTS locked_at TIMESTAMPTZ`;
+await sql`ALTER TABLE integration_jobs DROP CONSTRAINT IF EXISTS integration_jobs_status_check`;
+await sql`ALTER TABLE integration_jobs ADD CONSTRAINT integration_jobs_status_check CHECK (status IN ('pending', 'retrying', 'processing', 'succeeded', 'failed'))`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS active_integration_job_dedupe ON integration_jobs(dedupe_key) WHERE status IN ('pending', 'retrying')`;
 await sql`CREATE TABLE IF NOT EXISTS sla_policies (
   policy_key TEXT PRIMARY KEY CHECK (policy_key IN ('onboarding_start', 'learner_reply', 'lms_access')),
   label TEXT NOT NULL,
@@ -55,6 +101,14 @@ await sql`INSERT INTO sla_policies (policy_key, label, target_minutes, escalatio
   ('learner_reply', 'Respond to learner', 120, 240),
   ('lms_access', 'Grant TrainerCentral access', 240, 480)
   ON CONFLICT (policy_key) DO NOTHING`;
+await sql`CREATE TABLE IF NOT EXISTS sla_alerts (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES tickets(id),
+  policy_key TEXT NOT NULL REFERENCES sla_policies(policy_key),
+  alert_level TEXT NOT NULL CHECK (alert_level IN ('target', 'escalation')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(ticket_id, policy_key, alert_level)
+)`;
 await sql`CREATE TABLE IF NOT EXISTS learner_outcomes (
   ticket_id TEXT PRIMARY KEY REFERENCES tickets(id),
   status TEXT NOT NULL CHECK (status IN ('not_started', 'active', 'future_onboarding', 'dropped_off')),
@@ -179,6 +233,21 @@ await sql`ALTER TABLE batches ADD COLUMN IF NOT EXISTS college TEXT`;
 await sql`ALTER TABLE batches ADD COLUMN IF NOT EXISTS trainercentral_course_id TEXT`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_batch_name_per_program ON batches(program_key, lower(name))`;
 await sql`CREATE INDEX IF NOT EXISTS batches_trainercentral_course_id ON batches(trainercentral_course_id) WHERE trainercentral_course_id IS NOT NULL AND trainercentral_course_id <> ''`;
+
+// Backfill the existing permanent record timeline once; event IDs make reruns safe.
+for (const row of await sql`SELECT id, payload FROM tickets`) {
+  const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
+  const events = payload.activity ?? [{ id: `legacy-${row.id}`, type: "submitted", body: "Sale submitted", actor: payload.createdBy ?? "system", createdAt: payload.createdAt }];
+  for (const event of events) {
+    await sql`INSERT INTO ticket_events (event_id, ticket_id, event_type, body, actor, occurred_at)
+      VALUES (${event.id}, ${String(row.id)}, ${event.type}, ${event.body}, ${event.actor}, ${event.createdAt}) ON CONFLICT (event_id) DO NOTHING`;
+  }
+  for (const item of payload.workItems ?? []) {
+    await sql`INSERT INTO ticket_work_items (id, ticket_id, title, work_type, owner_email, due_on, status, created_at, created_by, completed_at, completed_by)
+      VALUES (${item.id}, ${String(row.id)}, ${item.title}, ${item.type}, ${item.ownerEmail}, ${item.dueOn ?? null}, ${item.status}, ${item.createdAt}, ${item.createdBy}, ${item.completedAt ?? null}, ${item.completedBy ?? null})
+      ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, completed_at = EXCLUDED.completed_at, completed_by = EXCLUDED.completed_by`;
+  }
+}
 
 const importLocalData = process.env.IMPORT_LOCAL_DATA === "true";
 let users = [];

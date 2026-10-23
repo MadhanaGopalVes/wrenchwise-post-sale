@@ -47,5 +47,5 @@ export function canEditOperationsTicket(role: Role, email: string, owner?: strin
 }
 
 export function canAccessCollections(role: Role) {
-  return ["admin", "ops_manager", "operations", "sales_manager", "management"].includes(role);
+  return ["admin", "ops_manager", "ops_associate", "operations", "sales_manager", "management"].includes(role);
 }

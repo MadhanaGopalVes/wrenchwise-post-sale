@@ -25,7 +25,7 @@ test("Operations module and mutation permissions match the approved role matrix"
   }
   assert.equal(canEditOperationsTicket("ops_associate", "Agent@example.com", "agent@example.com"), true);
   assert.equal(canEditOperationsTicket("ops_associate", "agent@example.com"), false);
-  assert.equal(canAccessCollections("ops_associate"), false);
+  assert.equal(canAccessCollections("ops_associate"), true);
   assert.equal(canAccessCollections("sales_manager"), true);
   assert.equal(canManageOperationsTeam("admin"), true);
   assert.equal(canManageOperationsTeam("ops_manager"), true);

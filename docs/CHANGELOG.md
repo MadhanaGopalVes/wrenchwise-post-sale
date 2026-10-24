@@ -1,5 +1,7 @@
 # Changelog
 
+- Reset the WrenchWise visual system around two semantic daisyUI themes: a crisp neutral light workspace and a premium midnight dark workspace. Rebuilt shared navigation, surfaces, form controls, queue hierarchy, and ticket panels around consistent contrast, spacing, and elevation. The Operations priority view now shows only the four most urgent learners, while its learner briefing opens as a proper scrim-backed overlay drawer rather than competing with the queue layout.
+
 - Established the plugin-led delivery protocol: every portal change now declares its plan and fallback, selected installed or marketplace plugins, expected outcome, and verification. Ponytail remains the implementation discipline; ECC and Graphify add distinct privacy-safe planning, memory, and architecture support.
 
 - Added a privacy-safe technical memory layer: Graphify remains the repository relationship map, while ECC Memory Vault stores reviewed technical decisions and handoffs in team scope. Learner, payment, communication, and credential data are explicitly excluded.

@@ -6,48 +6,48 @@
   name: "dark";
   default: true;
   color-scheme: dark;
-  --color-base-100: #071b2a;
-  --color-base-200: #0b2638;
-  --color-base-300: #12354b;
-  --color-base-content: #e9f3f8;
-  --color-primary: #16c784;
-  --color-primary-content: #031b12;
-  --color-secondary: #38bdf8;
-  --color-secondary-content: #042131;
-  --color-accent: #60e6bc;
-  --color-accent-content: #032018;
-  --color-neutral: #163449;
-  --color-neutral-content: #e9f3f8;
-  --color-info: #5cc8ff;
-  --color-success: #4ade9a;
-  --color-warning: #f8c968;
-  --color-error: #ff8793;
-  --radius-selector: 0.75rem;
-  --radius-field: 0.75rem;
-  --radius-box: 1.25rem;
+  --color-base-100: #081522;
+  --color-base-200: #0f1e2e;
+  --color-base-300: #172a3d;
+  --color-base-content: #edf4fb;
+  --color-primary: #20c987;
+  --color-primary-content: #041b13;
+  --color-secondary: #4aa8f7;
+  --color-secondary-content: #061b2d;
+  --color-accent: #7ce5c0;
+  --color-accent-content: #052217;
+  --color-neutral: #1b2b3e;
+  --color-neutral-content: #edf4fb;
+  --color-info: #65b9ff;
+  --color-success: #45da9f;
+  --color-warning: #f3bd57;
+  --color-error: #ff7886;
+  --radius-selector: 0.625rem;
+  --radius-field: 0.625rem;
+  --radius-box: 0.875rem;
 }
 @plugin "daisyui/theme" {
   name: "light";
   color-scheme: light;
-  --color-base-100: #f5f8fb;
+  --color-base-100: #f5f7fa;
   --color-base-200: #ffffff;
-  --color-base-300: #e5edf3;
-  --color-base-content: #172d3d;
-  --color-primary: #008a61;
+  --color-base-300: #eaf0f6;
+  --color-base-content: #18283a;
+  --color-primary: #07865d;
   --color-primary-content: #ffffff;
-  --color-secondary: #087da2;
+  --color-secondary: #247cc5;
   --color-secondary-content: #ffffff;
-  --color-accent: #00a878;
+  --color-accent: #0aa674;
   --color-accent-content: #ffffff;
-  --color-neutral: #284455;
+  --color-neutral: #263849;
   --color-neutral-content: #ffffff;
-  --color-info: #087da2;
-  --color-success: #087a52;
-  --color-warning: #a76812;
-  --color-error: #bd3d4d;
-  --radius-selector: 0.75rem;
-  --radius-field: 0.75rem;
-  --radius-box: 1.25rem;
+  --color-info: #247cc5;
+  --color-success: #07865d;
+  --color-warning: #aa6d12;
+  --color-error: #c23e4c;
+  --radius-selector: 0.625rem;
+  --radius-field: 0.625rem;
+  --radius-box: 0.875rem;
 }
 
 :root {
@@ -675,3 +675,154 @@ html[data-theme="light"] .journey-urgent { color: #a52c3b; background: #fff0f2; 
 html[data-theme="light"] .journey-attention { color: #89560a; background: #fff7e6; }
 html[data-theme="light"] .journey-hold { color: #176b9b; background: #edf7ff; }
 html[data-theme="light"] .journey-ready { color: #087a52; background: #e8f8f0; }
+
+/* Theme reset: one calm operational system for both WrenchWise themes. The older
+   feature rules remain above for layout coverage; this final layer owns color,
+   elevation, and readable contrast across every shared surface. */
+:root {
+  --ink: var(--color-base-content);
+  --muted: color-mix(in srgb, var(--color-base-content) 66%, transparent);
+  --faint: color-mix(in srgb, var(--color-base-content) 48%, transparent);
+  --line: color-mix(in srgb, var(--color-base-content) 13%, transparent);
+  --line-bright: color-mix(in srgb, var(--color-primary) 46%, transparent);
+  --paper: var(--color-base-100);
+  --paper-deep: var(--color-base-100);
+  --panel: var(--color-base-200);
+  --panel-solid: var(--color-base-200);
+  --white: var(--color-base-content);
+  --brand: var(--color-primary);
+  --brand-dark: color-mix(in srgb, var(--color-primary) 78%, #000);
+  --cyan: var(--color-secondary);
+  --danger: var(--color-error);
+  --warning: var(--color-warning);
+  --surface-shadow: 0 10px 28px color-mix(in srgb, var(--color-base-content) 7%, transparent);
+  --drawer-shadow: -18px 0 48px rgba(0, 0, 0, .22);
+}
+
+body { background: var(--color-base-100); color: var(--color-base-content); }
+body::before { display: none; }
+html[data-theme="light"] body { background: #f5f7fa; color: var(--color-base-content); }
+
+.shell { width: min(1540px, calc(100% - 56px)); padding: 40px 0 72px; }
+body:has(.portalNav) > .shell { max-width: 1640px; margin-left: 272px; padding: 40px 36px 72px; }
+.topbar { margin-bottom: 24px; }
+.topbar h1 { font-size: clamp(2rem, 3.25vw, 2.7rem); }
+
+.portalNav {
+  inset: 16px auto 16px 16px;
+  width: 232px;
+  padding: 18px 12px 14px;
+  border-color: var(--line);
+  border-radius: 16px;
+  background: var(--color-base-200);
+  box-shadow: var(--surface-shadow);
+  backdrop-filter: none;
+}
+.portalBrand { padding: 6px 10px 4px; }
+.portalBrand img { filter: none; }
+.workspaceLabel { padding: 10px 10px 16px; color: var(--muted); }
+.portalNav nav { gap: 14px; }
+.navGroup > span { color: var(--faint); }
+.portalNav nav a { min-height: 39px; border-radius: 8px; color: var(--muted); font-weight: 650; }
+.portalNav nav a:hover { transform: none; border-color: transparent; background: color-mix(in srgb, var(--color-primary) 8%, transparent); color: var(--color-base-content); }
+.portalNav nav a[aria-current="page"] { border-color: color-mix(in srgb, var(--color-primary) 28%, transparent); background: color-mix(in srgb, var(--color-primary) 13%, var(--color-base-200)); color: var(--color-base-content); box-shadow: none; }
+.portalNav nav a[aria-current="page"]::before { box-shadow: none; }
+.navIdentity { border-color: var(--line); }
+.navIdentity strong, .navIdentity small { color: var(--color-base-content); }
+.navIdentity small { color: var(--muted); }
+.avatar { border-color: color-mix(in srgb, var(--color-primary) 38%, transparent); background: color-mix(in srgb, var(--color-primary) 16%, var(--color-base-300)); color: var(--color-base-content); box-shadow: none; }
+
+.card, .workspaceSection, .ticketWorkspaceHeader, .ticketContextRail, .queueFilters,
+.workloadPanel, .ticketBriefing, .ticketIntelligence, .agentMetric, .agentListPanel,
+.agentUnattendedPanel, .agentProgress, .agentMonitoringPanel, .alertSummary > div,
+.workItemRow, .slaPolicyRow, .installmentCard, .choiceControl, .commandCenter,
+.tablePanel, .analyticsPanel, .analyticsFilterPanel, .analyticsKpi, .statsRow .stat {
+  background: var(--color-base-200);
+  border-color: var(--line);
+  box-shadow: var(--surface-shadow);
+  backdrop-filter: none;
+}
+.card, .workspaceSection, .ticketWorkspaceHeader, .ticketContextRail, .queueFilters,
+.workloadPanel, .ticketBriefing, .ticketIntelligence, .commandCenter, .tablePanel { border-radius: 14px; }
+
+.button, button { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-content); box-shadow: none; }
+.button:hover, button:hover { background: color-mix(in srgb, var(--color-primary) 87%, #000); box-shadow: none; transform: translateY(-1px); }
+.secondary { background: var(--color-base-200); border-color: var(--line); color: var(--color-base-content); }
+.secondary:hover { background: var(--color-base-300); }
+input, select, textarea, .richEditor { background: var(--color-base-100); color: var(--color-base-content); border-color: var(--line); box-shadow: none; }
+input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
+input:focus, select:focus, textarea:focus, .richEditor:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent); }
+
+.queueViews { gap: 12px; margin-bottom: 20px; }
+.queueView { min-height: 102px; padding: 16px 18px; background: var(--color-base-200); border-color: var(--line); border-radius: 12px; box-shadow: none; }
+.queueView:hover, .queueView.active { transform: none; background: color-mix(in srgb, var(--color-primary) 7%, var(--color-base-200)); border-color: color-mix(in srgb, var(--color-primary) 44%, transparent); }
+.queueView span, .queueView strong { color: var(--color-base-content); }
+.queueView small { color: var(--muted); }
+
+.commandCenter { margin: 0 0 20px; padding: 20px; background: var(--color-base-200); }
+.commandCenterHeading h2 { margin: 0 0 4px; font-size: 1.2rem; }
+.commandCenterHeading p, .commandCenterHeading > span { color: var(--muted); }
+.commandCenterHeading > span { border-color: var(--line); background: var(--color-base-100); }
+.journeyLegend { margin: 14px 0 12px; }
+.journeyLegend span { border-radius: 999px; padding: 4px 8px; }
+.commandCardGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.commandCard { min-height: 164px; padding: 15px; border: 1px solid var(--line); border-left-width: 3px; border-radius: 10px; background: var(--color-base-100); color: var(--color-base-content); box-shadow: none; }
+.commandCard:hover { transform: none; background: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-100)); border-color: color-mix(in srgb, var(--color-primary) 44%, transparent); }
+.commandCard strong { color: var(--color-base-content); }
+.commandStage, .commandCard small, .commandCard p { color: var(--muted); }
+.commandCard p { min-height: 34px; }
+.commandAction { color: var(--color-primary); }
+.commandDrawerScrim { position: fixed; z-index: 39; inset: 0; border: 0; border-radius: 0; background: rgba(3, 10, 18, .44); cursor: default; }
+.commandDrawer { z-index: 40; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 24px; background: var(--color-base-200); box-shadow: var(--drawer-shadow); }
+.commandDrawerHeader > div > span, .commandChecklist span, .commandTimeline span { color: var(--muted); }
+.commandChecklist, .commandTimeline { border-color: var(--line); }
+.commandChecklist strong, .commandTimeline strong { color: var(--color-base-content); }
+
+.queueFilters { gap: 12px; padding: 14px; background: var(--color-base-200); }
+.tablePanel { box-shadow: var(--surface-shadow); }
+.tableHeading { padding: 18px 20px; }
+table { color: var(--color-base-content); }
+th { background: var(--color-base-100); border-color: var(--line); color: var(--muted); }
+td { border-color: var(--line); }
+td small { color: var(--muted); }
+tbody tr:hover { background: color-mix(in srgb, var(--color-primary) 5%, transparent); }
+.learnerLink { color: var(--color-base-content); }
+.learnerLink:hover strong { color: var(--color-primary); }
+
+.ticketWorkspaceHeader, .ticketContextRail, .workspaceSection, .ticketWorkspaceNav, .ticketSections { background: var(--color-base-200); border-color: var(--line); box-shadow: none; backdrop-filter: none; }
+.ticketWorkspaceNav a, .ticketSections a { color: var(--muted); }
+.ticketWorkspaceNav a:hover, .ticketSections a:hover { color: var(--color-base-content); background: color-mix(in srgb, var(--color-primary) 8%, transparent); }
+.ticketWorkspaceNav a.active, .ticketSections a.active { color: var(--color-base-content); }
+.ticketWorkspaceNav a.active::after { background: var(--color-primary); box-shadow: none; }
+.ticketContextRail h3, .ticketContextRail .positive { color: var(--color-primary); }
+
+.workloadCard, .communicationItem, .senderIdentity, .toolbar button, .workItemRow,
+.choiceControl, .installmentCard, .briefingGrid > div { background: var(--color-base-100); border-color: var(--line); color: var(--color-base-content); box-shadow: none; }
+.workloadCard small, .workspaceSectionHeading p, .briefingDetails p, .ticketIdentity p,
+.ticketHeaderMeta small, .ticketContextRail dt, .timelineItem span, .communicationItem span { color: var(--muted); }
+
+.themeToggle { right: 18px; bottom: 18px; background: var(--color-base-200); border-color: var(--line); color: var(--color-base-content); box-shadow: var(--surface-shadow); backdrop-filter: none; }
+.themeToggle:hover { background: var(--color-base-300); color: var(--color-base-content); }
+.notificationBell { background: var(--color-base-200); border-color: var(--line); box-shadow: var(--surface-shadow); }
+.notificationToast, .notificationPanel { background: var(--color-base-200); border-color: var(--line); box-shadow: var(--drawer-shadow); }
+
+html[data-theme="light"] .portalNav, html[data-theme="light"] .commandDrawer,
+html[data-theme="light"] .notificationToast, html[data-theme="light"] .notificationPanel,
+html[data-theme="light"] .themeToggle { background: var(--color-base-200); color: var(--color-base-content); }
+html[data-theme="light"] .commandDrawer, html[data-theme="light"] .analyticsDrawer { border-color: var(--line); box-shadow: var(--drawer-shadow); }
+html[data-theme="light"] .journey-urgent { color: #b42332; background: #fff0f2; }
+html[data-theme="light"] .journey-attention { color: #895a08; background: #fff7e6; }
+html[data-theme="light"] .journey-hold { color: #176ca1; background: #eef7ff; }
+html[data-theme="light"] .journey-ready { color: #08764f; background: #e8f8f0; }
+
+@media (max-width: 1100px) {
+  body:has(.portalNav) > .shell { margin-left: 260px; padding: 32px 24px 64px; }
+  .portalNav { width: 220px; }
+  .commandCardGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .portalNav { background: var(--color-base-200); }
+  body:has(.portalNav) > .shell { margin-left: 0; padding: 26px 16px 54px; }
+  .commandCardGrid { grid-template-columns: 1fr; }
+  .commandDrawer { width: min(440px, 100vw); }
+}

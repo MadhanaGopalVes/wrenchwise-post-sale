@@ -1,5 +1,15 @@
 # Project instructions
 
+## Primary delivery rule
+
+For every portal update, new feature, correction, or deployment-affecting change, start by stating:
+
+1. the implementation plan and any practical fallback route;
+2. the installed plugins, marketplace plugins, and skills selected for the work, with why each is needed;
+3. the expected user-visible outcome and the verification to be performed.
+
+Use Ponytail as the default implementation discipline: make the smallest complete, safe change and verify it. Use ECC only for distinct value it adds for the task, such as planning, test/review workflows, durable technical handoffs, or memory; do not duplicate Ponytail’s implementation role. Use Graphify for codebase relationships and impact analysis before non-trivial architectural work. Never use technical memory for learner, payment, communication, or credential data.
+
 Build only the approved module and keep the application deployable after every stage.
 
 ## Non-negotiable boundaries

@@ -5,6 +5,8 @@ import { readSession } from "@/lib/auth";
 import { hasZohoConnection } from "@/lib/zoho";
 import { PortalNav } from "@/components/PortalNav";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { NotificationCenter } from "@/components/NotificationCenter";
+import { getInAppNotifications } from "@/lib/in-app-notifications";
 
 import "./globals.css";
 
@@ -17,9 +19,10 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   const connected = user ? user.role === "admin" || await hasZohoConnection(user.email) : false;
+  const notifications = user ? await getInAppNotifications(user) : [];
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
-      <body><script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.theme=localStorage.getItem('ww-theme')==='light'?'light':'dark'}catch(e){}" }} />{user && <PortalNav user={{ fullName: user.fullName, email: user.email, role: user.role }} connected={connected} />}<ThemeToggle />{children}</body>
+      <body><script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.theme=localStorage.getItem('ww-theme')==='light'?'light':'dark'}catch(e){}" }} />{user && <PortalNav user={{ fullName: user.fullName, email: user.email, role: user.role }} connected={connected} />}<ThemeToggle />{user && <NotificationCenter notifications={notifications} />}{children}</body>
     </html>
   );
 }

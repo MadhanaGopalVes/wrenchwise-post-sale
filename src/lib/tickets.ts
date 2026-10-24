@@ -17,7 +17,7 @@ export type TicketStatus = "new" | "onboarded" | "future_onboarding" | "pending_
 export type TicketQueue = "live" | "monitoring";
 export type TicketComment = { id: string; body: string; createdAt: string; createdBy: string; createdByRole: LocalUser["role"] };
 export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status" | "onboarding" | "trainercentral" | "work_item" | "sla" | "collection"; body: string; createdAt: string; actor: string };
-export type TicketWorkItem = { id: string; title: string; type: "sales_clarification" | "operations_follow_up" | "collections_follow_up"; ownerEmail: string; dueOn?: string; status: "open" | "completed"; createdAt: string; createdBy: string; completedAt?: string; completedBy?: string };
+export type TicketWorkItem = { id: string; title: string; type: "sales_clarification" | "operations_follow_up" | "collections_follow_up"; ownerEmail: string; dueAt?: string; dueOn?: string; status: "open" | "completed"; createdAt: string; createdBy: string; completedAt?: string; completedBy?: string };
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string };
@@ -732,6 +732,7 @@ export async function addComment(id: string, body: string, user: LocalUser, requ
   const recipients = salesComment
     ? [ticket.opsOwnerEmail ?? (await listUsers()).find((candidate) => candidate.role === "ops_manager")?.email].filter(Boolean) as string[]
     : requestSalesAction && ["admin", "ops_manager", "ops_associate", "operations"].includes(user.role) ? [ticket.salesOwnerEmail] : [];
+  if (requestSalesAction && recipients.length) ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "work_item", body: `Sales action requested from ${ticket.salesOwnerEmail}: ${cleanBody}`, createdAt: now, actor: user.email });
   for (const recipient of recipients) {
     try {
       await sendZohoEmail({ toAddress: recipient, subject: `Action requested: ${ticket.reference}`, bodyHtml: `<p><strong>${user.email}</strong> added a comment to <strong>${ticket.reference}</strong>.</p><blockquote>${cleanBody.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</blockquote><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`, files: [] });
@@ -745,7 +746,7 @@ export async function addComment(id: string, body: string, user: LocalUser, requ
 }
 
 /** Creates an accountable internal action without splitting the learner's permanent record into another ticket. */
-export async function createWorkItem(id: string, input: { title: string; type: TicketWorkItem["type"]; ownerEmail: string; dueOn?: string }, user: LocalUser) {
+export async function createWorkItem(id: string, input: { title: string; type: TicketWorkItem["type"]; ownerEmail: string; dueAt?: string }, user: LocalUser) {
   const ticket = (await readTickets()).find((item) => item.id === id);
   if (!ticket || !canCommentTicket(ticket, user)) throw new Error("You cannot create work for this learner record.");
   const title = input.title.trim();
@@ -754,14 +755,15 @@ export async function createWorkItem(id: string, input: { title: string; type: T
   if (!["sales_clarification", "operations_follow_up", "collections_follow_up"].includes(input.type)) throw new Error("Select a valid work type.");
   const owner = (await listUsers()).find((candidate) => candidate.active && candidate.email === ownerEmail);
   if (!owner) throw new Error("Assign this work item to an active team member.");
-  if (input.dueOn && !/^\d{4}-\d{2}-\d{2}$/.test(input.dueOn)) throw new Error("Use a valid due date.");
+  if (input.dueAt && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.dueAt)) throw new Error("Use a valid due date and time.");
   const now = new Date().toISOString();
-  const item: TicketWorkItem = { id: `WORK-${randomBytes(5).toString("hex").toUpperCase()}`, title, type: input.type, ownerEmail, dueOn: input.dueOn || undefined, status: "open", createdAt: now, createdBy: user.email };
+  const item: TicketWorkItem = { id: `WORK-${randomBytes(5).toString("hex").toUpperCase()}`, title, type: input.type, ownerEmail, dueAt: input.dueAt || undefined, status: "open", createdAt: now, createdBy: user.email };
   (ticket.workItems ??= []).push(item);
   ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "work_item", body: `Work item assigned to ${ownerEmail}: ${title}`, createdAt: now, actor: user.email });
   await saveTicket(ticket);
   const subject = `Work item: ${ticket.reference}`;
-  const bodyHtml = `<p>You have a new internal work item for <strong>${ticket.reference}</strong>.</p><p>${title}</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`;
+  const dueLabel = item.dueAt ? new Date(item.dueAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "No due time set";
+  const bodyHtml = `<p>You have a new internal work item for <strong>${ticket.reference}</strong>.</p><p>${title}<br/>Due: ${dueLabel}</p><p><a href="${process.env.APP_URL ?? "http://localhost:3000"}/tickets/${encodeURIComponent(ticket.id)}">Open learner record</a></p>`;
   try { await sendZohoEmail({ toAddress: ownerEmail, subject, bodyHtml, files: [] }); }
   catch { await enqueueEmailJob({ ticketId: ticket.id, toAddress: ownerEmail, subject, bodyHtml, dedupeKey: `work-item:${item.id}` }); }
 }

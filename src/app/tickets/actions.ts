@@ -24,7 +24,7 @@ export async function createTicketWorkItemAction(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   const ticketId = String(formData.get("ticketId") ?? "");
   if (!user) redirect("/login");
-  try { await createWorkItem(ticketId, { title: String(formData.get("title") ?? ""), type: String(formData.get("type") ?? "") as TicketWorkItem["type"], ownerEmail: String(formData.get("ownerEmail") ?? ""), dueOn: String(formData.get("dueOn") ?? "") }, user); }
+  try { await createWorkItem(ticketId, { title: String(formData.get("title") ?? ""), type: String(formData.get("type") ?? "") as TicketWorkItem["type"], ownerEmail: String(formData.get("ownerEmail") ?? ""), dueAt: String(formData.get("dueAt") ?? "") }, user); }
   catch (error) { redirect(`/tickets/${ticketId}?workItemError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to create work item.")}`); }
   redirect(`/tickets/${ticketId}?workItem=created`);
 }

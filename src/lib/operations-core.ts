@@ -4,15 +4,15 @@ import { database } from "./database.ts";
 import { sendZohoEmail } from "./zoho.ts";
 
 type AuditActivity = { id: string; type: string; body: string; createdAt: string; actor: string };
-type WorkItem = { id: string; title: string; type: string; ownerEmail: string; dueOn?: string; status: string; createdAt: string; createdBy: string; completedAt?: string; completedBy?: string };
+type WorkItem = { id: string; title: string; type: string; ownerEmail: string; dueAt?: string; dueOn?: string; status: string; createdAt: string; createdBy: string; completedAt?: string; completedBy?: string };
 
 export async function persistOperationsRecords(ticket: { id: string; activity: AuditActivity[]; workItems?: WorkItem[] }) {
   const sql = database();
   if (!sql) return;
   await Promise.all(ticket.activity.map((event) => sql`INSERT INTO ticket_events (event_id, ticket_id, event_type, body, actor, occurred_at)
     VALUES (${event.id}, ${ticket.id}, ${event.type}, ${event.body}, ${event.actor}, ${event.createdAt}) ON CONFLICT (event_id) DO NOTHING`));
-  await Promise.all((ticket.workItems ?? []).map((item) => sql`INSERT INTO ticket_work_items (id, ticket_id, title, work_type, owner_email, due_on, status, created_at, created_by, completed_at, completed_by)
-    VALUES (${item.id}, ${ticket.id}, ${item.title}, ${item.type}, ${item.ownerEmail}, ${item.dueOn ?? null}, ${item.status}, ${item.createdAt}, ${item.createdBy}, ${item.completedAt ?? null}, ${item.completedBy ?? null})
+  await Promise.all((ticket.workItems ?? []).map((item) => sql`INSERT INTO ticket_work_items (id, ticket_id, title, work_type, owner_email, due_on, due_at, status, created_at, created_by, completed_at, completed_by)
+    VALUES (${item.id}, ${ticket.id}, ${item.title}, ${item.type}, ${item.ownerEmail}, ${item.dueOn ?? null}, ${item.dueAt ? `${item.dueAt}+05:30` : null}, ${item.status}, ${item.createdAt}, ${item.createdBy}, ${item.completedAt ?? null}, ${item.completedBy ?? null})
     ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, completed_at = EXCLUDED.completed_at, completed_by = EXCLUDED.completed_by`));
 }
 

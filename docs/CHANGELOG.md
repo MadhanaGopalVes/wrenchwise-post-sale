@@ -1,5 +1,11 @@
 # Changelog
 
+- Established the plugin-led delivery protocol: every portal change now declares its plan and fallback, selected installed or marketplace plugins, expected outcome, and verification. Ponytail remains the implementation discipline; ECC and Graphify add distinct privacy-safe planning, memory, and architecture support.
+
+- Added a privacy-safe technical memory layer: Graphify remains the repository relationship map, while ECC Memory Vault stores reviewed technical decisions and handoffs in team scope. Learner, payment, communication, and credential data are explicitly excluded.
+
+- Reworked Operations task handling for day-to-day clarity: work items now carry an exact due date and time, the assigned owner receives a personal in-app action-centre alert and bottom-corner notification, and requested Sales actions are visible to the Sales owner without adding noise for the wider team. Replaced detached switch controls with readable selected/not-selected choice cards, and simplified Collections into a schedule-first flow: financial summary, one guided payment-schedule setup, then clean monthly payment cards. Manual payments, adjustments, and all financial history remain append-only.
+
 - Added Operations Alerts: a role-aware in-app control feed for learner replies, unassigned tickets, onboarding SLA risk, pending TrainerCentral access, overdue/due EMI, and recent assignments. Alerts derive from the permanent learner record and clear when the underlying action is resolved.
 - Operations can now create or revise the remaining EMI plan for historic or changing learner commitments. The new schedule must reconcile exactly to the live remaining balance, captures a reason, versions the payment plan, and never overwrites prior ledger entries.
 - Limited Next.js production page-data generation to one worker, trading a little build speed for reliable builds on constrained Windows and CI machines.

@@ -63,12 +63,15 @@ await sql`CREATE TABLE IF NOT EXISTS ticket_work_items (
   work_type TEXT NOT NULL,
   owner_email TEXT NOT NULL REFERENCES users(email),
   due_on DATE,
+  due_at TIMESTAMPTZ,
   status TEXT NOT NULL CHECK (status IN ('open', 'completed')),
   created_at TIMESTAMPTZ NOT NULL,
   created_by TEXT NOT NULL REFERENCES users(email),
   completed_at TIMESTAMPTZ,
   completed_by TEXT REFERENCES users(email)
 )`;
+await sql`ALTER TABLE ticket_work_items ADD COLUMN IF NOT EXISTS due_at TIMESTAMPTZ`;
+await sql`UPDATE ticket_work_items SET due_at = due_on::timestamp AT TIME ZONE 'Asia/Kolkata' WHERE due_at IS NULL AND due_on IS NOT NULL`;
 await sql`CREATE INDEX IF NOT EXISTS ticket_work_items_owner_status ON ticket_work_items(owner_email, status, due_on)`;
 await sql`CREATE TABLE IF NOT EXISTS integration_jobs (
   id TEXT PRIMARY KEY,
@@ -246,8 +249,8 @@ for (const row of await sql`SELECT id, payload FROM tickets`) {
       VALUES (${event.id}, ${String(row.id)}, ${event.type}, ${event.body}, ${event.actor}, ${event.createdAt}) ON CONFLICT (event_id) DO NOTHING`;
   }
   for (const item of payload.workItems ?? []) {
-    await sql`INSERT INTO ticket_work_items (id, ticket_id, title, work_type, owner_email, due_on, status, created_at, created_by, completed_at, completed_by)
-      VALUES (${item.id}, ${String(row.id)}, ${item.title}, ${item.type}, ${item.ownerEmail}, ${item.dueOn ?? null}, ${item.status}, ${item.createdAt}, ${item.createdBy}, ${item.completedAt ?? null}, ${item.completedBy ?? null})
+    await sql`INSERT INTO ticket_work_items (id, ticket_id, title, work_type, owner_email, due_on, due_at, status, created_at, created_by, completed_at, completed_by)
+      VALUES (${item.id}, ${String(row.id)}, ${item.title}, ${item.type}, ${item.ownerEmail}, ${item.dueOn ?? null}, ${item.dueAt ? `${item.dueAt}+05:30` : null}, ${item.status}, ${item.createdAt}, ${item.createdBy}, ${item.completedAt ?? null}, ${item.completedBy ?? null})
       ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, completed_at = EXCLUDED.completed_at, completed_by = EXCLUDED.completed_by`;
   }
 }

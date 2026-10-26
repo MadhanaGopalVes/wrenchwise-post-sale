@@ -15,8 +15,10 @@ type StoredAuth = { users: StoredUser[]; sessionSecret: string };
 export { cookieName };
 
 /** Only provisioned WrenchWise company accounts may hold portal access. */
+export const companyEmailPattern = "^[^@\\s]+@wrench-wise\\.com$";
+
 export function isWrenchWiseEmail(value: string) {
-  return /^[^@\s]+@wrench-wise\.com$/i.test(value.trim());
+  return new RegExp(companyEmailPattern, "i").test(value.trim());
 }
 
 async function readAuth(): Promise<StoredAuth | null> {

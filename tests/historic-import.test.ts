@@ -3,7 +3,7 @@ import test from "node:test";
 
 import ExcelJS from "exceljs";
 
-import { collectionHeaders, learnerHeaders, parseHistoricWorkbook } from "../src/lib/historic-import.ts";
+import { collectionHeaders, learnerHeaders, parseHistoricWorkbook, resolveHistoricSalesOwner } from "../src/lib/historic-import.ts";
 
 async function workbookBuffer() {
   const workbook = new ExcelJS.Workbook();
@@ -25,4 +25,15 @@ test("historic Excel import uses Student ID, date-only fields, and monthly colle
   assert.equal(parsed.collections[0].studentId, "WW-2026-001");
   assert.equal(parsed.collections[0].paidOn, "2026-10-05");
   assert.equal(parsed.collections[0].amountPaise, 1_000_000);
+});
+
+test("historic former Sales ownership is retained while current work routes to the Sales Manager", () => {
+  const users = [{ email: "manager@wrench-wise.com", fullName: "Sales Manager", role: "sales_manager" as const, active: true }];
+  const formerStaff = [{ id: "FORMER-1", fullName: "Former Sales", email: "former@example.com", role: "sales" as const, departedAt: "2026-01-01", createdAt: "2026-01-01T00:00:00.000Z" }];
+  const resolved = resolveHistoricSalesOwner("former@example.com", users, formerStaff);
+  assert.ok(!("error" in resolved));
+  if ("error" in resolved) return;
+  assert.equal(resolved.currentSalesOwnerEmail, "manager@wrench-wise.com");
+  assert.equal(resolved.historicSalesOwner?.fullName, "Former Sales");
+  assert.equal(resolved.historicSalesOwner?.role, "former_sales");
 });

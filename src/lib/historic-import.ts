@@ -5,6 +5,7 @@ import ExcelJS from "exceljs";
 import { listUsers, type LocalUser } from "./auth.ts";
 import { listBatches, type Batch } from "./batches.ts";
 import { database } from "./database.ts";
+import { listFormerStaff, type FormerStaffMember } from "./former-staff.ts";
 import { dropOffReasons, type DropOffReason, type LearnerOutcomeStatus } from "./learner-records.ts";
 import { getProgram, resolveProgramKey } from "./programs.ts";
 import type { Ticket, TicketStatus } from "./tickets.ts";
@@ -185,7 +186,7 @@ export async function parseHistoricWorkbook(buffer: Buffer): Promise<HistoricImp
 export async function validateHistoricImport(buffer: Buffer): Promise<{ parsed: HistoricImport; preview: HistoricImportPreview }> {
   const parsed = await parseHistoricWorkbook(buffer);
   const issues = [...parsed.issues];
-  const [users, batches] = await Promise.all([listUsers(), listBatches(undefined, true)]);
+  const [users, batches, formerStaff] = await Promise.all([listUsers(), listBatches(undefined, true), listFormerStaff()]);
   const usersByEmail = new Map(users.map((user) => [user.email.toLowerCase(), user]));
   const batchesByName = new Map(batches.map((batch) => [`${batch.programKey}|${batch.name.toLowerCase()}`, batch]));
   const ids = new Set<string>();
@@ -200,7 +201,8 @@ export async function validateHistoricImport(buffer: Buffer): Promise<{ parsed: 
     const programKey = historicProgramKey(learner.programme);
     if (!getProgram(programKey)) issues.push({ sheet: "Learners", row, field: "Programme", message: "Programme does not match a WrenchWise programme." });
     if (!batchesByName.has(`${programKey}|${learner.batchName.toLowerCase()}`)) issues.push({ sheet: "Learners", row, field: "Batch name", message: "Batch name does not match an existing batch for this programme." });
-    validateOwner(usersByEmail, learner.salesAgentEmail, "Sales Agent email", row, issues, ["sales_manager", "sales_associate", "sales"]);
+    const salesOwner = resolveHistoricSalesOwner(learner.salesAgentEmail, users, formerStaff);
+    if ("error" in salesOwner) issues.push({ sheet: "Learners", row, field: "Sales Agent email", message: salesOwner.error });
     if (learner.operationsOwnerEmail) validateOwner(usersByEmail, learner.operationsOwnerEmail, "Operations Owner email", row, issues, ["ops_manager", "ops_associate", "operations"]);
   }
   const references = new Set<string>();
@@ -225,6 +227,19 @@ export async function validateHistoricImport(buffer: Buffer): Promise<{ parsed: 
 
 function findRow<T>(items: T[], item: T) { return items.indexOf(item); }
 
+type HistoricSalesOwnerResolution = { currentSalesOwnerEmail: string; historicSalesOwner?: NonNullable<Ticket["historicSalesOwner"]> } | { error: string };
+
+export function resolveHistoricSalesOwner(salesAgentEmail: string, users: Pick<LocalUser, "email" | "fullName" | "role" | "active">[], formerStaff: FormerStaffMember[]): HistoricSalesOwnerResolution {
+  const email = salesAgentEmail.trim().toLowerCase();
+  const activeSalesOwner = users.find((user) => user.email.toLowerCase() === email && user.active && ["sales_manager", "sales_associate", "sales"].includes(user.role));
+  if (activeSalesOwner) return { currentSalesOwnerEmail: activeSalesOwner.email };
+  const formerSalesOwner = formerStaff.find((person) => person.email.toLowerCase() === email);
+  const salesRecoveryOwner = users.find((user) => user.active && user.role === "sales_manager");
+  if (formerSalesOwner && salesRecoveryOwner) return { currentSalesOwnerEmail: salesRecoveryOwner.email, historicSalesOwner: { fullName: formerSalesOwner.fullName, email: formerSalesOwner.email, role: "former_sales" as const, departedAt: formerSalesOwner.departedAt } };
+  if (formerSalesOwner) return { error: "An active Sales Manager is required as the recovery owner for a former Sales member." };
+  return { error: "Sales Agent email must match an active Sales user or a Former Sales staff entry." };
+}
+
 function validateOwner(users: Map<string, Pick<LocalUser, "active" | "role">>, email: string, field: string, row: number, issues: ImportIssue[], roles: LocalUser["role"][]) {
   const owner = users.get(email);
   if (!owner || !owner.active || !roles.includes(owner.role)) issues.push({ sheet: "Learners", row, field, message: `${field} must match an active ${roles[0].startsWith("sales") ? "Sales" : "Operations"} user in the portal.` });
@@ -247,7 +262,7 @@ export async function importHistoricData(parsed: HistoricImport, filename: strin
   if (!sql) throw new Error("Historic imports require the Neon database connection. Add DATABASE_URL before importing.");
   const importId = `IMP-${randomBytes(5).toString("hex").toUpperCase()}`;
   const importedAt = new Date().toISOString();
-  const batches = await listBatches(undefined, true);
+  const [batches, users, formerStaff] = await Promise.all([listBatches(undefined, true), listUsers(), listFormerStaff()]);
   const batchByKey = new Map(batches.map((batch) => [`${batch.programKey}|${batch.name.toLowerCase()}`, batch]));
   await sql.transaction((tx) => {
     const queries = [tx`INSERT INTO historic_imports (id, source_filename, learner_count, collection_count, imported_by, imported_at) VALUES (${importId}, ${filename}, ${parsed.learners.length}, ${parsed.collections.length}, ${actorEmail}, ${importedAt})`];
@@ -257,14 +272,16 @@ export async function importHistoricData(parsed: HistoricImport, filename: strin
       const programKey = historicProgramKey(learner.programme);
       const program = getProgram(programKey);
       const batch = batchByKey.get(`${programKey}|${learner.batchName.toLowerCase()}`) as Batch;
+      const salesOwner = resolveHistoricSalesOwner(learner.salesAgentEmail, users, formerStaff);
+      if ("error" in salesOwner) throw new Error(`Cannot import ${learner.studentId}: ${salesOwner.error}`);
       const ticket: Ticket = {
         id, reference: `WW-HIST-${learner.studentId}`, studentId: learner.studentId, status: ticketStatusFor(learner), createdAt: `${learner.saleDate}T00:00:00.000Z`, createdBy: actorEmail,
-        salesOwnerEmail: learner.salesAgentEmail, opsOwnerEmail: learner.operationsOwnerEmail || undefined, studentName: learner.learnerName, email: learner.email, phone: "Not imported", program: program?.name ?? learner.programme, programKey,
+        salesOwnerEmail: salesOwner.currentSalesOwnerEmail, historicSalesOwner: salesOwner.historicSalesOwner, opsOwnerEmail: learner.operationsOwnerEmail || undefined, studentName: learner.learnerName, email: learner.email, phone: "Not imported", program: program?.name ?? learner.programme, programKey,
         programFeePaise: program?.feePaise ?? learner.agreedFeePaise, discountPaise: Math.max(0, (program?.feePaise ?? learner.agreedFeePaise) - learner.agreedFeePaise), agreedPricePaise: learner.agreedFeePaise, initialPaymentPaise: learner.initialAmountPaise,
         paymentId: "", paymentCommitment: learner.paymentPlan === "EMI" ? `EMI ₹${(learner.monthlyEmiPaise / 100).toLocaleString("en-IN")} × ${learner.emiTenureMonths}` : "Full payment", specialInstructions: learner.notes, trainerExpectations: "", batchTiming: "Historic import", prerequisiteConfirmation: "Historic import", nextAction: learner.onboardingStatus === "Onboarded" ? "Historic record imported" : "Continue onboarding",
         onboarding: { callCompleted: learner.onboardingStatus === "Onboarded", callOutcome: "Historic import", followUpAttempts: 0, batchId: batch.id, batchAssignment: batch.name, futureBatch: learner.lifecycle === "Future onboarding", clarityRequired: false, notes: learner.notes, updatedAt: learner.onboardingCompletedDate, updatedBy: actorEmail },
         trainerCentral: { status: learner.trainerCentralAccess === "Granted" ? "enrolled" : learner.trainerCentralAccess === "Invited" ? "invited" : "not_enrolled", batchId: batch.id, courseId: batch.trainerCentralCourseId },
-        comments: [], communications: [], activity: [{ id: `import-${importId}`, type: "submitted", body: `Historic learner imported from ${filename}.`, createdAt: importedAt, actor: actorEmail }],
+        comments: [], communications: [], activity: [{ id: `import-${importId}`, type: "submitted", body: `Historic learner imported from ${filename}.${salesOwner.historicSalesOwner ? ` Original Sales owner: ${salesOwner.historicSalesOwner.fullName} (former staff); current Sales recovery owner: ${salesOwner.currentSalesOwnerEmail}.` : ""}`, createdAt: importedAt, actor: actorEmail }],
       };
       ticketByStudentId.set(learner.studentId, id);
       queries.push(tx`INSERT INTO tickets (id, student_id, status, created_at, email, phone, sales_owner_email, ops_owner_email, payment_id, payload) VALUES (${ticket.id}, ${ticket.studentId}, ${ticket.status}, ${ticket.createdAt}, ${ticket.email}, ${ticket.phone}, ${ticket.salesOwnerEmail}, ${ticket.opsOwnerEmail || null}, ${null}, ${JSON.stringify(ticket)}::jsonb)`);

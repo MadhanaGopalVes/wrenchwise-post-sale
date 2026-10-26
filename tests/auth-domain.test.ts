@@ -11,6 +11,7 @@ test("team access accepts only exact WrenchWise company addresses", () => {
   assert.equal(isWrenchWiseEmail("anita@gmail.com"), false);
 });
 
-test("the browser pattern accepts a valid company email", () => {
+test("the server company-email rule accepts valid team addresses", () => {
   assert.equal(new RegExp(companyEmailPattern, "i").test("madhanagopalves@wrench-wise.com"), true);
+  assert.equal(new RegExp(companyEmailPattern, "i").test("mathiarasan.surenthiran@wrench-wise.com"), true);
 });

@@ -1,6 +1,6 @@
 # Changelog
 
-- Corrected the browser-side company-email pattern used at sign-in and added a regression check for a valid @wrench-wise.com address. The server-side exact-domain and active-account checks remain unchanged.
+- Removed the brittle browser-side company-email regex from sign-in, so valid team addresses are not blocked by an unhelpful native popup. The server still enforces the exact @wrench-wise.com domain, an active account, and a valid password; regression checks cover valid company addresses.
 
 - Added historic ownership continuity for imports: Operations Managers can maintain a Former Sales staff directory without creating staff access, historic tickets retain that original Sales identity, and an active Sales Manager becomes the live Sales recovery owner. Blank Operations ownership remains in the Operations Manager recovery queue.
 

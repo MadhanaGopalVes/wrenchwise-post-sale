@@ -1,0 +1,39 @@
+import { cookies } from "next/headers";
+
+import { readSession } from "@/lib/auth";
+import { createHistoricReviewTicket, listHistoricReviewRecords, saveHistoricReviewRecord, stageHistoricWorkbook, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
+
+export const runtime = "nodejs";
+const permitted = ["admin", "ops_manager"];
+
+async function actor() {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  if (!user || !permitted.includes(user.role)) return undefined;
+  return user;
+}
+
+export async function GET() {
+  if (!(await actor())) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
+  return Response.json({ records: await listHistoricReviewRecords() });
+}
+
+export async function POST(request: Request) {
+  const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
+  try {
+    const form = await request.formData(); const workbook = form.get("workbook");
+    if (!(workbook instanceof File) || !workbook.name.toLowerCase().endsWith(".xlsx") || workbook.size > 5 * 1024 * 1024) return Response.json({ error: "Choose an approved .xlsx workbook up to 5 MB." }, { status: 400 });
+    const count = await stageHistoricWorkbook(Buffer.from(await workbook.arrayBuffer()), workbook.name, user.email);
+    return Response.json({ count, records: await listHistoricReviewRecords() });
+  } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Unable to stage historic learners." }, { status: 400 }); }
+}
+
+export async function PATCH(request: Request) {
+  const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
+  try {
+    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean };
+    if (body.create && body.id) return Response.json({ ticketId: await createHistoricReviewTicket(body.id, user.email), records: await listHistoricReviewRecords() });
+    if (!body.id || !body.draft || !body.state) return Response.json({ error: "Review record, draft, and state are required." }, { status: 400 });
+    await saveHistoricReviewRecord(body.id, body.draft, body.state, user.email);
+    return Response.json({ records: await listHistoricReviewRecords() });
+  } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Unable to save the review." }, { status: 400 }); }
+}

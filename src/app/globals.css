@@ -774,6 +774,11 @@ input:focus, select:focus, textarea:focus, .richEditor:focus { border-color: var
 .commandAction { color: var(--color-primary); }
 .commandDrawerScrim { position: fixed; z-index: 39; inset: 0; border: 0; border-radius: 0; background: rgba(3, 10, 18, .44); cursor: default; }
 .commandDrawer { z-index: 40; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 24px; background: var(--color-base-200); box-shadow: var(--drawer-shadow); }
+.historicReviewDrawer { width: min(720px, 100vw); overflow-y: auto; }
+.reviewForm { display: grid; gap: .8rem; margin-top: 1rem; }
+.reviewForm label, .reviewPayment { display: grid; gap: .35rem; }
+.reviewPayment { grid-template-columns: 1.2fr 1fr 1fr 1.2fr; }
+@media (max-width: 640px) { .reviewPayment { grid-template-columns: 1fr; } }
 .commandDrawerHeader > div > span, .commandChecklist span, .commandTimeline span { color: var(--muted); }
 .commandChecklist, .commandTimeline { border-color: var(--line); }
 .commandChecklist strong, .commandTimeline strong { color: var(--color-base-content); }

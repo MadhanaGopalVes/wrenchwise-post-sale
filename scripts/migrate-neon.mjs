@@ -51,6 +51,26 @@ await sql`CREATE TABLE IF NOT EXISTS tickets (
 await sql`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 0`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_ticket_payment_id ON tickets(payment_id) WHERE payment_id IS NOT NULL AND payment_id <> ''`;
 await sql`CREATE INDEX IF NOT EXISTS ticket_search_index ON tickets(email, phone, student_id)`;
+await sql`CREATE TABLE IF NOT EXISTS historic_review_records (
+  id TEXT PRIMARY KEY,
+  source_filename TEXT NOT NULL,
+  source_row INTEGER NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('draft', 'needs_clarification', 'ready', 'created')),
+  draft JSONB NOT NULL,
+  created_by TEXT NOT NULL REFERENCES users(email),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  final_ticket_id TEXT REFERENCES tickets(id)
+)`;
+await sql`CREATE TABLE IF NOT EXISTS historic_review_events (
+  id TEXT PRIMARY KEY,
+  review_id TEXT NOT NULL REFERENCES historic_review_records(id),
+  event_type TEXT NOT NULL,
+  body TEXT NOT NULL,
+  actor TEXT NOT NULL REFERENCES users(email),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`CREATE INDEX IF NOT EXISTS historic_review_state_updated ON historic_review_records(state, updated_at DESC)`;
 await sql`CREATE TABLE IF NOT EXISTS ticket_events (
   event_id TEXT PRIMARY KEY,
   ticket_id TEXT NOT NULL REFERENCES tickets(id),

@@ -12,7 +12,7 @@ function message(error: unknown) { return error instanceof Error ? error.message
 
 export async function POST(request: Request) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
-  if (!user || user.role !== "admin") return Response.json({ error: "Administrator access is required." }, { status: 403 });
+  if (!user || !["admin", "ops_manager"].includes(user.role)) return Response.json({ error: "Administrator or Operations Manager access is required." }, { status: 403 });
   try {
     const form = await request.formData();
     const mode = String(form.get("mode") ?? "preview");

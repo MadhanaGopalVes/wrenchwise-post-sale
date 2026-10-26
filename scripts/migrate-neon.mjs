@@ -28,6 +28,14 @@ await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS zoho_connected_at TIMESTAMP
 await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_sales_manager ON users(role) WHERE role = 'sales_manager' AND active = true`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_ops_manager ON users(role) WHERE role = 'ops_manager' AND active = true`;
+await sql`CREATE TABLE IF NOT EXISTS former_staff (
+  id TEXT PRIMARY KEY,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL CHECK (role = 'sales'),
+  departed_at DATE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
 await sql`CREATE TABLE IF NOT EXISTS tickets (
   id TEXT PRIMARY KEY,
   student_id TEXT NOT NULL UNIQUE,

@@ -35,7 +35,7 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
     { href: "/admin/batches", title: "Program batches", icon: "batches", show: canAccessOperations(user.role), group: "Delivery" },
     { href: "/trainercentral", title: "TrainerCentral", icon: "learning", show: canAccessOperations(user.role), group: "Delivery" },
     { href: "/admin/users", title: "Team access", icon: "team", show: canManageOperationsTeam(user.role), group: "Administration" },
-    { href: "/admin/data-import", title: "Data import", icon: "import", show: user.role === "admin", group: "Administration" },
+    { href: "/admin/data-import", title: "Data import", icon: "import", show: ["admin", "ops_manager"].includes(user.role), group: "Administration" },
     { href: "/admin/integrations", title: "Integration health", icon: "dashboard", show: user.role === "admin", group: "Administration" },
   ].filter((link) => link.show && (connected || link.href === "/dashboard"));
   const groups = ["Workspace", "Delivery", "Administration"] as const;

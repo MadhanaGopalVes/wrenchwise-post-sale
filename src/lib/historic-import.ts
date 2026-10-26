@@ -237,7 +237,8 @@ export function resolveHistoricSalesOwner(salesAgentEmail: string, users: Pick<L
   const salesRecoveryOwner = users.find((user) => user.active && user.role === "sales_manager");
   if (formerSalesOwner && salesRecoveryOwner) return { currentSalesOwnerEmail: salesRecoveryOwner.email, historicSalesOwner: { fullName: formerSalesOwner.fullName, email: formerSalesOwner.email, role: "former_sales" as const, departedAt: formerSalesOwner.departedAt } };
   if (formerSalesOwner) return { error: "An active Sales Manager is required as the recovery owner for a former Sales member." };
-  return { error: "Sales Agent email must match an active Sales user or a Former Sales staff entry." };
+  if (salesRecoveryOwner) return { currentSalesOwnerEmail: salesRecoveryOwner.email, historicSalesOwner: { fullName: "Historic Sales owner", email, role: "historic_sales" as const } };
+  return { error: "An active Sales Manager is required as the recovery owner for historic Sales ownership." };
 }
 
 function validateOwner(users: Map<string, Pick<LocalUser, "active" | "role">>, email: string, field: string, row: number, issues: ImportIssue[], roles: LocalUser["role"][]) {
@@ -264,9 +265,9 @@ export async function importHistoricData(parsed: HistoricImport, filename: strin
   const importedAt = new Date().toISOString();
   const [batches, users, formerStaff] = await Promise.all([listBatches(undefined, true), listUsers(), listFormerStaff()]);
   const batchByKey = new Map(batches.map((batch) => [`${batch.programKey}|${batch.name.toLowerCase()}`, batch]));
+  const ticketByStudentId = new Map<string, string>();
   await sql.transaction((tx) => {
     const queries = [tx`INSERT INTO historic_imports (id, source_filename, learner_count, collection_count, imported_by, imported_at) VALUES (${importId}, ${filename}, ${parsed.learners.length}, ${parsed.collections.length}, ${actorEmail}, ${importedAt})`];
-    const ticketByStudentId = new Map<string, string>();
     for (const learner of parsed.learners) {
       const id = `HIST-${randomBytes(8).toString("hex").toUpperCase()}`;
       const programKey = historicProgramKey(learner.programme);
@@ -297,7 +298,7 @@ export async function importHistoricData(parsed: HistoricImport, filename: strin
     }
     return queries;
   });
-  return { importId, learnerCount: parsed.learners.length, collectionCount: parsed.collections.filter((collection) => collection.amountPaise).length };
+  return { importId, learnerCount: parsed.learners.length, collectionCount: parsed.collections.filter((collection) => collection.amountPaise).length, ticketIds: Object.fromEntries(ticketByStudentId) };
 }
 
 export async function listHistoricImports(): Promise<HistoricImportHistory> {

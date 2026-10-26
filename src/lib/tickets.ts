@@ -32,7 +32,7 @@ export type Ticket = {
   createdAt: string;
   createdBy: string;
   salesOwnerEmail: string;
-  historicSalesOwner?: { fullName: string; email: string; role: "former_sales"; departedAt?: string };
+  historicSalesOwner?: { fullName: string; email: string; role: "former_sales" | "historic_sales"; departedAt?: string };
   opsOwnerEmail?: string;
   onboardingSlaAlertedAt?: string;
   slaAlerts?: Record<string, string>;

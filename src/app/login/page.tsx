@@ -33,7 +33,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           {success === "setup" && <p className="notice">Setup complete. Sign in with your new password.</p>}
           {success === "password" && <p className="notice">Password created securely. Sign in to open your WrenchWise workspace.</p>}
           <form action={login}>
-            <label>Company email<input name="email" type="email" autoComplete="email" defaultValue={email} placeholder="you@wrench-wise.com" pattern="^[^@\\s]+@wrench-wise\\.com$" title="Use your @wrench-wise.com company email" required /></label>
+            <label>Company email<input name="email" type="email" autoComplete="email" defaultValue={email} placeholder="you@wrench-wise.com" title="Use your @wrench-wise.com company email" required /></label>
             <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
             <button type="submit" disabled={!configured}>Sign in</button>
           </form>

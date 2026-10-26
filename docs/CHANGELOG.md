@@ -1,5 +1,7 @@
 # Changelog
 
+- Removed the brittle browser-side company-email regex from sign-in, so valid team addresses are not blocked by an unhelpful native popup. The server still enforces the exact @wrench-wise.com domain, an active account, and a valid password; regression checks cover valid company addresses.
+
 - Added historic ownership continuity for imports: Operations Managers can maintain a Former Sales staff directory without creating staff access, historic tickets retain that original Sales identity, and an active Sales Manager becomes the live Sales recovery owner. Blank Operations ownership remains in the Operations Manager recovery queue.
 
 - Reset the WrenchWise visual system around two semantic daisyUI themes: a crisp neutral light workspace and a premium midnight dark workspace. Rebuilt shared navigation, surfaces, form controls, queue hierarchy, and ticket panels around consistent contrast, spacing, and elevation. The Operations priority view now shows only the four most urgent learners, while its learner briefing opens as a proper scrim-backed overlay drawer rather than competing with the queue layout.

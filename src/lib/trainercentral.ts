@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { database } from "./database.ts";
 
 type CourseMember = { id?: string; courseMembersId?: string; email?: string; userId?: string };
+export type TrainerCentralLearnerReports = { engagement: unknown; tests: unknown; fetchedAt: string };
 type RuntimeConfig = { domain: string; orgId: string; clientId: string; clientSecret: string; refreshToken: string };
 export type TrainerCentralCourse = { courseId: string; courseName: string; subtitle: string; courseUrl: string; publishStatus: string; enrolledCount: number; trainerName: string; syncedAt?: string };
 
@@ -163,6 +164,22 @@ export async function grantTrainerCentralAccess(input: { courseId: string; email
   await api(`/api/v4/${encodeURIComponent(orgId)}/addCourseAttendee.json`, { method: "POST", body: JSON.stringify({ courseAttendee: { email: input.email, ...learnerName(input.studentName), courseId: input.courseId } }) });
   const created = await membership(input.courseId, input.email);
   return { status: created ? "enrolled" as const : "invited" as const, memberId: created?.courseMembersId ?? created?.id ?? "", userId: created?.userId ?? "", alreadyEnrolled: false };
+}
+
+/**
+ * Retrieves the two documented, read-only learner report endpoints.  The raw
+ * response is deliberately kept on the server; callers persist only the
+ * small operational summary they need.
+ */
+export async function getTrainerCentralLearnerReports(input: { courseId: string; courseMemberId: string }): Promise<TrainerCentralLearnerReports> {
+  const { orgId } = await runtimeConfig();
+  const courseId = encodeURIComponent(input.courseId);
+  const memberId = encodeURIComponent(input.courseMemberId);
+  const [engagement, tests] = await Promise.all([
+    api(`/api/v4/${encodeURIComponent(orgId)}/course/${courseId}/courseMember/${memberId}/courseEngagement.json`),
+    api(`/api/v4/${encodeURIComponent(orgId)}/course/${courseId}/courseMember/${memberId}/testReport.json`),
+  ]);
+  return { engagement, tests, fetchedAt: new Date().toISOString() };
 }
 
 export function createTrainerCentralState() { return randomBytes(24).toString("hex"); }

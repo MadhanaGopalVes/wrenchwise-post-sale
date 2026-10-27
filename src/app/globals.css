@@ -304,6 +304,12 @@ tbody tr:hover { background: rgba(68, 145, 176, .12); }
 .status-onboarded, .lms-enrolled { color: #62eab4; background: rgba(0, 199, 128, .12); }
 .status-future_onboarding, .lms-invited, .lms-not_enrolled { color: #ffd477; background: rgba(255, 190, 71, .11); }
 .status-pending_clarity, .lms-failed { color: #ff9c9c; background: rgba(235, 78, 92, .12); }
+.learningRisk-on_track { color: #62eab4; background: rgba(0, 199, 128, .12); }
+.learningRisk-attention { color: #ffd477; background: rgba(255, 190, 71, .11); }
+.learningRisk-critical { color: #ff9c9c; background: rgba(235, 78, 92, .12); }
+.learningRisk-unavailable { color: #9fc0d0; background: rgba(95, 139, 160, .12); }
+.learningHealth { display: grid; gap: 16px; margin-top: 22px; border-top: 1px solid var(--line); padding-top: 22px; }
+.learningHealth > form { width: fit-content; }
 .slaWarning { display: block; margin-top: 7px; color: #ffc766; font-weight: 700; }
 .customerWaiting { display: block; width: fit-content; margin-top: 7px; border: 1px solid rgba(89, 210, 255, .36); border-radius: 99px; padding: 3px 7px; background: rgba(33, 133, 183, .16); color: #9ee9ff; font-size: .72rem; font-weight: 800; }
 .success { border: 1px solid rgba(77, 224, 165, .34); border-radius: 12px; padding: 12px 14px; background: rgba(15, 119, 82, .22); color: #c6f7df; font-size: .9rem; line-height: 1.5; }
@@ -474,6 +480,8 @@ details summary { margin-top: 8px; color: #72ddff; font-weight: 750; cursor: poi
 .analyticsKpi > span { color: #a9c9d7; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .analyticsKpi strong { display: block; margin: 11px 0 7px; font-size: clamp(1.8rem, 2.7vw, 2.5rem); letter-spacing: -.06em; }
 .analyticsKpi small { color: #8db1c2; font-size: 12px; }
+.learningAnalytics .analyticsKpis { padding: 0 20px 20px; }
+.learningAnalytics .tableScroll { border-top: 1px solid rgba(145,205,232,.1); }
 .analyticsGrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(270px, .8fr) minmax(270px, .85fr); gap: 16px; }
 .analyticsPanel { overflow: hidden; min-width: 0; }
 .analyticsPanelHeading { display: flex; align-items: start; justify-content: space-between; gap: 16px; padding: 19px 21px 14px; border-bottom: 1px solid rgba(145,205,232,.1); }

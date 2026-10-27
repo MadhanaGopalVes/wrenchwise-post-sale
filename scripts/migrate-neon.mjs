@@ -270,6 +270,47 @@ await sql`ALTER TABLE batches ADD COLUMN IF NOT EXISTS trainercentral_course_id 
 await sql`ALTER TABLE batches ADD COLUMN IF NOT EXISTS delivery_type TEXT NOT NULL DEFAULT 'live' CHECK (delivery_type IN ('live', 'pre_recorded'))`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_batch_name_per_program ON batches(program_key, lower(name))`;
 await sql`CREATE INDEX IF NOT EXISTS batches_trainercentral_course_id ON batches(trainercentral_course_id) WHERE trainercentral_course_id IS NOT NULL AND trainercentral_course_id <> ''`;
+await sql`CREATE TABLE IF NOT EXISTS trainercentral_learning_snapshots (
+  ticket_id TEXT PRIMARY KEY REFERENCES tickets(id),
+  course_id TEXT NOT NULL,
+  course_member_id TEXT NOT NULL,
+  progress_percent NUMERIC(5, 2),
+  completed_lessons INTEGER,
+  total_lessons INTEGER,
+  completion TEXT NOT NULL DEFAULT 'unavailable' CHECK (completion IN ('completed', 'in_progress', 'not_started', 'unavailable')),
+  completion_date DATE,
+  latest_score_percent NUMERIC(5, 2),
+  best_score_percent NUMERIC(5, 2),
+  test_attempt_count INTEGER NOT NULL DEFAULT 0,
+  passed_assessment_count INTEGER NOT NULL DEFAULT 0,
+  total_assessment_count INTEGER NOT NULL DEFAULT 0,
+  last_activity_at TEXT,
+  source_status TEXT NOT NULL DEFAULT 'unavailable' CHECK (source_status IN ('synced', 'unavailable', 'failed')),
+  last_error TEXT,
+  synced_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`CREATE TABLE IF NOT EXISTS trainercentral_attendance_imports (
+  id TEXT PRIMARY KEY,
+  source_filename TEXT NOT NULL,
+  source_sha256 TEXT NOT NULL UNIQUE,
+  row_count INTEGER NOT NULL,
+  imported_by TEXT NOT NULL REFERENCES users(email),
+  imported_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`CREATE TABLE IF NOT EXISTS trainercentral_attendance_records (
+  id TEXT PRIMARY KEY,
+  import_id TEXT NOT NULL REFERENCES trainercentral_attendance_imports(id),
+  ticket_id TEXT NOT NULL REFERENCES tickets(id),
+  course_id TEXT NOT NULL,
+  session_date DATE NOT NULL,
+  session_title TEXT NOT NULL,
+  scheduled_minutes INTEGER NOT NULL CHECK (scheduled_minutes >= 0),
+  attended_minutes INTEGER NOT NULL CHECK (attended_minutes >= 0 AND attended_minutes <= scheduled_minutes),
+  status TEXT NOT NULL CHECK (status IN ('present', 'late', 'absent', 'excused')),
+  imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(ticket_id, course_id, session_date, session_title)
+)`;
+await sql`CREATE INDEX IF NOT EXISTS trainercentral_attendance_ticket_id ON trainercentral_attendance_records(ticket_id)`;
 
 // Backfill the existing permanent record timeline once; event IDs make reruns safe.
 for (const row of await sql`SELECT id, payload FROM tickets`) {

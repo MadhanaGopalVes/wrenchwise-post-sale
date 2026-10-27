@@ -2,6 +2,7 @@ import { database } from "./database.ts";
 import { listBatches } from "./batches.ts";
 import { listUsers } from "./auth.ts";
 import { isCustomerWaiting, listTickets, type Ticket } from "./tickets.ts";
+import { getLearningData, learningRisk, type LearningRisk } from "./trainercentral-learning.ts";
 
 export type AnalyticsRecord = {
   ticketId: string;
@@ -34,6 +35,11 @@ export type AnalyticsRecord = {
   learnerWaiting: boolean;
   firstResponseMinutes?: number;
   reopened: boolean;
+  learningProgressPercent?: number;
+  attendancePercent?: number;
+  latestTestScorePercent?: number;
+  learningCompletion?: "completed" | "in_progress" | "not_started" | "unavailable";
+  learningRisk?: LearningRisk;
 };
 
 export type AnalyticsData = {
@@ -72,6 +78,7 @@ function firstResponseMinutes(ticket: Ticket) {
  */
 export async function getAnalyticsData(): Promise<AnalyticsData> {
   const [tickets, users, batches] = await Promise.all([listTickets(), listUsers(), listBatches(undefined, true)]);
+  const learning = await getLearningData(tickets.map((ticket) => ticket.id));
   const names = new Map(users.map((user) => [user.email, user.fullName || user.email]));
   const batchById = new Map(batches.map((batch) => [batch.id, batch]));
   const sql = database();
@@ -105,6 +112,8 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
     const batch = batchById.get(batchId);
     const outcome = outcomes.get(ticket.id);
     const plan = plans.get(ticket.id);
+    const learningSnapshot = learning.snapshots.get(ticket.id);
+    const attendance = learning.attendance.get(ticket.id);
     const collectedPaise = collections.get(ticket.id) ?? ticket.initialPaymentPaise ?? 0;
     const agreedFeePaise = ticket.agreedPricePaise;
     return {
@@ -138,6 +147,11 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
       learnerWaiting: isCustomerWaiting(ticket),
       firstResponseMinutes: firstResponseMinutes(ticket),
       reopened: ticket.activity.some((item) => item.type === "status" && item.body.includes("Status changed to New") && item.createdAt > ticket.createdAt),
+      learningProgressPercent: learningSnapshot?.progressPercent,
+      attendancePercent: attendance?.attendancePercent,
+      latestTestScorePercent: learningSnapshot?.latestScorePercent,
+      learningCompletion: learningSnapshot?.completion,
+      learningRisk: learningRisk(learningSnapshot, attendance),
     } satisfies AnalyticsRecord;
   });
 

@@ -29,6 +29,8 @@ Browser
 - Round-robin assignment happens synchronously at ticket creation. A four-hour SLA check runs when the Operations queue/dashboard is opened and through the secured daily free-tier reconciliation route; the alert is persisted on the ticket so it is sent once, and reassignment remains a manager decision.
 - TrainerCentral remains the learning system of record.
 - TrainerCentral uses its own server-side OAuth grant. Student email is the canonical LMS identity key; phone is not used for LMS matching.
+- A ticket-level learning snapshot uses only TrainerCentral's documented read-only course-engagement and test-report endpoints. It is refreshed on an authorized operator request and stores a bounded summary (progress, lesson counts, completion, score aggregates, and refresh time), not raw API payloads or assessment answers.
+- TrainerCentral has no published attendance endpoint in the integration scope. Attendance is therefore a manager-approved XLSX import with a documented template, exact Student ID/course/session matching, source-file hash audit, duplicate-session rejection, and a transparent calculated percentage. The portal never estimates attendance or scrapes the TrainerCentral UI.
 - PostgreSQL caches the synchronized TrainerCentral course catalogue so batch forms use published courses and their assigned speakers without a live LMS request on every page load.
 - Every mutating LMS request is recorded with a local idempotency key and verified by reading course membership before the portal reports success.
 - The documented create-course API produces a draft shell only. Course content, trainer assignment, and publishing are not treated as automated until an official endpoint or an approved manual readiness step exists.
@@ -38,7 +40,7 @@ Browser
 - Batch records are normalized in PostgreSQL; ticket onboarding keeps both the batch ID and a display snapshot for audit history.
 - Batch-to-course mapping is many-to-one: operational cohorts can share a TrainerCentral course. The ticket's assigned batch is the single source for the portal student list and enrollment target.
 - Historic learner migration is an Administrator-only, one-time workflow. A server-side Excel parser verifies Student IDs, learner ownership, programme/batch mappings, and basic payment safety before a final confirmation creates ticket records, immutable payment-ledger entries, payment plans, learner outcomes, and an import audit record. The importer never sends email or changes TrainerCentral access.
-- Analytics is a read-only projection of those same ticket, batch, learner-outcome, payment-plan, and append-only ledger records. It does not create a second learner store. Administrator, Operations Manager, and Management roles can filter by dates, ownership, programme, batch, lifecycle, onboarding, LMS and payment-plan status; each chart selection narrows the underlying learner table and the current view exports as CSV.
+- Analytics is a read-only projection of those same ticket, batch, learner-outcome, payment-plan, append-only ledger, learning-snapshot, and attendance records. It does not create a second learner store. Administrator, Operations Manager, and Management roles can filter by dates, ownership, programme, batch, lifecycle, onboarding, LMS, payment-plan, and learning risk; each chart selection narrows the underlying learner table and the current view exports as CSV.
 
 ## Initial deployment
 

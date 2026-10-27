@@ -71,6 +71,8 @@ await sql`CREATE TABLE IF NOT EXISTS historic_review_events (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`;
 await sql`CREATE INDEX IF NOT EXISTS historic_review_state_updated ON historic_review_records(state, updated_at DESC)`;
+await sql`ALTER TABLE historic_review_records DROP CONSTRAINT IF EXISTS historic_review_records_state_check`;
+await sql`ALTER TABLE historic_review_records ADD CONSTRAINT historic_review_records_state_check CHECK (state IN ('draft', 'needs_clarification', 'ready', 'created', 'discarded'))`;
 await sql`CREATE TABLE IF NOT EXISTS ticket_events (
   event_id TEXT PRIMARY KEY,
   ticket_id TEXT NOT NULL REFERENCES tickets(id),

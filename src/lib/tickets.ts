@@ -126,7 +126,7 @@ export async function saveTicket(ticket: Ticket) {
   if (sql) {
     const nextRevision = (ticket.revision ?? 0) + 1;
     const payload = { ...ticket, revision: nextRevision };
-    const rows = await sql`UPDATE tickets SET ops_owner_email = ${ticket.opsOwnerEmail || null}, payment_id = ${ticket.paymentId || null}, payload = ${JSON.stringify(payload)}::jsonb, revision = revision + 1 WHERE id = ${ticket.id} AND revision = ${ticket.revision ?? 0} RETURNING revision`;
+    const rows = await sql`UPDATE tickets SET email = ${ticket.email}, phone = ${ticket.phone}, sales_owner_email = ${ticket.salesOwnerEmail}, ops_owner_email = ${ticket.opsOwnerEmail || null}, payment_id = ${ticket.paymentId || null}, payload = ${JSON.stringify(payload)}::jsonb, revision = revision + 1 WHERE id = ${ticket.id} AND revision = ${ticket.revision ?? 0} RETURNING revision`;
     if (!rows.length) throw new Error("This learner record was updated by another user. Reload it before making another change.");
     ticket.revision = Number(rows[0].revision);
     await persistOperationsRecords(ticket);

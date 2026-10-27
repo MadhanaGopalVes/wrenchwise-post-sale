@@ -34,6 +34,7 @@ async function batchInput(formData: FormData): Promise<BatchInput> {
     programKey: String(formData.get("programKey") ?? ""),
     name: String(formData.get("name") ?? ""),
     mode: String(formData.get("mode") ?? ""),
+    deliveryType: String(formData.get("deliveryType") ?? ""),
     schedule: String(formData.get("schedule") ?? ""),
     startDate: String(formData.get("startDate") ?? ""),
     endDate: String(formData.get("endDate") ?? ""),

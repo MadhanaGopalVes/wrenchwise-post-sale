@@ -9,8 +9,8 @@ export function getOperationsAlerts(ticket: Ticket, installments: CollectionInst
   const alerts: OperationsAlert[] = [];
   if (isCustomerWaiting(ticket)) alerts.push(alert("learner-reply", "urgent", "Learner reply is waiting", "The learner's latest message has no recorded Operations reply.", "Open communication"));
   if (!ticket.opsOwnerEmail) alerts.push(alert("ownership", "urgent", "Ticket needs an Operations owner", "This learner has not yet been assigned to an Operations Associate.", "Assign owner"));
-  if (isOnboardingSlaBreached(ticket.createdAt, Boolean(ticket.onboarding.updatedAt), now)) alerts.push(alert("onboarding-sla", "urgent", "Onboarding SLA is at risk", "Onboarding has not been started within the service target.", "Start onboarding"));
-  if (ticket.onboarding.batchId && ticket.trainerCentral.status !== "enrolled") {
+  if (!["onboarded", "future_onboarding", "dropped_off"].includes(ticket.status) && isOnboardingSlaBreached(ticket.createdAt, Boolean(ticket.onboarding.updatedAt), now)) alerts.push(alert("onboarding-sla", "urgent", "Onboarding SLA is at risk", "Onboarding has not been started within the service target.", "Start onboarding"));
+  if (ticket.status !== "dropped_off" && ticket.onboarding.batchId && ticket.trainerCentral.status !== "enrolled") {
     alerts.push(alert("lms", "attention", "TrainerCentral access pending", `Batch is assigned; current access status is ${ticket.trainerCentral.status.replaceAll("_", " ")}.`, "Open TrainerCentral"));
   }
   const due = installments.find((item) => item.key !== "initial" && (item.status === "overdue" || item.status === "pending"));

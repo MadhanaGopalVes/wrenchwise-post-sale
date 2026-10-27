@@ -1,5 +1,7 @@
 # Changelog
 
+- Completed the historic learner handover: Historic Review now captures onboarding completion, TrainerCentral access, lifecycle, and approved drop-off information, and maps those states into created and repaired tickets. Onboarded and dropped-off historic learners are protected from false onboarding and LMS SLA alerts while their existing payment ledger remains untouched.
+
 - Corrected the Historic Review financial handover: an initial sale payment is now captured separately from historic EMI collections, Indian-style historic dates are normalized before they reach a payment plan, and valid tenure, first EMI month, and monthly EMI details create the ticket schedule. Operations can correct an already imported learner's schedule through a new plan version without changing the append-only payment ledger.
 
 - Added the Analytics Command Briefing: explainable action, change, collection-exposure, ownership/clarity, learner-waiting, LMS-access, process-friction, and batch-readiness views that always drill down to real learner records.

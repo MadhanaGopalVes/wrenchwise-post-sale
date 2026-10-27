@@ -10,3 +10,12 @@ test("operations alerts combine learner reply, LMS, and overdue collection risks
   const alerts = getOperationsAlerts(ticket, [{ key: "emi-1", label: "October 2026", dueOn: "2026-10-01", amountPaise: 10_000_00, baseAmountPaise: 10_000_00, carriedPaise: 0, receivedPaise: 0, status: "overdue", paymentReferences: [] }], new Date("2026-10-04T00:00:00Z").getTime());
   assert.deepEqual(alerts.map((item) => item.title), ["Learner reply is waiting", "Onboarding SLA is at risk", "TrainerCentral access pending", "EMI payment is overdue"]);
 });
+
+test("completed and dropped-off historic learners do not create false onboarding or LMS alerts", () => {
+  const historic = { ...ticket, status: "onboarded", onboarding: { batchId: "batch-1" }, trainerCentral: { status: "enrolled" } } as unknown as Ticket;
+  const completedAlerts = getOperationsAlerts(historic, [], Date.parse("2026-10-10T00:00:00.000Z"));
+  assert.equal(completedAlerts.some((item) => item.id.endsWith(":onboarding-sla") || item.id.endsWith(":lms")), false);
+  const droppedOff = { ...historic, status: "dropped_off", trainerCentral: { status: "not_enrolled" } } as unknown as Ticket;
+  const droppedAlerts = getOperationsAlerts(droppedOff, [], Date.parse("2026-10-10T00:00:00.000Z"));
+  assert.equal(droppedAlerts.some((item) => item.id.endsWith(":onboarding-sla") || item.id.endsWith(":lms")), false);
+});

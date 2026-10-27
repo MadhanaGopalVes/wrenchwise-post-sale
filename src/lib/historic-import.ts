@@ -247,6 +247,7 @@ function validateOwner(users: Map<string, Pick<LocalUser, "active" | "role">>, e
 }
 
 function ticketStatusFor(learner: HistoricLearner): TicketStatus {
+  if (learner.lifecycle === "Dropped off") return "dropped_off";
   if (learner.lifecycle === "Future onboarding") return "future_onboarding";
   if (learner.onboardingStatus === "Onboarded") return "onboarded";
   return "new";

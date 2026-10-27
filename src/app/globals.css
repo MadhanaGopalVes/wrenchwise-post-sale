@@ -838,14 +838,28 @@ html[data-theme="light"] .journey-attention { color: #895a08; background: #fff7e
 html[data-theme="light"] .journey-hold { color: #176ca1; background: #eef7ff; }
 html[data-theme="light"] .journey-ready { color: #08764f; background: #e8f8f0; }
 
+.analyticsCommandBriefing { display: grid; gap: 16px; margin: 18px 0; padding: 22px; border: 1px solid color-mix(in srgb, var(--color-primary) 34%, var(--line)); border-radius: 14px; background: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-200)); }
+.analyticsCommandHeading { display: flex; align-items: start; justify-content: space-between; gap: 20px; }
+.analyticsCommandHeading h2, .analyticsCommandHeading p { margin: 3px 0 0; }
+.analyticsCommandHeading p { color: var(--muted); }
+.analyticsCommandHeading > span { padding: 6px 9px; border-radius: 999px; background: var(--color-base-100); color: var(--muted); font-size: .72rem; font-weight: 750; white-space: nowrap; }
+.commandKpis, .commandBriefGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.commandKpis button, .commandBriefGrid article { display: grid; align-content: start; gap: 5px; min-height: 120px; padding: 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--color-base-100); color: var(--color-base-content); text-align: left; }
+.commandKpis button:hover { border-color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 7%, var(--color-base-100)); transform: none; }
+.commandKpis strong { font-size: 1.4rem; color: var(--color-primary); }.commandKpis span { font-weight: 800; }.commandKpis small, .commandBriefGrid p { color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.commandBriefGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }.commandBriefGrid h3 { margin: 0; font-size: .98rem; }.commandBriefGrid p { margin: 0; }.commandBriefGrid .secondary { align-self: end; margin-top: auto; }
+.commandOperationalBoards { grid-template-columns: repeat(2, minmax(0, 1fr)); }.insightRowButton { display: grid; gap: 3px; width: 100%; padding: 11px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--color-base-content); text-align: left; box-shadow: none; }.insightRowButton:last-child { border-bottom: 0; }.insightRowButton:hover { background: transparent; color: var(--color-primary); box-shadow: none; transform: none; }.insightRowButton span, .insightRowButton small { color: var(--muted); }
+
 @media (max-width: 1100px) {
   body:has(.portalNav) > .shell { margin-left: 260px; padding: 32px 24px 64px; }
   .portalNav { width: 220px; }
   .commandCardGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .commandKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .portalNav { background: var(--color-base-200); }
   body:has(.portalNav) > .shell { margin-left: 0; padding: 26px 16px 54px; }
   .commandCardGrid { grid-template-columns: 1fr; }
   .commandDrawer { width: min(440px, 100vw); }
+  .analyticsCommandHeading { flex-direction: column; }.commandKpis, .commandBriefGrid, .commandOperationalBoards { grid-template-columns: 1fr; }
 }

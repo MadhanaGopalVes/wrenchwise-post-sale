@@ -7,17 +7,49 @@ import { importHistoricData, type HistoricCollection, type HistoricImport, type 
 import { getProgram, resolveProgramKey } from "./programs.ts";
 import { getTicket, saveTicket } from "./tickets.ts";
 
-export type ReviewPayment = { label: string; dueAmount: string; receivedAmount: string; status: "pending" | "paid" | "part_paid"; paidOn: string; paymentReference: string; note: string };
-export type ReviewDraft = { studentId: string; learnerName: string; email: string; programme: string; batchName: string; saleDate: string; agreedFee: string; paymentPlan: "EMI" | "Full payment"; monthlyEmi: string; emiTenureMonths: string; emiStartsOn: string; originalSalesEmail: string; operationsOwnerEmail: string; notes: string; payments: ReviewPayment[] };
+export type ReviewPayment = { label: string; dueAmount: string; receivedAmount: string; status: "pending" | "paid" | "part_paid"; paidOn: string; collectionMonth?: string; paymentReference: string; note: string };
+export type ReviewDraft = { studentId: string; learnerName: string; email: string; programme: string; batchName: string; saleDate: string; agreedFee: string; paymentPlan: "EMI" | "Full payment"; initialPayment: ReviewPayment; monthlyEmi: string; emiTenureMonths: string; emiStartsOn: string; originalSalesEmail: string; operationsOwnerEmail: string; notes: string; payments: ReviewPayment[] };
 export type ReviewRecord = { id: string; sourceFilename: string; sourceRow: number; state: "draft" | "needs_clarification" | "ready" | "created" | "discarded"; draft: ReviewDraft; createdAt: string; updatedAt: string; finalTicketId?: string };
 
-const blankPayment = (): ReviewPayment => ({ label: "Initial payment", dueAmount: "", receivedAmount: "", status: "pending", paidOn: "", paymentReference: "", note: "" });
+const blankPayment = (label = "EMI installment"): ReviewPayment => ({ label, dueAmount: "", receivedAmount: "", status: "pending", paidOn: "", collectionMonth: "", paymentReference: "", note: "" });
 export function blankHistoricReviewDraft(): ReviewDraft {
-  return { studentId: "", learnerName: "", email: "", programme: "", batchName: "", saleDate: "", agreedFee: "", paymentPlan: "Full payment", monthlyEmi: "", emiTenureMonths: "", emiStartsOn: "", originalSalesEmail: "", operationsOwnerEmail: "", notes: "", payments: [blankPayment()] };
+  return { studentId: "", learnerName: "", email: "", programme: "", batchName: "", saleDate: "", agreedFee: "", paymentPlan: "Full payment", initialPayment: blankPayment("Initial payment"), monthlyEmi: "", emiTenureMonths: "", emiStartsOn: "", originalSalesEmail: "", operationsOwnerEmail: "", notes: "", payments: [] };
 }
 const text = (value: ExcelJS.CellValue | undefined) => value === null || value === undefined ? "" : value instanceof Date ? value.toISOString().slice(0, 10) : typeof value === "object" && "text" in value ? String(value.text ?? "") : String(value).trim();
 const field = (row: ExcelJS.Row, headers: Map<string, number>, name: string) => text(row.getCell(headers.get(name.toLowerCase()) ?? 0).value);
-const decode = (row: { id: unknown; source_filename: unknown; source_row: unknown; state: unknown; draft: unknown; created_at: unknown; updated_at: unknown; final_ticket_id: unknown }): ReviewRecord => ({ id: String(row.id), sourceFilename: String(row.source_filename), sourceRow: Number(row.source_row), state: row.state as ReviewRecord["state"], draft: (typeof row.draft === "string" ? JSON.parse(row.draft) : row.draft) as ReviewDraft, createdAt: String(row.created_at), updatedAt: String(row.updated_at), finalTicketId: row.final_ticket_id ? String(row.final_ticket_id) : undefined });
+
+/** Historic spreadsheets commonly use DD-MM-YYYY; normalize before a value can reach a DATE column. */
+export function normalizeHistoricDate(value: string) {
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed) && !Number.isNaN(Date.parse(`${trimmed}T00:00:00Z`))) return trimmed;
+  const match = trimmed.match(/^(\d{2})-(\d{2}|[A-Za-z]{3})-(\d{4})$/);
+  const months: Record<string, string> = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+  const month = match ? (months[match[2].toLowerCase()] ?? match[2]) : undefined;
+  const normalized = match && month ? `${match[3]}-${month}-${match[1]}` : "";
+  return normalized && !Number.isNaN(Date.parse(`${normalized}T00:00:00Z`)) ? normalized : "";
+}
+
+function normalizePayment(value: Partial<ReviewPayment> | undefined, label: string): ReviewPayment {
+  return { ...blankPayment(label), ...value, label: value?.label || label, paidOn: normalizeHistoricDate(value?.paidOn || ""), collectionMonth: normalizeHistoricDate(value?.collectionMonth || "") || (normalizeHistoricDate(value?.paidOn || "") ? `${normalizeHistoricDate(value?.paidOn || "").slice(0, 7)}-01` : "") };
+}
+
+export function normalizeHistoricReviewDraft(value: Partial<ReviewDraft> & { payments?: ReviewPayment[]; initialPayment?: ReviewPayment }): ReviewDraft {
+  const legacyPayments = Array.isArray(value.payments) ? value.payments : [];
+  const legacyInitial = legacyPayments.find((payment) => /initial/i.test(payment.label || ""));
+  return {
+    ...blankHistoricReviewDraft(), ...value,
+    saleDate: normalizeHistoricDate(value.saleDate || ""), emiStartsOn: normalizeHistoricDate(value.emiStartsOn || ""),
+    initialPayment: normalizePayment(value.initialPayment || legacyInitial, "Initial payment"),
+    payments: legacyPayments.filter((payment) => payment !== legacyInitial).map((payment) => normalizePayment(payment, "EMI installment")),
+  };
+}
+function emiInstallmentKey(collectionMonth: string, startsOn: string, tenure: number) {
+  const [collectionYear, collectionMonthNumber] = collectionMonth.slice(0, 7).split("-").map(Number);
+  const [startYear, startMonthNumber] = startsOn.slice(0, 7).split("-").map(Number);
+  const monthOffset = (collectionYear - startYear) * 12 + collectionMonthNumber - startMonthNumber;
+  return `emi-${Math.max(1, Math.min(tenure, monthOffset + 1))}`;
+}
+const decode = (row: { id: unknown; source_filename: unknown; source_row: unknown; state: unknown; draft: unknown; created_at: unknown; updated_at: unknown; final_ticket_id: unknown }): ReviewRecord => ({ id: String(row.id), sourceFilename: String(row.source_filename), sourceRow: Number(row.source_row), state: row.state as ReviewRecord["state"], draft: normalizeHistoricReviewDraft((typeof row.draft === "string" ? JSON.parse(row.draft) : row.draft) as Partial<ReviewDraft>), createdAt: String(row.created_at), updatedAt: String(row.updated_at), finalTicketId: row.final_ticket_id ? String(row.final_ticket_id) : undefined });
 
 export async function listHistoricReviewRecords() {
   const sql = database(); if (!sql) return [] as ReviewRecord[];
@@ -35,7 +67,7 @@ export async function stageHistoricWorkbook(buffer: Buffer, sourceFilename: stri
   for (let sourceRow = 4; sourceRow <= sheet.rowCount; sourceRow += 1) {
     const row = sheet.getRow(sourceRow); const values = Array.isArray(row.values) ? row.values : []; if (!values.some((cell) => text(cell as ExcelJS.CellValue).trim())) continue;
     const initial = field(row, headers, "Initial amount paid (INR)");
-    const draft: ReviewDraft = { studentId: field(row, headers, "Student ID"), learnerName: field(row, headers, "Learner name"), email: field(row, headers, "Company email").toLowerCase(), programme: field(row, headers, "Programme"), batchName: field(row, headers, "Batch name"), saleDate: field(row, headers, "Sale date"), agreedFee: field(row, headers, "Agreed course fee (INR)"), paymentPlan: field(row, headers, "Payment plan") === "EMI" ? "EMI" : "Full payment", monthlyEmi: field(row, headers, "Monthly EMI (INR)"), emiTenureMonths: field(row, headers, "EMI tenure (months)"), emiStartsOn: field(row, headers, "EMI starts"), originalSalesEmail: field(row, headers, "Sales Agent email").toLowerCase(), operationsOwnerEmail: field(row, headers, "Operations Owner email").toLowerCase(), notes: field(row, headers, "Notes"), payments: [{ ...blankPayment(), receivedAmount: initial, status: initial ? "paid" : "pending", paidOn: initial ? field(row, headers, "Sale date") : "" }] };
+    const draft: ReviewDraft = { ...blankHistoricReviewDraft(), studentId: field(row, headers, "Student ID"), learnerName: field(row, headers, "Learner name"), email: field(row, headers, "Company email").toLowerCase(), programme: field(row, headers, "Programme"), batchName: field(row, headers, "Batch name"), saleDate: normalizeHistoricDate(field(row, headers, "Sale date")), agreedFee: field(row, headers, "Agreed course fee (INR)"), paymentPlan: field(row, headers, "Payment plan") === "EMI" ? "EMI" : "Full payment", initialPayment: { ...blankPayment("Initial payment"), receivedAmount: initial, status: initial ? "paid" : "pending", paidOn: initial ? normalizeHistoricDate(field(row, headers, "Sale date")) : "" }, monthlyEmi: field(row, headers, "Monthly EMI (INR)"), emiTenureMonths: field(row, headers, "EMI tenure (months)"), emiStartsOn: normalizeHistoricDate(field(row, headers, "EMI starts")), originalSalesEmail: field(row, headers, "Sales Agent email").toLowerCase(), operationsOwnerEmail: field(row, headers, "Operations Owner email").toLowerCase(), notes: field(row, headers, "Notes") };
     const id = "HR-" + randomBytes(7).toString("hex").toUpperCase();
     await sql`INSERT INTO historic_review_records (id, source_filename, source_row, state, draft, created_by) VALUES (${id}, ${sourceFilename}, ${sourceRow}, 'draft', ${JSON.stringify(draft)}::jsonb, ${actor})`;
     await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${id}, 'staged', 'Historic learner row staged for review.', ${actor})`;
@@ -56,7 +88,7 @@ export async function createManualHistoricReviewRecord(actor: string) {
 export async function saveHistoricReviewRecord(id: string, draft: ReviewDraft, state: ReviewRecord["state"], actor: string) {
   const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
   if (!["draft", "needs_clarification", "ready"].includes(state)) throw new Error("Choose a valid review state.");
-  await sql`UPDATE historic_review_records SET draft = ${JSON.stringify(draft)}::jsonb, state = ${state}, updated_at = now() WHERE id = ${id} AND final_ticket_id IS NULL`;
+  await sql`UPDATE historic_review_records SET draft = ${JSON.stringify(normalizeHistoricReviewDraft(draft))}::jsonb, state = ${state}, updated_at = now() WHERE id = ${id} AND final_ticket_id IS NULL`;
   await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${id}, 'saved', 'Historic learner review saved.', ${actor})`;
 }
 
@@ -75,47 +107,73 @@ export async function updateCreatedHistoricLearner(id: string, draft: ReviewDraf
   const ticketId = rows[0]?.final_ticket_id ? String(rows[0].final_ticket_id) : "";
   if (!ticketId) throw new Error("This staged learner has not been created yet.");
   const ticket = await getTicket(ticketId); if (!ticket) throw new Error("Learner ticket was not found.");
-  const programKey = resolveProgramKey(undefined, draft.programme);
+  const normalized = normalizeHistoricReviewDraft(draft);
+  const programKey = resolveProgramKey(undefined, normalized.programme);
   const program = getProgram(programKey); if (!program) throw new Error("Select a WrenchWise programme or bundle.");
-  const batch = (await listBatches(programKey, true)).find((item) => item.name.toLowerCase() === draft.batchName.trim().toLowerCase());
+  const batch = (await listBatches(programKey, true)).find((item) => item.name.toLowerCase() === normalized.batchName.trim().toLowerCase());
   if (!batch) throw new Error("Select an existing batch that belongs to the selected programme or bundle.");
-  const email = draft.email.trim().toLowerCase();
-  if (!draft.studentId.trim() || !draft.learnerName.trim() || !email.includes("@")) throw new Error("Student ID, learner name, and a valid email are required.");
-  if (ticket.studentId !== draft.studentId.trim()) throw new Error("Student ID cannot be changed after the permanent learner record is created.");
-  ticket.studentName = draft.learnerName.trim();
+  const email = normalized.email.trim().toLowerCase();
+  if (!normalized.studentId.trim() || !normalized.learnerName.trim() || !email.includes("@")) throw new Error("Student ID, learner name, and a valid email are required.");
+  if (ticket.studentId !== normalized.studentId.trim()) throw new Error("Student ID cannot be changed after the permanent learner record is created.");
+  const toPaise = (value: string) => Math.round(Number(value.replace(/[₹,\s]/g, "")) * 100);
+  const initialPaymentPaise = toPaise(normalized.initialPayment.receivedAmount || "0");
+  const monthlyEmiPaise = normalized.paymentPlan === "EMI" ? toPaise(normalized.monthlyEmi) : 0;
+  const tenureMonths = normalized.paymentPlan === "EMI" ? Number(normalized.emiTenureMonths) : 0;
+  if (!Number.isFinite(initialPaymentPaise) || initialPaymentPaise < 0 || initialPaymentPaise > ticket.agreedPricePaise) throw new Error("Enter a valid initial payment that does not exceed the agreed fee.");
+  if (normalized.paymentPlan === "EMI" && (!Number.isFinite(monthlyEmiPaise) || monthlyEmiPaise <= 0 || !Number.isInteger(tenureMonths) || tenureMonths < 1 || tenureMonths > 120 || !normalizeHistoricDate(normalized.emiStartsOn) || monthlyEmiPaise * (tenureMonths - 1) >= ticket.agreedPricePaise - initialPaymentPaise)) throw new Error("Complete a valid EMI amount, tenure, and first EMI month.");
+  ticket.studentName = normalized.learnerName.trim();
   ticket.email = email;
   ticket.programKey = programKey;
   ticket.program = program.name;
   ticket.programFeePaise = program.feePaise;
   ticket.discountPaise = Math.max(0, program.feePaise - ticket.agreedPricePaise);
-  ticket.opsOwnerEmail = draft.operationsOwnerEmail.trim().toLowerCase() || undefined;
-  ticket.specialInstructions = draft.notes.trim();
+  ticket.opsOwnerEmail = normalized.operationsOwnerEmail.trim().toLowerCase() || undefined;
+  ticket.specialInstructions = normalized.notes.trim();
+  ticket.initialPaymentPaise = initialPaymentPaise;
   ticket.onboarding.batchId = batch.id;
   ticket.onboarding.batchAssignment = batch.name;
   if (ticket.trainerCentral.status === "not_enrolled") {
     ticket.trainerCentral = { ...ticket.trainerCentral, batchId: batch.id, courseId: batch.trainerCentralCourseId };
   }
-  ticket.activity.push({ id: "historic-profile-" + randomBytes(5).toString("hex"), type: "status", body: "Historic learner profile corrected through Data Import. Financial ledger entries were not changed.", createdAt: new Date().toISOString(), actor });
+  if (normalized.paymentPlan === "EMI") {
+    ticket.paymentPlan = { kind: "emi", monthlyInstallmentPaise: monthlyEmiPaise, tenureMonths, startsOn: normalized.emiStartsOn, scheduledTotalPaise: ticket.agreedPricePaise - initialPaymentPaise };
+    ticket.paymentCommitment = `EMI ₹${(monthlyEmiPaise / 100).toLocaleString("en-IN")} × ${tenureMonths}`;
+    const current = await sql`SELECT version FROM payment_plans WHERE ticket_id = ${ticket.id} AND superseded_at IS NULL ORDER BY version DESC LIMIT 1`;
+    const version = Number(current[0]?.version ?? 0) + 1;
+    await sql.transaction((tx) => [
+      tx`UPDATE payment_plans SET superseded_at = now(), superseded_by = ${actor} WHERE ticket_id = ${ticket.id} AND superseded_at IS NULL`,
+      tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, scheduled_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, ${version}, ${ticket.agreedPricePaise}, ${ticket.agreedPricePaise - initialPaymentPaise}, ${monthlyEmiPaise}, ${tenureMonths}, ${normalized.emiStartsOn}, 'operations_revision', 'Historic payment setup corrected from the reviewed source record.', ${actor})`,
+    ]);
+  }
+  if (normalized.paymentPlan === "Full payment") {
+    ticket.paymentPlan = { kind: "full_payment" };
+    ticket.paymentCommitment = "Full payment";
+  }
+  ticket.activity.push({ id: "historic-profile-" + randomBytes(5).toString("hex"), type: "status", body: "Historic learner profile and payment schedule corrected through Data Import. Existing ledger entries were not changed.", createdAt: new Date().toISOString(), actor });
   await saveTicket(ticket);
-  await sql`UPDATE historic_review_records SET draft = ${JSON.stringify(draft)}::jsonb, updated_at = now() WHERE id = ${id}`;
-  await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${id}, 'profile_corrected', 'Created learner profile corrected; payment ledger unchanged.', ${actor})`;
+  await sql`UPDATE historic_review_records SET draft = ${JSON.stringify(normalized)}::jsonb, updated_at = now() WHERE id = ${id}`;
+  await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${id}, 'profile_corrected', 'Created learner profile and payment schedule corrected; payment ledger unchanged.', ${actor})`;
 }
 
 export async function createHistoricReviewTicket(id: string, actor: string) {
   const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
   const rows = await sql`SELECT id, source_filename, source_row, state, draft, created_at, updated_at, final_ticket_id FROM historic_review_records WHERE id = ${id}`;
   const record = rows[0] ? decode(rows[0] as Parameters<typeof decode>[0]) : undefined; if (!record) throw new Error("Review record not found."); if (record.finalTicketId) return record.finalTicketId;
-  const d = record.draft; if (![d.studentId, d.learnerName, d.email, d.programme, d.batchName, d.saleDate, d.agreedFee, d.originalSalesEmail].every((value) => value.trim())) throw new Error("Complete the learner profile before creating the permanent record.");
+  const d = normalizeHistoricReviewDraft(record.draft); if (![d.studentId, d.learnerName, d.email, d.programme, d.batchName, d.saleDate, d.agreedFee, d.originalSalesEmail].every((value) => value.trim())) throw new Error("Complete the learner profile before creating the permanent record.");
   const toPaise = (value: string) => Math.round(Number(value.replace(/[₹,\s]/g, "")) * 100);
   if (!Number.isFinite(toPaise(d.agreedFee)) || toPaise(d.agreedFee) <= 0) throw new Error("Enter a valid agreed fee.");
-  const payments = d.payments.filter((payment) => payment.receivedAmount.trim());
+  const initial = normalizePayment(d.initialPayment, "Initial payment");
+  const payments = d.payments.filter((payment) => payment.receivedAmount.trim()).map((payment) => normalizePayment(payment, "EMI installment"));
+  if (initial.receivedAmount.trim() && (!initial.paidOn || !Number.isFinite(toPaise(initial.receivedAmount)) || toPaise(initial.receivedAmount) <= 0)) throw new Error("The initial payment needs a date and positive received amount.");
   if (payments.some((payment) => !payment.paidOn || !Number.isFinite(toPaise(payment.receivedAmount)) || toPaise(payment.receivedAmount) <= 0)) throw new Error("Every recorded payment needs a date and positive received amount.");
   const isEmi = d.paymentPlan === "EMI";
   const monthlyEmiPaise = isEmi ? toPaise(d.monthlyEmi) : 0;
   const emiTenureMonths = isEmi ? Number(d.emiTenureMonths) : 0;
-  if (isEmi && (!Number.isFinite(monthlyEmiPaise) || monthlyEmiPaise <= 0 || !Number.isInteger(emiTenureMonths) || emiTenureMonths < 1 || emiTenureMonths > 120 || !/^\d{4}-\d{2}-\d{2}$/.test(d.emiStartsOn))) throw new Error("Complete the EMI amount, tenure, and first EMI month.");
-  const learner: HistoricLearner = { studentId: d.studentId, learnerName: d.learnerName, email: d.email, programme: d.programme, batchName: d.batchName, salesAgentEmail: d.originalSalesEmail, operationsOwnerEmail: d.operationsOwnerEmail, saleDate: d.saleDate, agreedFeePaise: toPaise(d.agreedFee), paymentPlan: isEmi ? "EMI" : "Full payment", initialAmountPaise: 0, monthlyEmiPaise, emiTenureMonths, emiStartsOn: isEmi ? d.emiStartsOn : undefined, onboardingStatus: "Not started", trainerCentralAccess: "Not granted", lifecycle: "Active", notes: d.notes };
-  const collections: HistoricCollection[] = payments.map((payment) => ({ studentId: d.studentId, collectionMonth: payment.paidOn.slice(0, 7) + "-01", paidOn: payment.paidOn, amountPaise: toPaise(payment.receivedAmount), status: payment.status === "part_paid" ? "Part paid" : "Paid", paymentReference: payment.paymentReference || undefined, notes: payment.note || payment.label }));
+  const initialPaymentPaise = initial.receivedAmount.trim() ? toPaise(initial.receivedAmount) : 0;
+  if (initialPaymentPaise > toPaise(d.agreedFee) || initialPaymentPaise + payments.reduce((total, payment) => total + toPaise(payment.receivedAmount), 0) > toPaise(d.agreedFee)) throw new Error("Initial and historic EMI payments cannot exceed the agreed fee.");
+  if (isEmi && (!Number.isFinite(monthlyEmiPaise) || monthlyEmiPaise <= 0 || !Number.isInteger(emiTenureMonths) || emiTenureMonths < 1 || emiTenureMonths > 120 || !/^\d{4}-\d{2}-\d{2}$/.test(d.emiStartsOn) || monthlyEmiPaise * (emiTenureMonths - 1) >= toPaise(d.agreedFee) - initialPaymentPaise)) throw new Error("Complete a valid EMI amount, tenure, and first EMI month.");
+  const learner: HistoricLearner = { studentId: d.studentId, learnerName: d.learnerName, email: d.email, programme: d.programme, batchName: d.batchName, salesAgentEmail: d.originalSalesEmail, operationsOwnerEmail: d.operationsOwnerEmail, saleDate: d.saleDate, agreedFeePaise: toPaise(d.agreedFee), paymentPlan: isEmi ? "EMI" : "Full payment", initialAmountPaise: initialPaymentPaise, initialPaymentDate: initial.paidOn || undefined, initialPaymentReference: initial.paymentReference || undefined, initialPaymentNote: initial.note || undefined, monthlyEmiPaise, emiTenureMonths, emiStartsOn: isEmi ? d.emiStartsOn : undefined, onboardingStatus: "Not started", trainerCentralAccess: "Not granted", lifecycle: "Active", notes: d.notes };
+  const collections: HistoricCollection[] = payments.map((payment) => { const collectionMonth = payment.collectionMonth || `${payment.paidOn.slice(0, 7)}-01`; return { studentId: d.studentId, collectionMonth, paidOn: payment.paidOn, amountPaise: toPaise(payment.receivedAmount), status: payment.status === "part_paid" ? "Part paid" : "Paid", paymentReference: payment.paymentReference || undefined, installmentKey: isEmi ? emiInstallmentKey(collectionMonth, d.emiStartsOn, emiTenureMonths) : "full-balance", notes: payment.note || payment.label }; });
   const result = await importHistoricData({ learners: [learner], collections, issues: [] } as HistoricImport, "review-" + record.sourceFilename, actor);
   const ticketId = result.ticketIds[d.studentId]; await sql`UPDATE historic_review_records SET state = 'created', final_ticket_id = ${ticketId}, updated_at = now() WHERE id = ${id}`;
   return ticketId;

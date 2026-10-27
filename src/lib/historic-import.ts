@@ -19,11 +19,11 @@ export const collectionHeaders = ["Student ID", "Collection month", "Paid on", "
 export type ImportIssue = { sheet: "Learners" | "Collections"; row: number; field: string; message: string };
 export type HistoricLearner = {
   studentId: string; learnerName: string; email: string; programme: string; batchName: string; salesAgentEmail: string; operationsOwnerEmail: string;
-  saleDate: string; agreedFeePaise: number; paymentPlan: "EMI" | "Full payment"; initialAmountPaise: number; monthlyEmiPaise: number; emiTenureMonths: number; emiStartsOn?: string;
+  saleDate: string; agreedFeePaise: number; paymentPlan: "EMI" | "Full payment"; initialAmountPaise: number; initialPaymentDate?: string; initialPaymentReference?: string; initialPaymentNote?: string; monthlyEmiPaise: number; emiTenureMonths: number; emiStartsOn?: string;
   onboardingStatus: "Not started" | "Pending" | "Onboarded"; onboardingCompletedDate?: string; trainerCentralAccess: "Not granted" | "Invited" | "Granted";
   lifecycle: "Active" | "Future onboarding" | "Dropped off"; dropOffReason?: DropOffReason; dropOffDate?: string; notes: string;
 };
-export type HistoricCollection = { studentId: string; collectionMonth: string; paidOn?: string; amountPaise?: number; status: "Paid" | "Part paid" | "Pending" | "Waived"; paymentReference?: string; notes: string };
+export type HistoricCollection = { studentId: string; collectionMonth: string; paidOn?: string; amountPaise?: number; status: "Paid" | "Part paid" | "Pending" | "Waived"; paymentReference?: string; installmentKey?: string; notes: string };
 export type HistoricImport = { learners: HistoricLearner[]; collections: HistoricCollection[]; issues: ImportIssue[] };
 export type HistoricImportPreview = { valid: boolean; learnerCount: number; collectionCount: number; paidCollectionCount: number; pendingCollectionCount: number; issues: ImportIssue[] };
 export type HistoricImportHistory = { imports: Array<{ id: string; sourceFilename: string; learnerCount: number; collectionCount: number; importedBy: string; importedAt: string }>; migrationRequired: boolean };
@@ -287,14 +287,14 @@ export async function importHistoricData(parsed: HistoricImport, filename: strin
       ticketByStudentId.set(learner.studentId, id);
       queries.push(tx`INSERT INTO tickets (id, student_id, status, created_at, email, phone, sales_owner_email, ops_owner_email, payment_id, payload) VALUES (${ticket.id}, ${ticket.studentId}, ${ticket.status}, ${ticket.createdAt}, ${ticket.email}, ${ticket.phone}, ${ticket.salesOwnerEmail}, ${ticket.opsOwnerEmail || null}, ${null}, ${JSON.stringify(ticket)}::jsonb)`);
       queries.push(tx`INSERT INTO learner_outcomes (ticket_id, status, drop_off_reason, drop_off_date, notes, updated_by, updated_at) VALUES (${id}, ${outcomeStatusFor(learner)}, ${learner.dropOffReason || null}, ${learner.dropOffDate || null}, ${learner.notes}, ${actorEmail}, ${importedAt})`);
-      if (learner.paymentPlan === "EMI") queries.push(tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${id}, 1, ${learner.agreedFeePaise}, ${learner.monthlyEmiPaise}, ${learner.emiTenureMonths}, ${learner.emiStartsOn || null}, 'historic_import', ${learner.notes}, ${actorEmail})`);
-      if (learner.initialAmountPaise > 0) queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${id}, ${learner.initialAmountPaise}, ${learner.saleDate}, ${`INITIAL-${learner.studentId}`}, 'Historic import', 'historic_import', 'Initial amount imported from historic data.', ${actorEmail})`);
+      if (learner.paymentPlan === "EMI") queries.push(tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, scheduled_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${id}, 1, ${learner.agreedFeePaise}, ${Math.max(0, learner.agreedFeePaise - learner.initialAmountPaise)}, ${learner.monthlyEmiPaise}, ${learner.emiTenureMonths}, ${learner.emiStartsOn || null}, 'historic_import', ${learner.notes}, ${actorEmail})`);
+      if (learner.initialAmountPaise > 0) queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${id}, 'initial', ${learner.initialAmountPaise}, ${learner.initialPaymentDate || learner.saleDate}, ${learner.initialPaymentReference || `INITIAL-${learner.studentId}`}, 'Historic import', 'historic_import', ${learner.initialPaymentNote || 'Initial amount imported from historic data.'}, ${actorEmail})`);
     }
     for (const collection of parsed.collections) {
       if (!collection.amountPaise || !collection.paidOn) continue;
       const ticketId = ticketByStudentId.get(collection.studentId);
       if (!ticketId) continue;
-      queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticketId}, ${collection.amountPaise}, ${collection.paidOn}, ${collection.paymentReference || null}, 'Historic import', 'historic_import', ${collection.notes || `Collection month ${collection.collectionMonth}`}, ${actorEmail})`);
+      queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticketId}, ${collection.installmentKey || null}, ${collection.amountPaise}, ${collection.paidOn}, ${collection.paymentReference || null}, 'Historic import', 'historic_import', ${collection.notes || `Collection month ${collection.collectionMonth}`}, ${actorEmail})`);
     }
     return queries;
   });

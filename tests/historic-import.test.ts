@@ -4,7 +4,7 @@ import test from "node:test";
 import ExcelJS from "exceljs";
 
 import { collectionHeaders, learnerHeaders, parseHistoricWorkbook, resolveHistoricSalesOwner } from "../src/lib/historic-import.ts";
-import { normalizeHistoricReviewDraft } from "../src/lib/historic-review.ts";
+import { historicPaymentLinks, matchesHistoricPaymentLink, normalizeHistoricReviewDraft } from "../src/lib/historic-review.ts";
 
 async function workbookBuffer() {
   const workbook = new ExcelJS.Workbook();
@@ -53,4 +53,19 @@ test("historic review separates the initial sale payment and normalizes Indian d
   assert.equal(draft.initialPayment.paidOn, "2026-09-02");
   assert.equal(draft.payments.length, 1);
   assert.equal(draft.payments[0].collectionMonth, "2026-10-01");
+});
+
+test("historic review links each recorded EMI to its exact monthly installment", () => {
+  const draft = normalizeHistoricReviewDraft({ paymentPlan: "EMI", emiStartsOn: "2026-06-01", payments: [
+    { label: "Installment", dueAmount: "", receivedAmount: "10000", status: "paid", paidOn: "05-06-2026", collectionMonth: "2026-06-01", paymentReference: "EMI-1", note: "" },
+    { label: "Installment", dueAmount: "", receivedAmount: "10000", status: "paid", paidOn: "05-07-2026", collectionMonth: "2026-07-01", paymentReference: "EMI-2", note: "" },
+    { label: "Installment", dueAmount: "", receivedAmount: "9000", status: "paid", paidOn: "05-08-2026", collectionMonth: "2026-08-01", paymentReference: "EMI-3", note: "" },
+  ] });
+  assert.deepEqual(historicPaymentLinks(draft, 100_000, 6).map((item) => item.installmentKey), ["emi-1", "emi-2", "emi-3"]);
+});
+
+test("historic repair reuses a matching old payment even when its payment ID was not captured", () => {
+  const [payment] = historicPaymentLinks(normalizeHistoricReviewDraft({ paymentPlan: "EMI", emiStartsOn: "2026-06-01", payments: [{ label: "Installment", dueAmount: "", receivedAmount: "10000", status: "paid", paidOn: "05-06-2026", collectionMonth: "2026-06-01", paymentReference: "RZP-100", note: "" }] }), 0, 6);
+  assert.equal(matchesHistoricPaymentLink({ id: "LED-OLD", amount_paise: 1_000_000, paid_on: "2026-06-05", payment_reference: null, installment_key: null }, payment), true);
+  assert.equal(matchesHistoricPaymentLink({ id: "LED-WRONG", amount_paise: 1_000_000, paid_on: "2026-06-05", payment_reference: "RZP-OTHER", installment_key: null }, payment), false);
 });

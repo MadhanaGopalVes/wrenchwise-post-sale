@@ -49,6 +49,43 @@ function emiInstallmentKey(collectionMonth: string, startsOn: string, tenure: nu
   const monthOffset = (collectionYear - startYear) * 12 + collectionMonthNumber - startMonthNumber;
   return `emi-${Math.max(1, Math.min(tenure, monthOffset + 1))}`;
 }
+type HistoricPaymentLink = { installmentKey: string; amountPaise: number; paidOn: string; paymentReference?: string; note: string };
+type ExistingHistoricLedgerRow = { id: unknown; amount_paise: unknown; paid_on: unknown; payment_reference: unknown; installment_key: unknown };
+export function historicPaymentLinks(draft: ReviewDraft, initialAmountPaise: number, tenureMonths: number): HistoricPaymentLink[] {
+  const initial = normalizePayment(draft.initialPayment, "Initial payment");
+  const links: HistoricPaymentLink[] = initialAmountPaise > 0 && initial.paidOn ? [{ installmentKey: "initial", amountPaise: initialAmountPaise, paidOn: initial.paidOn, paymentReference: initial.paymentReference || undefined, note: initial.note || "Initial payment from historic review." }] : [];
+  for (const payment of draft.payments.filter((item) => item.receivedAmount.trim())) {
+    const normalized = normalizePayment(payment, "EMI installment");
+    const amountPaise = Math.round(Number(normalized.receivedAmount.replace(/[₹,\s]/g, "")) * 100);
+    if (!normalized.paidOn || !Number.isFinite(amountPaise) || amountPaise <= 0) throw new Error("Every historic EMI payment needs a date and positive amount before repair.");
+    const collectionMonth = normalized.collectionMonth || `${normalized.paidOn.slice(0, 7)}-01`;
+    links.push({ installmentKey: emiInstallmentKey(collectionMonth, draft.emiStartsOn, tenureMonths), amountPaise, paidOn: normalized.paidOn, paymentReference: normalized.paymentReference || undefined, note: normalized.note || `Historic EMI payment for ${collectionMonth}.` });
+  }
+  return links;
+}
+export function matchesHistoricPaymentLink(candidate: ExistingHistoricLedgerRow, link: HistoricPaymentLink) {
+  if (Number(candidate.amount_paise) !== link.amountPaise || String(candidate.paid_on).slice(0, 10) !== link.paidOn) return false;
+  const candidateReference = String(candidate.payment_reference ?? "").trim().toLowerCase();
+  const linkReference = link.paymentReference?.trim().toLowerCase() ?? "";
+  return !candidateReference || !linkReference || candidateReference === linkReference;
+}
+/** Links prior historic ledger rows to their true installment without changing an amount, date, or reference. */
+async function reconcileHistoricLedger(ticketId: string, links: HistoricPaymentLink[], actor: string) {
+  const sql = database(); if (!sql) throw new Error("Historic payment reconciliation requires the Neon database connection.");
+  const rows = await sql`SELECT id, amount_paise, paid_on, payment_reference, installment_key FROM payment_ledger_entries WHERE ticket_id = ${ticketId} ORDER BY paid_on, created_at`;
+  const used = new Set<string>(); let mapped = 0; let inserted = 0;
+  for (const link of links) {
+    const row = rows.find((candidate) => !used.has(String(candidate.id)) && (candidate.installment_key === link.installmentKey || !candidate.installment_key) && matchesHistoricPaymentLink(candidate as ExistingHistoricLedgerRow, link));
+    if (row) {
+      used.add(String(row.id));
+      if (String(row.installment_key ?? "") !== link.installmentKey) { await sql`UPDATE payment_ledger_entries SET installment_key = ${link.installmentKey} WHERE id = ${String(row.id)} AND ticket_id = ${ticketId} AND installment_key IS NULL`; mapped += 1; }
+      continue;
+    }
+    await sql`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticketId}, ${link.installmentKey}, ${link.amountPaise}, ${link.paidOn}, ${link.paymentReference || null}, 'Historic review', 'historic_import', ${link.note}, ${actor})`;
+    inserted += 1;
+  }
+  return { mapped, inserted };
+}
 const decode = (row: { id: unknown; source_filename: unknown; source_row: unknown; state: unknown; draft: unknown; created_at: unknown; updated_at: unknown; final_ticket_id: unknown }): ReviewRecord => ({ id: String(row.id), sourceFilename: String(row.source_filename), sourceRow: Number(row.source_row), state: row.state as ReviewRecord["state"], draft: normalizeHistoricReviewDraft((typeof row.draft === "string" ? JSON.parse(row.draft) : row.draft) as Partial<ReviewDraft>), createdAt: String(row.created_at), updatedAt: String(row.updated_at), finalTicketId: row.final_ticket_id ? String(row.final_ticket_id) : undefined });
 
 export async function listHistoricReviewRecords() {
@@ -152,12 +189,13 @@ export async function updateCreatedHistoricLearner(id: string, draft: ReviewDraf
     ticket.paymentPlan = { kind: "full_payment" };
     ticket.paymentCommitment = "Full payment";
   }
+  const reconciliation = normalized.paymentPlan === "EMI" ? await reconcileHistoricLedger(ticket.id, historicPaymentLinks(normalized, initialPaymentPaise, tenureMonths), actor) : { mapped: 0, inserted: 0 };
   const outcome = ticket.status === "dropped_off" ? "dropped_off" : ticket.status === "future_onboarding" ? "future_onboarding" : normalized.onboardingStatus === "Not started" ? "not_started" : "active";
   await sql`UPDATE learner_outcomes SET status = ${outcome}, drop_off_reason = ${ticket.status === "dropped_off" ? normalized.dropOffReason || "other" : null}, drop_off_date = ${ticket.status === "dropped_off" ? normalized.dropOffDate || normalized.saleDate : null}, notes = ${normalized.notes}, updated_by = ${actor}, updated_at = now() WHERE ticket_id = ${ticket.id}`;
-  ticket.activity.push({ id: "historic-profile-" + randomBytes(5).toString("hex"), type: "status", body: "Historic learner profile and payment schedule corrected through Data Import. Existing ledger entries were not changed.", createdAt: new Date().toISOString(), actor });
+  ticket.activity.push({ id: "historic-profile-" + randomBytes(5).toString("hex"), type: "status", body: `Historic learner profile and payment schedule corrected. ${reconciliation.mapped} historic payment${reconciliation.mapped === 1 ? "" : "s"} linked to their EMI month; ${reconciliation.inserted} missing historic payment${reconciliation.inserted === 1 ? "" : "s"} restored from the reviewed record.`, createdAt: new Date().toISOString(), actor });
   await saveTicket(ticket);
   await sql`UPDATE historic_review_records SET draft = ${JSON.stringify(normalized)}::jsonb, updated_at = now() WHERE id = ${id}`;
-  await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${id}, 'profile_corrected', 'Created learner profile and payment schedule corrected; payment ledger unchanged.', ${actor})`;
+  await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${id}, 'profile_corrected', ${`Created learner profile and payment schedule corrected; ${reconciliation.mapped} ledger links applied and ${reconciliation.inserted} missing historic payment entries restored.`}, ${actor})`;
   return ticket.id;
 }
 

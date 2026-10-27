@@ -61,6 +61,8 @@ Operations Associates receive new tickets in round-robin order. The Operations M
 
 Each portal batch stores its dates, college, Live or Pre-recorded delivery format, and student list through assigned tickets, and maps to one published course synchronized from TrainerCentral. The assigned TrainerCentral speaker becomes the portal batch trainer; when no separate speaker is returned, the academy default `ComputerScience Webinars` is used. Multiple portal batches may intentionally share that course. Operations matches learners by email, invites without duplicate enrollment, stores external identifiers, retries failures, and verifies membership. A portal batch never implies creation of a separate LMS batch. A programme bundle is one commercial entitlement in the portal; it requires its own mapped TrainerCentral course until multi-course LMS enrollment is deliberately introduced.
 
+The learner TrainerCentral tab provides a read-only Learning Health summary. An authorized Operations user can explicitly refresh documented course engagement and test-report data for a confirmed course membership; the portal stores only the current operational summary, never raw LMS responses or assessment answers. Attendance is not inferred or scraped. An Operations Manager or Administrator imports a validated, auditable session-attendance workbook, where duplicate learner/course/session rows are rejected and excused sessions do not reduce the calculated percentage. Analytics and CSV exports show `No sync yet` or `No validated attendance imported` when the source does not supply a fact.
+
 ### Communication
 
 Send Zoho email from approved company identities, use controlled templates, and record communication alongside calls, notes, and operational effort on a single timeline.
@@ -81,7 +83,7 @@ All authenticated team roles can view tickets and search customers by ticket ref
 
 ### Analytics
 
-Administrators, Operations Managers, and Management can use a read-only analytics workspace. It provides date, programme, batch, sales-agent, Operations-owner, lifecycle, onboarding, TrainerCentral, and payment-plan filters; learner and collection KPIs; monthly enrolment and collection trends; conversion funnel; sales performance; batch health; and a drill-down learner table. Clicking a chart month, funnel step, performance row, batch, or learner keeps the selected filter context visible and leads to the existing ticket record. Exports contain only the selected records and are compatible with Excel and Power BI.
+Administrators, Operations Managers, and Management can use a read-only analytics workspace. It provides date, programme, batch, sales-agent, Operations-owner, lifecycle, onboarding, TrainerCentral, payment-plan, and learning-health filters; learner and collection KPIs; monthly enrolment and collection trends; conversion funnel; sales performance; batch health; course-progress, attendance, assessment, and rules-based learning-risk metrics; and a drill-down learner table. Clicking a chart month, funnel step, performance row, batch, or learner keeps the selected filter context visible and leads to the existing ticket record. Exports contain only the selected records and are compatible with Excel and Power BI.
 
 Team access is invitation-based: administrators enter a name and company email, the Operations mailbox sends a 48-hour password setup link, and the recipient creates their own password. Sales and Operations managers/associates must connect their own Zoho Mail account before any workspace module is unlocked.
 

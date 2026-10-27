@@ -7,6 +7,7 @@ import { readSession } from "@/lib/auth";
 import { addComment, assignTicket, completeWorkItem, createWorkItem, enrollTicketInTrainerCentral, getTicket, sendCommunication, updateOnboarding, updateTicketStatus, type TicketStatus, type TicketWorkItem } from "@/lib/tickets";
 import { recordManualCollection, reviseEmiPlan } from "@/lib/ticket-collections";
 import { hasZohoConnection } from "@/lib/zoho";
+import { refreshLearningSnapshot } from "@/lib/trainercentral-learning";
 
 export async function commentOnTicket(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
@@ -137,4 +138,19 @@ export async function enrollTrainerCentral(formData: FormData) {
     redirect(`/tickets/${ticketId}?trainerCentralError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to grant TrainerCentral access.")}`);
   }
   redirect(`/tickets/${ticketId}?trainerCentral=${status}`);
+}
+
+export async function refreshTrainerCentralLearning(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try {
+    const ticket = await getTicket(ticketId);
+    if (!ticket) throw new Error("Ticket not found.");
+    if (!ticket.trainerCentral.courseId || !ticket.trainerCentral.memberId) throw new Error("Verify TrainerCentral access first. A confirmed course membership is required before learning data can be synced.");
+    await refreshLearningSnapshot({ ticketId, courseId: ticket.trainerCentral.courseId, courseMemberId: ticket.trainerCentral.memberId });
+  } catch (error) {
+    redirect(`/tickets/${ticketId}?tab=trainercentral&learningError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to refresh learning data.")}`);
+  }
+  redirect(`/tickets/${ticketId}?tab=trainercentral&learning=updated`);
 }

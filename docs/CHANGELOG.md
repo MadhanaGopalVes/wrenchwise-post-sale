@@ -1,5 +1,7 @@
 # Changelog
 
+- Fixed the Historic Review-to-ticket payment handover. Repairing a created historic learner now matches each saved initial/EMI payment to the exact ticket installment, including older ledger rows without a captured payment ID. It links a matching existing payment rather than duplicating it, restores only a missing saved historic payment, and records the reconciliation in the learner history. The review panel is now a compact, viewport-fitting drawer.
+
 - Clarified Historic Review actions and restored its full-width learner table: staged records now say Review & create, created records expose Open ticket and Repair ticket, and successful creation or repair opens the permanent learner ticket directly.
 
 - Completed the historic learner handover: Historic Review now captures onboarding completion, TrainerCentral access, lifecycle, and approved drop-off information, and maps those states into created and repaired tickets. Onboarded and dropped-off historic learners are protected from false onboarding and LMS SLA alerts while their existing payment ledger remains untouched.

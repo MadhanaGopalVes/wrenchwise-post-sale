@@ -41,7 +41,7 @@ export async function PATCH(request: Request) {
       await saveHistoricReviewRecord(body.id, body.draft, "ready", user.email);
       return Response.json({ ticketId: await createHistoricReviewTicket(body.id, user.email), records: await listHistoricReviewRecords() });
     }
-    if (body.updateCreated && body.id && body.draft) { await updateCreatedHistoricLearner(body.id, body.draft, user.email); return Response.json({ records: await listHistoricReviewRecords() }); }
+    if (body.updateCreated && body.id && body.draft) return Response.json({ ticketId: await updateCreatedHistoricLearner(body.id, body.draft, user.email), records: await listHistoricReviewRecords() });
     if (!body.id || !body.draft || !body.state) return Response.json({ error: "Review record, draft, and state are required." }, { status: 400 });
     await saveHistoricReviewRecord(body.id, body.draft, body.state, user.email);
     return Response.json({ records: await listHistoricReviewRecords() });

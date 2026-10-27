@@ -1,6 +1,14 @@
 # Changelog
 
-- Removed the brittle browser-side company-email regex from sign-in, so valid team addresses are not blocked by an unhelpful native popup. The server still enforces the exact @wrench-wise.com domain, an active account, and a valid password; regression checks cover valid company addresses.
+- Corrected the Historic Review financial handover: an initial sale payment is now captured separately from historic EMI collections, Indian-style historic dates are normalized before they reach a payment plan, and valid tenure, first EMI month, and monthly EMI details create the ticket schedule. Operations can correct an already imported learner's schedule through a new plan version without changing the append-only payment ledger.
+
+- Added the Analytics Command Briefing: explainable action, change, collection-exposure, ownership/clarity, learner-waiting, LMS-access, process-friction, and batch-readiness views that always drill down to real learner records.
+
+- Added one-by-one historic learner intake and safe profile correction through the Historic Learner Review Desk; payment history remains append-only. Added an approved AIML + Generative AI & Agentic AI bundle option across Sales Intake, historic review, tickets, batches, and analytics, plus explicit Live/Pre-recorded batch classification.
+
+- Added safe duplicate handling to Historic Learner Review: staged records can be discarded after confirmation with the audit trail retained, and matching Student IDs or emails are flagged before creation.
+
+- Removed the brittle browser-side company-email regex from sign-in and Team access, so valid team addresses are not blocked by an unhelpful native popup. The server still enforces the exact @wrench-wise.com domain, an active account, and a valid password; regression checks cover valid company addresses.
 
 - Added historic ownership continuity for imports: Operations Managers can maintain a Former Sales staff directory without creating staff access, historic tickets retain that original Sales identity, and an active Sales Manager becomes the live Sales recovery owner. Blank Operations ownership remains in the Operations Manager recovery queue.
 
@@ -129,3 +137,4 @@
 - Added an idempotent Neon migration for local users and ticket records, including comments, activity, and saved email drafts.
 - Switched production data access to `DATABASE_URL`; offline local development retains the existing file store as a recovery fallback.
 - Added the Zoho OAuth connection flow, direct Operations email sending, and temporary attachment streaming to Zoho Mail.
+- Made the Historic Learner Review Desk easier to operate: searchable staged-learner list, independently scrollable results, and a screen-contained review panel with fixed identity and save areas.

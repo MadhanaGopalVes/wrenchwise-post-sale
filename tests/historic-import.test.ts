@@ -4,6 +4,7 @@ import test from "node:test";
 import ExcelJS from "exceljs";
 
 import { collectionHeaders, learnerHeaders, parseHistoricWorkbook, resolveHistoricSalesOwner } from "../src/lib/historic-import.ts";
+import { normalizeHistoricReviewDraft } from "../src/lib/historic-review.ts";
 
 async function workbookBuffer() {
   const workbook = new ExcelJS.Workbook();
@@ -36,4 +37,20 @@ test("historic former Sales ownership is retained while current work routes to t
   assert.equal(resolved.currentSalesOwnerEmail, "manager@wrench-wise.com");
   assert.equal(resolved.historicSalesOwner?.fullName, "Former Sales");
   assert.equal(resolved.historicSalesOwner?.role, "former_sales");
+});
+
+test("historic review separates the initial sale payment and normalizes Indian date values", () => {
+  const draft = normalizeHistoricReviewDraft({
+    saleDate: "02-09-2026", emiStartsOn: "01-Oct-2026",
+    payments: [
+      { label: "Initial payment", dueAmount: "", receivedAmount: "5000", status: "paid", paidOn: "02-09-2026", paymentReference: "INIT-1", note: "" },
+      { label: "Installment", dueAmount: "", receivedAmount: "10000", status: "paid", paidOn: "05-10-2026", paymentReference: "EMI-1", note: "" },
+    ],
+  });
+  assert.equal(draft.saleDate, "2026-09-02");
+  assert.equal(draft.emiStartsOn, "2026-10-01");
+  assert.equal(draft.initialPayment.receivedAmount, "5000");
+  assert.equal(draft.initialPayment.paidOn, "2026-09-02");
+  assert.equal(draft.payments.length, 1);
+  assert.equal(draft.payments[0].collectionMonth, "2026-10-01");
 });

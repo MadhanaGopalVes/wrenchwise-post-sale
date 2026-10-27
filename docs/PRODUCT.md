@@ -41,7 +41,7 @@ The portal keeps established CRM wording such as Tickets, Operations Queue, Onbo
 
 ### Sales intake
 
-Capture student details, program, agreed price, initial payment, payment commitment, payment ID, special instructions, trainer expectations, batch expectations, and prerequisites. Submission creates a ticket directly; the Zoho notification to `operations@wrench-wise.com` activates only after the OAuth connection is completed.
+Capture student details, program or approved course bundle, agreed price, initial payment, payment commitment, payment ID, special instructions, trainer expectations, batch expectations, and prerequisites. Submission creates a ticket directly; the Zoho notification to `operations@wrench-wise.com` activates only after the OAuth connection is completed.
 
 Sales Associates can see their submitted records, add comments, and view shared activity. Common search can locate every ticket, but records outside the user's ownership are view-only. The Sales Manager sees the full Sales team queue.
 
@@ -59,7 +59,7 @@ Operations Associates receive new tickets in round-robin order. The Operations M
 
 ### TrainerCentral
 
-Each portal batch stores its dates, college, and student list through assigned tickets, and maps to one published course synchronized from TrainerCentral. The assigned TrainerCentral speaker becomes the portal batch trainer; when no separate speaker is returned, the academy default `ComputerScience Webinars` is used. Multiple portal batches may intentionally share that course. Operations matches learners by email, invites without duplicate enrollment, stores external identifiers, retries failures, and verifies membership. A portal batch never implies creation of a separate LMS batch.
+Each portal batch stores its dates, college, Live or Pre-recorded delivery format, and student list through assigned tickets, and maps to one published course synchronized from TrainerCentral. The assigned TrainerCentral speaker becomes the portal batch trainer; when no separate speaker is returned, the academy default `ComputerScience Webinars` is used. Multiple portal batches may intentionally share that course. Operations matches learners by email, invites without duplicate enrollment, stores external identifiers, retries failures, and verifies membership. A portal batch never implies creation of a separate LMS batch. A programme bundle is one commercial entitlement in the portal; it requires its own mapped TrainerCentral course until multi-course LMS enrollment is deliberately introduced.
 
 ### Communication
 
@@ -93,7 +93,7 @@ Operations Managers administer only their own Operations Associate team: they ca
 
 The ticket workflow, learner outcome, TrainerCentral status, and collections are separate records. A learner outcome is `Not started`, `Active`, `Future Onboarding`, or `Dropped Off`; a dropped-off learner must have one approved reason and date. Approved reasons are payment issue, no response, schedule/batch mismatch, Sales expectation mismatch, personal reason, programme change, or other.
 
-Payments use an append-only ledger in integer paise. Corrections are explicit adjustments or refunds rather than edits to historic amounts. EMI plans are versioned: Sales creates the initial plan, an Operations Manager may create a new approved plan when the learner's arrangement changes, and the prior plan remains available for audit. Historic Zoho Sheets imports will supply learner outcomes, plans, and individual payment entries through a validated preview before records are written.
+Payments use an append-only ledger in integer paise. Corrections are explicit adjustments or refunds rather than edits to historic amounts. The initial sale payment is a distinct ledger entry, separate from the remaining EMI agreement and its monthly payment entries. EMI plans are versioned: Sales creates the initial plan, an Operations Manager may create a new approved plan when the learner's arrangement changes, and the prior plan remains available for audit. Historic Review normalizes its dates before ticket creation, records the initial payment once, associates historic EMI payments with their actual EMI month, and leaves future collections to Operations. Historic Zoho Sheets imports will supply learner outcomes, plans, and individual payment entries through a validated preview before records are written.
 
 ## Included scope
 

@@ -29,7 +29,13 @@ export type TicketCollections = {
 type LedgerRow = { amount: number; paidOn: string; reference?: string; installmentKey?: string; note: string };
 type PlanRow = { monthlyAmount: number; tenure: number; startsOn?: string; scheduledTotal: number };
 
-function dateOnly(value: string) { return value.slice(0, 10); }
+export function dateOnly(value: unknown) {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const textValue = String(value ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(textValue)) return textValue.slice(0, 10);
+  const parsed = new Date(textValue);
+  return Number.isNaN(parsed.valueOf()) ? "" : parsed.toISOString().slice(0, 10);
+}
 function firstOfMonth(value: string) { return `${dateOnly(value).slice(0, 7)}-01`; }
 function monthAfter(value: string, increment: number) {
   const [year, month] = value.slice(0, 7).split("-").map(Number);
@@ -91,8 +97,8 @@ export async function getTicketCollections(ticket: Ticket): Promise<TicketCollec
     sql`SELECT monthly_installment_paise, tenure_months, starts_on, scheduled_total_paise FROM payment_plans WHERE ticket_id = ${ticket.id} AND superseded_at IS NULL ORDER BY version DESC LIMIT 1`,
     sql`SELECT amount_paise, paid_on, payment_reference, installment_key, note FROM payment_ledger_entries WHERE ticket_id = ${ticket.id} ORDER BY paid_on, created_at`,
   ]);
-  const plan = plans[0] ? { monthlyAmount: Number(plans[0].monthly_installment_paise), tenure: Number(plans[0].tenure_months), startsOn: plans[0].starts_on ? dateOnly(String(plans[0].starts_on)) : undefined, scheduledTotal: Number(plans[0].scheduled_total_paise ?? Number(plans[0].monthly_installment_paise) * Number(plans[0].tenure_months)) } : planFromTicket(ticket);
-  const ledger = entries.map((entry) => ({ amount: Number(entry.amount_paise), paidOn: dateOnly(String(entry.paid_on)), reference: entry.payment_reference ? String(entry.payment_reference) : undefined, installmentKey: entry.installment_key ? String(entry.installment_key) : undefined, note: String(entry.note ?? "") }));
+  const plan = plans[0] ? { monthlyAmount: Number(plans[0].monthly_installment_paise), tenure: Number(plans[0].tenure_months), startsOn: plans[0].starts_on ? dateOnly(plans[0].starts_on) : undefined, scheduledTotal: Number(plans[0].scheduled_total_paise ?? Number(plans[0].monthly_installment_paise) * Number(plans[0].tenure_months)) } : planFromTicket(ticket);
+  const ledger = entries.map((entry) => ({ amount: Number(entry.amount_paise), paidOn: dateOnly(entry.paid_on), reference: entry.payment_reference ? String(entry.payment_reference) : undefined, installmentKey: entry.installment_key ? String(entry.installment_key) : undefined, note: String(entry.note ?? "") }));
   const collectedPaise = ledger.reduce((total, entry) => total + entry.amount, 0);
   return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise, pendingPaise: Math.max(0, ticket.agreedPricePaise - collectedPaise), installments: buildCollectionSchedule(ticket, plan, ledger), planAvailable: Boolean(plan) };
 }

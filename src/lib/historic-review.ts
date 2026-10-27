@@ -9,7 +9,7 @@ import { getTicket, saveTicket } from "./tickets.ts";
 
 export type ReviewPayment = { label: string; dueAmount: string; receivedAmount: string; status: "pending" | "paid" | "part_paid"; paidOn: string; paymentReference: string; note: string };
 export type ReviewDraft = { studentId: string; learnerName: string; email: string; programme: string; batchName: string; saleDate: string; agreedFee: string; paymentPlan: "EMI" | "Full payment"; monthlyEmi: string; emiTenureMonths: string; emiStartsOn: string; originalSalesEmail: string; operationsOwnerEmail: string; notes: string; payments: ReviewPayment[] };
-export type ReviewRecord = { id: string; sourceFilename: string; sourceRow: number; state: "draft" | "needs_clarification" | "ready" | "created"; draft: ReviewDraft; createdAt: string; updatedAt: string; finalTicketId?: string };
+export type ReviewRecord = { id: string; sourceFilename: string; sourceRow: number; state: "draft" | "needs_clarification" | "ready" | "created" | "discarded"; draft: ReviewDraft; createdAt: string; updatedAt: string; finalTicketId?: string };
 
 const blankPayment = (): ReviewPayment => ({ label: "Initial payment", dueAmount: "", receivedAmount: "", status: "pending", paidOn: "", paymentReference: "", note: "" });
 export function blankHistoricReviewDraft(): ReviewDraft {
@@ -21,7 +21,7 @@ const decode = (row: { id: unknown; source_filename: unknown; source_row: unknow
 
 export async function listHistoricReviewRecords() {
   const sql = database(); if (!sql) return [] as ReviewRecord[];
-  try { return (await sql`SELECT id, source_filename, source_row, state, draft, created_at, updated_at, final_ticket_id FROM historic_review_records ORDER BY updated_at DESC`).map((row) => decode(row as Parameters<typeof decode>[0])); }
+  try { return (await sql`SELECT id, source_filename, source_row, state, draft, created_at, updated_at, final_ticket_id FROM historic_review_records WHERE state <> 'discarded' ORDER BY updated_at DESC`).map((row) => decode(row as Parameters<typeof decode>[0])); }
   catch (error) { if (typeof error === "object" && error !== null && "code" in error && String(error.code) === "42P01") return []; throw error; }
 }
 
@@ -58,6 +58,14 @@ export async function saveHistoricReviewRecord(id: string, draft: ReviewDraft, s
   if (!["draft", "needs_clarification", "ready"].includes(state)) throw new Error("Choose a valid review state.");
   await sql`UPDATE historic_review_records SET draft = ${JSON.stringify(draft)}::jsonb, state = ${state}, updated_at = now() WHERE id = ${id} AND final_ticket_id IS NULL`;
   await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${id}, 'saved', 'Historic learner review saved.', ${actor})`;
+}
+
+/** Removes an uncreated staging record from the desk while retaining its audit trail. */
+export async function discardHistoricReviewRecord(id: string, actor: string) {
+  const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
+  const rows = await sql`UPDATE historic_review_records SET state = 'discarded', updated_at = now() WHERE id = ${id} AND final_ticket_id IS NULL AND state <> 'discarded' RETURNING id`;
+  if (!rows.length) throw new Error("Only uncreated staged learner records can be deleted.");
+  await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${id}, 'discarded', 'Staged learner record deleted from the review desk.', ${actor})`;
 }
 
 /** Corrects learner profile fields only. Payment history remains append-only in the ledger. */

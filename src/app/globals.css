@@ -785,7 +785,8 @@ input:focus, select:focus, textarea:focus, .richEditor:focus { border-color: var
 .reviewSectionHeading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .reviewSectionHeading h3, .reviewSectionHeading p { margin: 0; }
 .reviewSectionHeading p, .historicReviewActions p { margin-top: 3px; color: var(--muted); font-size: .76rem; }
-.reviewPayment { grid-template-columns: 1.2fr 1fr 1fr 1.2fr; }
+.reviewPayment { grid-template-columns: 1.2fr 1fr 1fr 1.2fr auto; align-items: end; }
+.paymentRemove { min-height: 42px; }
 .historicReviewActions { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--line); background: var(--color-base-200); }
 .historicReviewActions strong, .historicReviewActions p { display: block; }
 .historicReviewActions p { margin-bottom: 0; }
@@ -794,6 +795,7 @@ input:focus, select:focus, textarea:focus, .richEditor:focus { border-color: var
 .historicSearch { display: grid; gap: 5px; width: min(360px, 100%); color: var(--muted); font-size: .76rem; font-weight: 750; }
 .historicSearch input { min-height: 40px; }
 .historicReviewCount, .emptySearch { margin: 0; padding: 0 20px 12px; color: var(--muted); font-size: .8rem; }
+.historicDuplicate { display: block; margin-top: 4px; color: var(--color-warning); font-weight: 700; }
 .historicReviewTable { max-height: 430px; overflow-y: auto; border-top: 1px solid var(--line); }
 .historicReviewTable thead { position: sticky; top: 0; z-index: 1; }
 @media (max-width: 640px) { .reviewPayment, .reviewGrid { grid-template-columns: 1fr; } .historicReviewListHeader, .historicReviewActions { align-items: stretch; flex-direction: column; } .historicSearch { width: 100%; } .historicReviewHeader, .reviewForm, .historicReviewActions { padding-right: 16px; padding-left: 16px; } }

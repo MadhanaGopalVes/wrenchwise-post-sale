@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildCollectionSchedule, validateRevisedEmiPlan } from "../src/lib/ticket-collections.ts";
+import { buildCollectionSchedule, dateOnly, validateRevisedEmiPlan } from "../src/lib/ticket-collections.ts";
 import type { Ticket } from "../src/lib/tickets.ts";
 
 const ticket = { id: "WW-1", createdAt: "2026-04-01T00:00:00.000Z", agreedPricePaise: 65_000_00, initialPaymentPaise: 5_000_00, paymentPlan: { kind: "emi", monthlyInstallmentPaise: 10_000_00, tenureMonths: 6, startsOn: "2026-04-01" } } as Ticket;
+
+test("Collections preserves Neon DATE values instead of rendering invalid dates", () => {
+  assert.equal(dateOnly(new Date("2026-06-05T00:00:00.000Z")), "2026-06-05");
+});
 
 test("EMI shortfalls carry into the next month and prepayments reduce it", () => {
   const shortfall = buildCollectionSchedule(ticket, { monthlyAmount: 10_000_00, tenure: 6, startsOn: "2026-04-01", scheduledTotal: 60_000_00 }, [

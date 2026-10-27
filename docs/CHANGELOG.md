@@ -1,5 +1,7 @@
 # Changelog
 
+- Fixed a Historic Review repair defect found in the live ledger audit. Neon DATE values are now normalized before both payment-history matching and Collections rendering, repairs do not create a new payment-plan version when the active plan is already identical, and duplicate system-restored historic entries are reversed with auditable adjustments rather than deleted. This restores the correct initial-payment total and maps every saved EMI to its intended monthly card.
+
 - Fixed the Historic Review-to-ticket payment handover. Repairing a created historic learner now matches each saved initial/EMI payment to the exact ticket installment, including older ledger rows without a captured payment ID. It links a matching existing payment rather than duplicating it, restores only a missing saved historic payment, and records the reconciliation in the learner history. The review panel is now a compact, viewport-fitting drawer.
 
 - Clarified Historic Review actions and restored its full-width learner table: staged records now say Review & create, created records expose Open ticket and Repair ticket, and successful creation or repair opens the permanent learner ticket directly.

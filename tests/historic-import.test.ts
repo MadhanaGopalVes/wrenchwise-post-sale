@@ -4,7 +4,7 @@ import test from "node:test";
 import ExcelJS from "exceljs";
 
 import { collectionHeaders, learnerHeaders, parseHistoricWorkbook, resolveHistoricSalesOwner } from "../src/lib/historic-import.ts";
-import { historicPaymentLinks, matchesHistoricPaymentLink, normalizeHistoricReviewDraft } from "../src/lib/historic-review.ts";
+import { duplicateHistoricRestorationIds, hasSameHistoricEmiPlan, historicPaymentLinks, matchesHistoricPaymentLink, normalizeHistoricReviewDraft } from "../src/lib/historic-review.ts";
 
 async function workbookBuffer() {
   const workbook = new ExcelJS.Workbook();
@@ -66,6 +66,20 @@ test("historic review links each recorded EMI to its exact monthly installment",
 
 test("historic repair reuses a matching old payment even when its payment ID was not captured", () => {
   const [payment] = historicPaymentLinks(normalizeHistoricReviewDraft({ paymentPlan: "EMI", emiStartsOn: "2026-06-01", payments: [{ label: "Installment", dueAmount: "", receivedAmount: "10000", status: "paid", paidOn: "05-06-2026", collectionMonth: "2026-06-01", paymentReference: "RZP-100", note: "" }] }), 0, 6);
-  assert.equal(matchesHistoricPaymentLink({ id: "LED-OLD", amount_paise: 1_000_000, paid_on: "2026-06-05", payment_reference: null, installment_key: null }, payment), true);
+  assert.equal(matchesHistoricPaymentLink({ id: "LED-OLD", amount_paise: 1_000_000, paid_on: new Date("2026-06-05T00:00:00.000Z"), payment_reference: null, installment_key: null }, payment), true);
   assert.equal(matchesHistoricPaymentLink({ id: "LED-WRONG", amount_paise: 1_000_000, paid_on: "2026-06-05", payment_reference: "RZP-OTHER", installment_key: null }, payment), false);
+});
+
+test("historic repair reverses only duplicate system-restored ledger rows and leaves the original payment intact", () => {
+  const [payment] = historicPaymentLinks(normalizeHistoricReviewDraft({ paymentPlan: "EMI", emiStartsOn: "2026-06-01", initialPayment: { label: "Initial payment", dueAmount: "", receivedAmount: "1000", status: "paid", paidOn: "05-06-2026", collectionMonth: "2026-06-01", paymentReference: "", note: "" } }), 100_000, 6);
+  const rows = [
+    { id: "LED-ORIGINAL", amount_paise: 100_000, paid_on: new Date("2026-06-05T00:00:00.000Z"), payment_reference: null, installment_key: null, entry_type: "historic_import", note: "Initial payment" },
+    { id: "LED-DUPLICATE-1", amount_paise: 100_000, paid_on: new Date("2026-06-05T00:00:00.000Z"), payment_reference: null, installment_key: "initial", entry_type: "historic_import", note: "Initial payment from historic review." },
+    { id: "LED-DUPLICATE-2", amount_paise: 100_000, paid_on: new Date("2026-06-05T00:00:00.000Z"), payment_reference: null, installment_key: "initial", entry_type: "historic_import", note: "Initial payment from historic review." },
+  ];
+  assert.deepEqual(duplicateHistoricRestorationIds(rows, payment, "LED-ORIGINAL"), ["LED-DUPLICATE-1", "LED-DUPLICATE-2"]);
+});
+
+test("historic repair does not create another payment-plan version when the active plan already matches", () => {
+  assert.equal(hasSameHistoricEmiPlan({ agreed_total_paise: 6_000_000, scheduled_total_paise: 5_900_000, monthly_installment_paise: 1_000_000, tenure_months: 6, starts_on: new Date("2026-06-05T00:00:00.000Z") }, { agreedTotalPaise: 6_000_000, scheduledTotalPaise: 5_900_000, monthlyEmiPaise: 1_000_000, tenureMonths: 6, startsOn: "2026-06-05" }), true);
 });

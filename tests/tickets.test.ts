@@ -15,6 +15,12 @@ test("sales intake stores rupee amounts as paise", () => {
   assert.equal(sale.discountPaise, 12_500_000);
 });
 
+test("sales intake accepts the approved AIML and Generative AI bundle as one learner entitlement", () => {
+  const sale = parseSale({ studentName: "Bundle Learner", email: "bundle@example.com", phone: "9876543210", programKey: "aiml-genai-agentic-bundle", agreedPrice: "180000", initialPayment: "10000", paymentPlanType: "full_payment", batchTiming: "Weekend", prerequisiteConfirmation: "Confirmed" });
+  assert.equal(sale.programKey, "aiml-genai-agentic-bundle");
+  assert.equal(sale.program, "AIML + Generative AI & Agentic AI Bundle");
+});
+
 test("sales intake reserves a final EMI adjustment for custom schedules", () => {
   assert.doesNotThrow(() => parseSale({ studentName: "Asha Rao", email: "asha@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "25000", initialPayment: "5000", paymentPlanType: "emi", monthlyEmi: "5000", emiTenure: "3", emiStartsOn: "2026-04-01", batchTiming: "Weekday evening", prerequisiteConfirmation: "Confirmed" }));
   assert.throws(() => parseSale({ studentName: "Asha Rao", email: "asha@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "25000", initialPayment: "5000", paymentPlanType: "emi", monthlyEmi: "10000", emiTenure: "3", emiStartsOn: "2026-04-01", batchTiming: "Weekday evening", prerequisiteConfirmation: "Confirmed" }), /too high/);

@@ -11,6 +11,7 @@ export type Batch = {
   programKey: string;
   name: string;
   mode: "online" | "offline";
+  deliveryType: "live" | "pre_recorded";
   schedule: "morning" | "evening";
   startDate: string;
   endDate: string;
@@ -25,6 +26,7 @@ export type BatchInput = {
   programKey: string;
   name: string;
   mode: string;
+  deliveryType: string;
   schedule: string;
   startDate: string;
   endDate: string;
@@ -41,14 +43,15 @@ function normaliseBatch(batch: Batch): Batch {
     trainer: batch.trainer ?? "",
     college: batch.college ?? "",
     trainerCentralCourseId: batch.trainerCentralCourseId ?? "",
+    deliveryType: batch.deliveryType ?? "live",
   };
 }
 
 async function readBatches(): Promise<Batch[]> {
   const sql = database();
   if (sql) {
-    const rows = await sql`SELECT id, program_key, name, mode, schedule, start_date, end_date, trainer, college, trainercentral_course_id, active, created_at FROM batches ORDER BY created_at DESC`;
-    return rows.map((row) => ({ id: String(row.id), programKey: String(row.program_key), name: String(row.name), mode: row.mode as Batch["mode"], schedule: row.schedule as Batch["schedule"], startDate: String(row.start_date ?? ""), endDate: String(row.end_date ?? ""), trainer: String(row.trainer ?? ""), college: String(row.college ?? ""), trainerCentralCourseId: String(row.trainercentral_course_id ?? ""), active: Boolean(row.active), createdAt: String(row.created_at) }));
+    const rows = await sql`SELECT id, program_key, name, mode, delivery_type, schedule, start_date, end_date, trainer, college, trainercentral_course_id, active, created_at FROM batches ORDER BY created_at DESC`;
+    return rows.map((row) => ({ id: String(row.id), programKey: String(row.program_key), name: String(row.name), mode: row.mode as Batch["mode"], deliveryType: (row.delivery_type ?? "live") as Batch["deliveryType"], schedule: row.schedule as Batch["schedule"], startDate: String(row.start_date ?? ""), endDate: String(row.end_date ?? ""), trainer: String(row.trainer ?? ""), college: String(row.college ?? ""), trainerCentralCourseId: String(row.trainercentral_course_id ?? ""), active: Boolean(row.active), createdAt: String(row.created_at) }));
   }
   try { return (JSON.parse(await readFile(batchesFile, "utf8")) as Batch[]).map(normaliseBatch); }
   catch { return []; }
@@ -70,12 +73,13 @@ export function parseBatch(input: BatchInput) {
   if (!getProgram(programKey)) throw new Error("Select a valid program.");
   if (!name || name.length > 100) throw new Error("Enter a batch name of 100 characters or fewer.");
   if (input.mode !== "online" && input.mode !== "offline") throw new Error("Select Online or Offline.");
+  if (input.deliveryType !== "live" && input.deliveryType !== "pre_recorded") throw new Error("Select Live or Pre-recorded.");
   if (input.schedule !== "morning" && input.schedule !== "evening") throw new Error("Select Morning or Evening.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate) throw new Error("Select valid start and end dates.");
   if (!trainer || trainer.length > 120) throw new Error("Enter a trainer of 120 characters or fewer.");
   if (!college || college.length > 160) throw new Error("Enter a college of 160 characters or fewer.");
   if (!trainerCentralCourseId || trainerCentralCourseId.length > 120 || !/^[A-Za-z0-9_-]+$/.test(trainerCentralCourseId)) throw new Error("Enter a valid TrainerCentral course ID.");
-  return { programKey, name, mode: input.mode, schedule: input.schedule, startDate, endDate, trainer, college, trainerCentralCourseId } as const;
+  return { programKey, name, mode: input.mode, deliveryType: input.deliveryType, schedule: input.schedule, startDate, endDate, trainer, college, trainerCentralCourseId } as const;
 }
 
 export async function createBatch(input: BatchInput) {
@@ -84,7 +88,7 @@ export async function createBatch(input: BatchInput) {
   if (batches.some((batch) => batch.programKey === parsed.programKey && batch.name.toLowerCase() === parsed.name.toLowerCase())) throw new Error("That batch name already exists for this program.");
   const batch: Batch = { id: `BAT-${randomBytes(4).toString("hex").toUpperCase()}`, ...parsed, active: true, createdAt: new Date().toISOString() };
   const sql = database();
-  if (sql) await sql`INSERT INTO batches (id, program_key, name, mode, schedule, start_date, end_date, trainer, college, trainercentral_course_id, created_at) VALUES (${batch.id}, ${batch.programKey}, ${batch.name}, ${batch.mode}, ${batch.schedule}, ${batch.startDate}, ${batch.endDate}, ${batch.trainer}, ${batch.college}, ${batch.trainerCentralCourseId}, ${batch.createdAt})`;
+  if (sql) await sql`INSERT INTO batches (id, program_key, name, mode, delivery_type, schedule, start_date, end_date, trainer, college, trainercentral_course_id, created_at) VALUES (${batch.id}, ${batch.programKey}, ${batch.name}, ${batch.mode}, ${batch.deliveryType}, ${batch.schedule}, ${batch.startDate}, ${batch.endDate}, ${batch.trainer}, ${batch.college}, ${batch.trainerCentralCourseId}, ${batch.createdAt})`;
   else { await mkdir(`${process.cwd()}/.data`, { recursive: true }); await writeFile(batchesFile, JSON.stringify([batch, ...batches], null, 2), { mode: 0o600 }); }
   return batch;
 }
@@ -98,7 +102,7 @@ export async function updateBatch(id: string, input: BatchInput) {
   const updated = { ...batch, ...parsed };
   const sql = database();
   if (sql) {
-    await sql`UPDATE batches SET program_key = ${updated.programKey}, name = ${updated.name}, mode = ${updated.mode}, schedule = ${updated.schedule}, start_date = ${updated.startDate}, end_date = ${updated.endDate}, trainer = ${updated.trainer}, college = ${updated.college}, trainercentral_course_id = ${updated.trainerCentralCourseId} WHERE id = ${id}`;
+    await sql`UPDATE batches SET program_key = ${updated.programKey}, name = ${updated.name}, mode = ${updated.mode}, delivery_type = ${updated.deliveryType}, schedule = ${updated.schedule}, start_date = ${updated.startDate}, end_date = ${updated.endDate}, trainer = ${updated.trainer}, college = ${updated.college}, trainercentral_course_id = ${updated.trainerCentralCourseId} WHERE id = ${id}`;
     return updated;
   }
   await writeFile(batchesFile, JSON.stringify(batches.map((item) => item.id === id ? updated : item), null, 2), { mode: 0o600 });

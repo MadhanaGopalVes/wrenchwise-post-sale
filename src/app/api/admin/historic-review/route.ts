@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 
 import { readSession } from "@/lib/auth";
-import { createHistoricReviewTicket, listHistoricReviewRecords, saveHistoricReviewRecord, stageHistoricWorkbook, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
+import { createHistoricReviewTicket, createManualHistoricReviewRecord, listHistoricReviewRecords, saveHistoricReviewRecord, stageHistoricWorkbook, updateCreatedHistoricLearner, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
 
 export const runtime = "nodejs";
 const permitted = ["admin", "ops_manager"];
@@ -20,6 +20,12 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
   try {
+    if (request.headers.get("content-type")?.includes("application/json")) {
+      const body = await request.json() as { manual?: boolean };
+      if (!body.manual) return Response.json({ error: "Choose a workbook or start a manual learner record." }, { status: 400 });
+      const id = await createManualHistoricReviewRecord(user.email);
+      return Response.json({ id, records: await listHistoricReviewRecords() });
+    }
     const form = await request.formData(); const workbook = form.get("workbook");
     if (!(workbook instanceof File) || !workbook.name.toLowerCase().endsWith(".xlsx") || workbook.size > 5 * 1024 * 1024) return Response.json({ error: "Choose an approved .xlsx workbook up to 5 MB." }, { status: 400 });
     const count = await stageHistoricWorkbook(Buffer.from(await workbook.arrayBuffer()), workbook.name, user.email);
@@ -30,8 +36,12 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
   try {
-    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean };
-    if (body.create && body.id) return Response.json({ ticketId: await createHistoricReviewTicket(body.id, user.email), records: await listHistoricReviewRecords() });
+    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; updateCreated?: boolean };
+    if (body.create && body.id && body.draft) {
+      await saveHistoricReviewRecord(body.id, body.draft, "ready", user.email);
+      return Response.json({ ticketId: await createHistoricReviewTicket(body.id, user.email), records: await listHistoricReviewRecords() });
+    }
+    if (body.updateCreated && body.id && body.draft) { await updateCreatedHistoricLearner(body.id, body.draft, user.email); return Response.json({ records: await listHistoricReviewRecords() }); }
     if (!body.id || !body.draft || !body.state) return Response.json({ error: "Review record, draft, and state are required." }, { status: 400 });
     await saveHistoricReviewRecord(body.id, body.draft, body.state, user.email);
     return Response.json({ records: await listHistoricReviewRecords() });

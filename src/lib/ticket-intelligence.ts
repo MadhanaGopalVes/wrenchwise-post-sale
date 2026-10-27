@@ -6,10 +6,10 @@ export type TicketIntelligence = { nextAction: string; explanation: string; href
 /** Produces a transparent next action from the ticket's existing operational record. */
 export function buildTicketIntelligence(ticket: Ticket, now = Date.now()): TicketIntelligence {
   const onboardingStarted = Boolean(ticket.onboarding.updatedAt) || ticket.activity.some((item) => item.type === "onboarding");
-  const overdue = isOnboardingSlaBreached(ticket.createdAt, onboardingStarted, now);
+  const overdue = !["onboarded", "future_onboarding", "dropped_off"].includes(ticket.status) && isOnboardingSlaBreached(ticket.createdAt, onboardingStarted, now);
   const waiting = isCustomerWaiting(ticket);
   const batchAssigned = Boolean(ticket.onboarding.batchId);
-  const lmsPending = batchAssigned && ticket.trainerCentral.status !== "enrolled";
+  const lmsPending = ticket.status !== "dropped_off" && batchAssigned && ticket.trainerCentral.status !== "enrolled";
   const signals: TicketSignal[] = [];
 
   if (!ticket.opsOwnerEmail) signals.push({ tone: "urgent", label: "Unassigned" });

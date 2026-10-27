@@ -13,7 +13,7 @@ import { claimSlaAlert, enqueueEmailJob, persistOperationsRecords } from "./oper
 
 const ticketsFile = `${process.cwd()}/.data/tickets.json`;
 
-export type TicketStatus = "new" | "onboarded" | "future_onboarding" | "pending_clarity";
+export type TicketStatus = "new" | "onboarded" | "future_onboarding" | "pending_clarity" | "dropped_off";
 export type TicketQueue = "live" | "monitoring";
 export type TicketComment = { id: string; body: string; createdAt: string; createdBy: string; createdByRole: LocalUser["role"] };
 export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status" | "onboarding" | "trainercentral" | "work_item" | "sla" | "collection"; body: string; createdAt: string; actor: string };
@@ -478,15 +478,15 @@ export async function checkOnboardingSla() {
   };
   for (const ticket of await readTickets()) {
     const onboardingStarted = Boolean(ticket.onboarding.updatedAt) || ticket.activity.some((item) => item.type === "onboarding");
-    if (!onboardingStarted) await alert(ticket, "onboarding_start", ticket.createdAt, "Onboarding has not been initiated within its configured target.");
+    if (!onboardingStarted && !["onboarded", "future_onboarding", "dropped_off"].includes(ticket.status)) await alert(ticket, "onboarding_start", ticket.createdAt, "Onboarding has not been initiated within its configured target.");
     const latestInbound = ticket.communications.filter((item) => item.direction === "inbound" && item.status === "received").sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
     if (latestInbound && isCustomerWaiting(ticket)) await alert(ticket, "learner_reply", latestInbound.createdAt, "A learner reply is waiting without an Operations response.");
-    if (ticket.onboarding.batchId && ticket.trainerCentral.status !== "enrolled") await alert(ticket, "lms_access", ticket.onboarding.updatedAt ?? ticket.createdAt, "TrainerCentral access remains pending after batch assignment.");
+    if (ticket.status !== "dropped_off" && ticket.onboarding.batchId && ticket.trainerCentral.status !== "enrolled") await alert(ticket, "lms_access", ticket.onboarding.updatedAt ?? ticket.createdAt, "TrainerCentral access remains pending after batch assignment.");
   }
   return { alerted, skipped };
 }
 
-const statusLabels: Record<TicketStatus, string> = { new: "New", onboarded: "Onboarded", future_onboarding: "Future Onboarding", pending_clarity: "Pending Clarity" };
+const statusLabels: Record<TicketStatus, string> = { new: "New", onboarded: "Onboarded", future_onboarding: "Future Onboarding", pending_clarity: "Pending Clarity", dropped_off: "Dropped off" };
 
 export function ticketStatusLabel(status: TicketStatus) { return statusLabels[status]; }
 
@@ -497,7 +497,7 @@ export async function updateTicketStatus(id: string, status: TicketStatus, user:
   if (!ticket) throw new Error("Ticket not found.");
   if (user.role === "ops_associate" && ticket.opsOwnerEmail !== user.email) throw new Error("You can only update tickets assigned to you.");
   if (ticket.status === status) return;
-  const nextAction: Record<TicketStatus, string> = { new: "Validate sale details", onboarded: "Monitor learner progress", future_onboarding: "Confirm future batch allocation", pending_clarity: "Resolve sales or customer clarification" };
+  const nextAction: Record<TicketStatus, string> = { new: "Validate sale details", onboarded: "Monitor learner progress", future_onboarding: "Confirm future batch allocation", pending_clarity: "Resolve sales or customer clarification", dropped_off: "Keep the historic record available" };
   const now = new Date().toISOString();
   ticket.status = status;
   ticket.nextAction = nextAction[status];

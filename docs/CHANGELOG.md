@@ -1,5 +1,7 @@
 # Changelog
 
+- Corrected Historic Review drawer sizing: it now uses an explicit viewport-fitting header, independently scrolling learner form, and fixed action footer. Opening a learner resets the form to its first field, so review content no longer disappears into an oversized blank drawer.
+
 - Added the TrainerCentral Learning Analytics release. Authorized Operations users can refresh a confirmed learner's documented course-progress and test-report summary, and the ticket now displays Learning Health with clearly labelled unavailable states. Operations leadership can import validated session attendance through a standard workbook; the import is file-audited, protects duplicate sessions, excludes excused sessions from the rate, and does not estimate or scrape attendance. Analytics adds learning health filters, progress, attendance, assessment, batch learning health, rules-based attention states, and CSV fields.
 
 - Fixed a Historic Review repair defect found in the live ledger audit. Neon DATE values are now normalized before both payment-history matching and Collections rendering, repairs do not create a new payment-plan version when the active plan is already identical, and duplicate system-restored historic entries are reversed with auditable adjustments rather than deleted. This restores the correct initial-payment total and maps every saved EMI to its intended monthly card.

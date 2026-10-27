@@ -1,0 +1,7 @@
+import type { AttendanceSummary, LearningSnapshot } from "@/lib/trainercentral-learning";
+import { learningRisk } from "@/lib/trainercentral-learning";
+
+export function TicketLearningHealth({ ticketId, snapshot, attendance }: { ticketId: string; snapshot?: LearningSnapshot; attendance?: AttendanceSummary }) {
+  const risk = snapshot ? learningRisk(snapshot, attendance) : "unavailable";
+  return <section className="ticketLearningHealth" aria-label="Learning health summary"><div><p className="eyebrow">Learning health</p><h2>TrainerCentral learner progress</h2><p>{snapshot ? "A compact view of the latest recorded learning facts." : "No learning data has been synced for this learner yet."}</p></div><span className={`statusBadge learningRisk-${risk}`}>{risk.replaceAll("_", " ")}</span>{snapshot ? <div className="learningHealthMetrics"><div><small>Progress</small><strong>{snapshot.progressPercent === undefined ? "—" : `${snapshot.progressPercent}%`}</strong></div><div><small>Attendance</small><strong>{attendance?.attendancePercent === undefined ? "—" : `${attendance.attendancePercent}%`}</strong></div><div><small>Latest test</small><strong>{snapshot.latestScorePercent === undefined ? "—" : `${snapshot.latestScorePercent}%`}</strong></div></div> : <p className="muted">Open TrainerCentral to confirm the learner’s membership and refresh the documented course progress and test results.</p>}<a className="button secondary" href={`/tickets/${encodeURIComponent(ticketId)}?tab=trainercentral`}>Open Learning Health</a></section>;
+}

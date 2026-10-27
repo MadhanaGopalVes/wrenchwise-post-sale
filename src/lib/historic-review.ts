@@ -158,6 +158,7 @@ export async function updateCreatedHistoricLearner(id: string, draft: ReviewDraf
   await saveTicket(ticket);
   await sql`UPDATE historic_review_records SET draft = ${JSON.stringify(normalized)}::jsonb, updated_at = now() WHERE id = ${id}`;
   await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${id}, 'profile_corrected', 'Created learner profile and payment schedule corrected; payment ledger unchanged.', ${actor})`;
+  return ticket.id;
 }
 
 export async function createHistoricReviewTicket(id: string, actor: string) {

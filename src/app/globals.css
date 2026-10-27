@@ -796,8 +796,12 @@ input:focus, select:focus, textarea:focus, .richEditor:focus { border-color: var
 .historicSearch input { min-height: 40px; }
 .historicReviewCount, .emptySearch { margin: 0; padding: 0 20px 12px; color: var(--muted); font-size: .8rem; }
 .historicDuplicate { display: block; margin-top: 4px; color: var(--color-warning); font-weight: 700; }
-.historicReviewTable { max-height: 430px; overflow-y: auto; border-top: 1px solid var(--line); }
-.historicReviewTable thead { position: sticky; top: 0; z-index: 1; }
+.historicReviewTable { max-height: none; margin: 0; border-top: 1px solid var(--line); }
+.historicReviewTable table { min-width: 880px; }
+.historicReviewTable td { vertical-align: middle; }
+.historicReviewTable td:first-child { min-width: 240px; }
+.historicReviewTable small { display: block; margin-top: 4px; color: var(--muted); }
+.historicReviewTable .buttonRow { flex-wrap: nowrap; }
 @media (max-width: 640px) { .reviewPayment, .reviewGrid { grid-template-columns: 1fr; } .historicReviewListHeader, .historicReviewActions { align-items: stretch; flex-direction: column; } .historicSearch { width: 100%; } .historicReviewHeader, .reviewForm, .historicReviewActions { padding-right: 16px; padding-left: 16px; } }
 .commandDrawerHeader > div > span, .commandChecklist span, .commandTimeline span { color: var(--muted); }
 .commandChecklist, .commandTimeline { border-color: var(--line); }

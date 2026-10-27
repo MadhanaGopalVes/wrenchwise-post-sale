@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { getAnalyticsInsights, matchesAnalyticsInsight } from "../src/lib/analytics-intelligence.ts";
 import { collectionAttention, dropOffInsights, operationsQuality } from "../src/lib/analytics-boards.ts";
+import { getCommandBriefing, matchesCommandFocus } from "../src/lib/analytics-command.ts";
 import type { AnalyticsRecord } from "../src/lib/analytics.ts";
 
 const record = (overrides: Partial<AnalyticsRecord> = {}): AnalyticsRecord => ({
@@ -26,4 +27,17 @@ test("analytics boards group collection risk, drop-offs, and recorded quality me
   assert.deepEqual(collectionAttention([active, dropped], "programme").map((item) => item.learners), [1]);
   assert.equal(dropOffInsights([active, dropped])[0]?.reason, "Fee affordability");
   assert.deepEqual(operationsQuality([active, dropped])[0], { name: "Anita", learners: 2, onboarded: 0, lmsActive: 0, waiting: 1, reopened: 1, firstResponseMinutes: 45 });
+});
+
+test("command briefing keeps risks explainable and drills into their real learners", () => {
+  const waiting = record({ learnerWaiting: true, operationsOwnerEmail: "ops@example.com", operationsOwnerName: "Anita" });
+  const accessGap = record({ ticketId: "ticket-2", batchId: "batch-1", batchName: "October", onboardingStatus: "onboarded", trainerCentralStatus: "invited", operationsOwnerEmail: "ops@example.com", operationsOwnerName: "Anita" });
+  const briefing = getCommandBriefing([waiting, accessGap], new Date("2026-10-08T00:00:00Z"));
+
+  assert.equal(briefing.waiting, 1);
+  assert.equal(briefing.lmsGaps, 1);
+  assert.equal(briefing.collectionExposurePaise, 160000);
+  assert.equal(briefing.priority.focus, "waiting");
+  assert.equal(matchesCommandFocus(waiting, "waiting"), true);
+  assert.equal(matchesCommandFocus(accessGap, "lms"), true);
 });

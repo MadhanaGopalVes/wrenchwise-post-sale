@@ -1,9 +1,9 @@
 const tabs = [
-  ["overview", "Overview"],
-  ["communication", "Communication"],
-  ["onboarding", "Onboarding"],
+  ["overview", "Learner brief"],
+  ["communication", "Messages"],
+  ["onboarding", "Delivery"],
   ["collections", "Collections"],
-  ["trainercentral", "TrainerCentral"],
+  ["trainercentral", "Learning"],
 ] as const;
 
 export type TicketWorkspaceTab = (typeof tabs)[number][0];

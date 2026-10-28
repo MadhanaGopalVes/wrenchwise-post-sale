@@ -882,3 +882,260 @@ html[data-theme="light"] .journey-ready { color: #08764f; background: #e8f8f0; }
   .commandDrawer { width: min(440px, 100vw); }
   .analyticsCommandHeading { flex-direction: column; }.commandKpis, .commandBriefGrid, .commandOperationalBoards { grid-template-columns: 1fr; }
 }
+
+/* 2026 portal visual system
+   One calm, data-first surface language. This layer deliberately comes last so
+   older feature CSS cannot reintroduce gradients, glass effects, or hazy text. */
+:root {
+  --ww-canvas: #f5f7f7;
+  --ww-surface: #ffffff;
+  --ww-surface-subtle: #f8faf9;
+  --ww-surface-strong: #edf2f1;
+  --ww-ink: #162429;
+  --ww-muted: #607176;
+  --ww-faint: #849398;
+  --ww-line: #dbe4e2;
+  --ww-line-strong: #c7d5d1;
+  --ww-brand: #007d60;
+  --ww-brand-hover: #00684f;
+  --ww-brand-soft: #e5f4ef;
+  --ww-info: #176eaa;
+  --ww-warning: #a96705;
+  --ww-danger: #ba3645;
+  --ww-shadow: 0 1px 2px rgba(17, 33, 37, .04), 0 8px 24px rgba(17, 33, 37, .05);
+  --ww-drawer-shadow: -16px 0 42px rgba(10, 25, 30, .18);
+  --ink: var(--ww-ink);
+  --muted: var(--ww-muted);
+  --faint: var(--ww-faint);
+  --line: var(--ww-line);
+  --line-bright: #75bba9;
+  --paper: var(--ww-canvas);
+  --paper-deep: var(--ww-canvas);
+  --panel: var(--ww-surface);
+  --panel-solid: var(--ww-surface);
+  --white: var(--ww-ink);
+  --brand: var(--ww-brand);
+  --brand-dark: var(--ww-brand-hover);
+  --cyan: var(--ww-info);
+  --danger: var(--ww-danger);
+  --warning: var(--ww-warning);
+  --surface-shadow: var(--ww-shadow);
+  --drawer-shadow: var(--ww-drawer-shadow);
+}
+
+html[data-theme="dark"] {
+  --ww-canvas: #101719;
+  --ww-surface: #172124;
+  --ww-surface-subtle: #1b282b;
+  --ww-surface-strong: #223135;
+  --ww-ink: #edf4f2;
+  --ww-muted: #afc0be;
+  --ww-faint: #829592;
+  --ww-line: #2d3d3d;
+  --ww-line-strong: #3d5050;
+  --ww-brand: #35c69d;
+  --ww-brand-hover: #5dd8b4;
+  --ww-brand-soft: #173c33;
+  --ww-info: #65b9ed;
+  --ww-warning: #f0b450;
+  --ww-danger: #ff8491;
+  --ww-shadow: 0 1px 2px rgba(0, 0, 0, .17), 0 12px 28px rgba(0, 0, 0, .13);
+  --ww-drawer-shadow: -16px 0 42px rgba(0, 0, 0, .45);
+}
+
+html[data-theme="light"] body,
+html[data-theme="dark"] body,
+body {
+  background: var(--ww-canvas);
+  color: var(--ww-ink);
+  font-size: 14px;
+  letter-spacing: -.005em;
+}
+body::before { display: none; }
+
+/* Shared shell and navigation */
+.shell { width: min(1640px, calc(100% - 56px)); padding: 40px 0 72px; }
+body:has(.portalNav) > .shell { max-width: none; margin-left: 256px; padding: 36px 44px 72px; }
+.topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin: 0 0 28px; padding-bottom: 20px; border-bottom: 1px solid var(--ww-line); }
+.topbar h1 { margin: 0 0 5px; color: var(--ww-ink); font-size: clamp(1.75rem, 2.5vw, 2.35rem); font-weight: 730; letter-spacing: -.04em; }
+.topbar .muted { margin: 0; }
+
+.portalNav {
+  position: fixed; inset: 0 auto 0 0; z-index: 20; width: 256px; padding: 20px 14px 16px;
+  border: 0; border-right: 1px solid var(--ww-line); border-radius: 0; background: var(--ww-surface);
+  box-shadow: none; backdrop-filter: none; overflow-y: auto;
+}
+.portalBrand { padding: 4px 10px 10px; }
+.portalBrand img { width: 170px; height: auto; }
+.workspaceLabel { padding: 12px 10px 18px; color: var(--ww-faint); font-size: .66rem; letter-spacing: .13em; }
+.portalNav nav { gap: 18px; }
+.navGroup { gap: 3px; }
+.navGroup > span { padding: 0 10px 6px; color: var(--ww-faint); font-size: .62rem; letter-spacing: .12em; }
+.portalNav nav a { min-height: 38px; border: 1px solid transparent; border-radius: 7px; padding: 8px 10px; color: var(--ww-muted); font-size: .84rem; font-weight: 680; }
+.portalNav nav a:hover { transform: none; border-color: transparent; background: var(--ww-surface-subtle); color: var(--ww-ink); }
+.portalNav nav a[aria-current="page"] { border-color: #a9d9cb; background: var(--ww-brand-soft); color: var(--ww-brand); box-shadow: none; }
+.portalNav nav a[aria-current="page"]::before { width: 3px; border-radius: 2px; background: var(--ww-brand); box-shadow: none; }
+.navIdentity { margin-top: 16px; padding: 14px 10px 4px; border-top: 1px solid var(--ww-line); }
+.navIdentity strong { color: var(--ww-ink); }.navIdentity small { color: var(--ww-muted); }
+.avatar { border-color: #8fcbb9; background: var(--ww-brand-soft); color: var(--ww-brand); box-shadow: none; }
+
+/* Surface, type, input, and action primitives */
+.card, .workspaceSection, .ticketWorkspaceHeader, .ticketContextRail, .queueFilters,
+.workloadPanel, .ticketBriefing, .ticketIntelligence, .agentMetric, .agentListPanel,
+.agentUnattendedPanel, .agentProgress, .agentMonitoringPanel, .alertSummary > div,
+.workItemRow, .slaPolicyRow, .installmentCard, .choiceControl, .commandCenter,
+.tablePanel, .analyticsPanel, .analyticsFilterPanel, .analyticsKpi, .statsRow .stat,
+.analyticsCommandBriefing {
+  background: var(--ww-surface); border-color: var(--ww-line); box-shadow: var(--ww-shadow);
+  backdrop-filter: none;
+}
+.card, .workspaceSection, .ticketWorkspaceHeader, .ticketContextRail, .queueFilters,
+.workloadPanel, .ticketBriefing, .ticketIntelligence, .commandCenter, .tablePanel,
+.analyticsCommandBriefing { border-radius: 12px; }
+h1, h2, h3, h4, strong, label, dd { color: var(--ww-ink); }
+.muted, small, dt, .workspaceSectionHeading p, .module p { color: var(--ww-muted); }
+.eyebrow { color: var(--ww-brand); font-size: .66rem; letter-spacing: .13em; }
+a { color: var(--ww-brand); }
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid color-mix(in srgb, var(--ww-brand) 30%, transparent); outline-offset: 2px; }
+
+.button, button:not(.commandDrawerScrim) {
+  min-height: 40px; border: 1px solid var(--ww-brand); border-radius: 7px; padding: 9px 14px;
+  background: var(--ww-brand); color: #fff; box-shadow: none; font-size: .81rem; font-weight: 750;
+}
+.button:hover, button:not(.commandDrawerScrim):hover { transform: none; border-color: var(--ww-brand-hover); background: var(--ww-brand-hover); box-shadow: none; }
+.secondary, .button.secondary { border-color: var(--ww-line-strong); background: var(--ww-surface); color: var(--ww-ink); }
+.secondary:hover, .button.secondary:hover { border-color: var(--ww-brand); background: var(--ww-brand-soft); color: var(--ww-brand); }
+.danger, .textButton.danger { border-color: color-mix(in srgb, var(--ww-danger) 50%, var(--ww-line)); background: transparent; color: var(--ww-danger); }
+.danger:hover, .textButton.danger:hover { background: color-mix(in srgb, var(--ww-danger) 9%, var(--ww-surface)); }
+input, select, textarea, .richEditor { border-color: var(--ww-line-strong); border-radius: 7px; background: var(--ww-surface); color: var(--ww-ink); box-shadow: none; }
+input::placeholder, textarea::placeholder { color: var(--ww-faint); }
+input:focus, select:focus, textarea:focus, .richEditor:focus { border-color: var(--ww-brand); background: var(--ww-surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ww-brand) 16%, transparent); }
+
+/* Work queues, lists, and data views */
+.queueViews { gap: 12px; margin-bottom: 18px; }
+.queueView { min-height: 94px; padding: 15px 17px; border: 1px solid var(--ww-line); border-radius: 10px; background: var(--ww-surface); box-shadow: none; }
+.queueView:hover, .queueView.active { transform: none; border-color: #94cdbc; background: var(--ww-brand-soft); }
+.queueView span, .queueView strong { color: var(--ww-ink); }.queueView small { color: var(--ww-muted); }
+.queueFilters { gap: 12px; padding: 14px; }
+.tableHeading { padding: 16px 20px; }.tableScroll { background: var(--ww-surface); }
+table { color: var(--ww-ink); } th { background: var(--ww-surface-subtle); border-color: var(--ww-line); color: var(--ww-muted); } td { border-color: var(--ww-line); } td small { color: var(--ww-muted); }
+tbody tr:hover { background: var(--ww-surface-subtle); }.learnerLink { color: var(--ww-ink); }.learnerLink:hover strong { color: var(--ww-brand); }
+.workloadCard, .commandCard, .communicationItem, .senderIdentity, .toolbar button,
+.choiceControl, .installmentCard, .briefingGrid > div, .commandKpis button, .commandBriefGrid article {
+  background: var(--ww-surface-subtle); border-color: var(--ww-line); color: var(--ww-ink); box-shadow: none;
+}
+.commandCard:hover, .workloadCard:hover, .commandKpis button:hover { transform: none; background: var(--ww-brand-soft); border-color: #94cdbc; }
+.commandCenter, .analyticsCommandBriefing { background: var(--ww-surface); border-color: var(--ww-line); }
+.commandCenterHeading p, .commandStage, .commandCard small, .commandCard p, .commandKpis small, .commandBriefGrid p { color: var(--ww-muted); }
+.commandAction, .agentLearnerAction, .agentPanelHeading a, .agentProgressGrid a, .workloadHeading a { color: var(--ww-brand); }
+
+/* Panels, drawers, and overlay repair. The scrim must never inherit button paint. */
+.ticketWorkspaceHeader, .ticketContextRail, .workspaceSection, .ticketWorkspaceNav, .ticketSections { background: var(--ww-surface); border-color: var(--ww-line); box-shadow: none; backdrop-filter: none; }
+.ticketWorkspaceNav a, .ticketSections a { color: var(--ww-muted); }.ticketWorkspaceNav a:hover, .ticketSections a:hover { color: var(--ww-ink); background: var(--ww-surface-subtle); }
+.ticketWorkspaceNav a.active, .ticketSections a.active { color: var(--ww-brand); }.ticketWorkspaceNav a.active::after { background: var(--ww-brand); box-shadow: none; }
+.commandDrawerScrim { position: fixed; z-index: 39; inset: 0; display: block; width: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: rgba(13, 26, 30, .38) !important; color: transparent; box-shadow: none; }
+.commandDrawer, .analyticsDrawer { background: var(--ww-surface); border-color: var(--ww-line); box-shadow: var(--ww-drawer-shadow); }
+.historicReviewDrawer { background: var(--ww-surface); border-color: var(--ww-line); box-shadow: var(--ww-drawer-shadow); }
+.reviewSection { background: var(--ww-surface-subtle); border-color: var(--ww-line); }.historicReviewActions { background: var(--ww-surface); border-color: var(--ww-line); }
+.notificationBell, .themeToggle { background: var(--ww-surface); border-color: var(--ww-line-strong); color: var(--ww-ink); box-shadow: var(--ww-shadow); backdrop-filter: none; }
+.notificationToast, .notificationPanel { background: var(--ww-surface); border-color: var(--ww-line); box-shadow: var(--ww-drawer-shadow); }
+
+/* Login is intentionally calmer than the operational app, without decorative effects. */
+.loginFrame { overflow: hidden; border-color: var(--ww-line); border-radius: 14px; background: var(--ww-surface); box-shadow: 0 18px 55px rgba(12, 29, 33, .12); backdrop-filter: none; }
+.loginBrandPanel { background: #123238 !important; border-color: #1d4950; }.loginBrandPanel::after { display: none; }.loginBrandPanel h1 { color: #f5fbfa; }.loginBrandPanel .lede, .loginBrandFoot { color: #bfd3cf; }.loginFormPanel { background: var(--ww-surface) !important; }
+
+@media (max-width: 1100px) { body:has(.portalNav) > .shell { margin-left: 232px; padding: 30px 28px 64px; }.portalNav { width: 232px; } }
+@media (max-width: 760px) {
+  .portalNav { position: static; width: 100%; max-height: none; border-right: 0; border-bottom: 1px solid var(--ww-line); }
+  body:has(.portalNav) > .shell { margin-left: 0; padding: 24px 16px 56px; }
+  .topbar { align-items: flex-start; flex-direction: column; margin-bottom: 20px; }
+  .portalNav nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Framed-sheet revamp: app chrome stays neutral; colour is reserved for data. */
+:root {
+  --ww-frame: #e7edef;
+  --ww-canvas: #e7edef;
+  --ww-surface: #ffffff;
+  --ww-surface-subtle: #f8fafb;
+  --ww-surface-strong: #edf2f3;
+  --ww-ink: #172226;
+  --ww-muted: #647277;
+  --ww-faint: #869297;
+  --ww-line: #d7e0e2;
+  --ww-line-strong: #bdcbd0;
+  --ww-brand: #172226;
+  --ww-brand-hover: #303d42;
+  --ww-brand-soft: #e9edef;
+  --ww-info: #2853a8;
+  --ww-warning: #986005;
+  --ww-danger: #b63d48;
+  --ww-shadow: none;
+  --ww-drawer-shadow: -12px 0 30px rgba(15, 27, 31, .17);
+}
+html[data-theme="dark"] {
+  --ww-frame: #111315;
+  --ww-canvas: #111315;
+  --ww-surface: #191c1f;
+  --ww-surface-subtle: #202428;
+  --ww-surface-strong: #272c30;
+  --ww-ink: #f0f2f3;
+  --ww-muted: #b6bec1;
+  --ww-faint: #899398;
+  --ww-line: #2c3338;
+  --ww-line-strong: #434c52;
+  --ww-brand: #f5f6f6;
+  --ww-brand-hover: #dfe4e5;
+  --ww-brand-soft: #292e32;
+  --ww-info: #83a8ff;
+  --ww-warning: #efbe68;
+  --ww-danger: #fb8690;
+  --ww-drawer-shadow: -12px 0 30px rgba(0, 0, 0, .48);
+}
+
+body { font-family: "Segoe UI Variable", "Aptos", "Segoe UI", system-ui, sans-serif; font-size: 14px; }
+body:has(.portalNav) { background: var(--ww-frame); }
+body:has(.portalNav) > .shell { margin: 8px 8px 8px 264px; min-height: calc(100dvh - 16px); padding: 32px 40px 64px; border: 1px solid var(--ww-line); border-radius: 16px; background: var(--ww-surface); }
+
+.portalNav { width: 256px; padding: 20px 14px 16px; border: 0; background: var(--ww-frame); }
+.portalBrand { padding: 6px 10px 16px; }.portalBrand img { width: 176px; }
+.workspaceLabel { padding: 4px 10px 20px; color: var(--ww-muted); font-size: .67rem; font-weight: 650; letter-spacing: .08em; }
+.portalNav nav { gap: 21px; }.navGroup { gap: 2px; }.navGroup > span { padding: 0 10px 7px; color: var(--ww-faint); font-size: .65rem; font-weight: 650; letter-spacing: .04em; text-transform: none; }
+.portalNav nav a { min-height: 35px; gap: 10px; border: 0; border-radius: 6px; padding: 7px 10px; color: var(--ww-muted); font-size: .82rem; font-weight: 610; }
+.portalNav nav a svg { width: 17px; height: 17px; stroke-width: 1.55; }.portalNav nav a:hover { background: var(--ww-surface-strong); color: var(--ww-ink); }
+.portalNav nav a[aria-current="page"] { background: var(--ww-surface); color: var(--ww-ink); }.portalNav nav a[aria-current="page"]::before { display: none; }
+.navIdentity { padding: 16px 10px 5px; border-color: var(--ww-line); }.navIdentity .avatar { width: 30px; height: 30px; border-color: var(--ww-line-strong); background: var(--ww-surface); color: var(--ww-ink); }
+
+.topbar { align-items: center; margin-bottom: 24px; padding: 0 0 18px; border-bottom: 1px solid var(--ww-line); }.topbar h1 { font-size: 1.65rem; font-weight: 670; letter-spacing: -.025em; }
+.eyebrow { margin-bottom: 5px; color: var(--ww-muted); font-size: .7rem; font-weight: 650; letter-spacing: .04em; text-transform: none; }
+h2 { font-size: 1rem; font-weight: 680; letter-spacing: -.015em; } h3 { font-weight: 660; }.muted, small { line-height: 1.45; }
+.button, button:not(.commandDrawerScrim) { min-height: 34px; border-radius: 6px; padding: 7px 11px; background: var(--ww-brand); border-color: var(--ww-brand); color: var(--ww-surface); font-size: .79rem; font-weight: 650; }
+html[data-theme="dark"] .button, html[data-theme="dark"] button:not(.commandDrawerScrim) { color: #141719; }
+.secondary, .button.secondary { border-color: var(--ww-line-strong); background: transparent; color: var(--ww-ink); }.secondary:hover, .button.secondary:hover { border-color: var(--ww-ink); background: var(--ww-brand-soft); color: var(--ww-ink); }
+input, select, textarea, .richEditor { min-height: 36px; border-radius: 6px; padding: 8px 10px; font-size: .84rem; }.notice, .error { border-radius: 7px; box-shadow: none; }
+
+/* Repeated work patterns */
+.card, .workspaceSection, .ticketWorkspaceHeader, .ticketContextRail, .queueFilters, .workloadPanel,
+.ticketBriefing, .ticketIntelligence, .commandCenter, .tablePanel, .analyticsPanel, .analyticsFilterPanel,
+.analyticsKpi, .analyticsCommandBriefing, .agentMetric, .agentListPanel, .agentUnattendedPanel, .agentProgress,
+.agentMonitoringPanel { border-radius: 8px; box-shadow: none; }
+.card, .workspaceSection, .ticketWorkspaceHeader, .ticketContextRail, .queueFilters, .workloadPanel,
+.ticketBriefing, .ticketIntelligence, .commandCenter, .tablePanel, .analyticsPanel, .analyticsFilterPanel,
+.analyticsKpi, .analyticsCommandBriefing { border-color: var(--ww-line); background: var(--ww-surface); }
+.queueView { min-height: 86px; border-radius: 8px; background: var(--ww-surface); border-color: var(--ww-line); }.queueView:hover, .queueView.active { border-color: var(--ww-line-strong); background: var(--ww-surface-subtle); }.queueView.active { box-shadow: inset 2px 0 0 var(--ww-info); }
+.queueFilters { padding: 16px; }.tableHeading { padding: 14px 18px; }.tableScroll table { font-size: .83rem; } th { padding: 11px 14px; background: transparent; color: var(--ww-muted); font-size: .72rem; font-weight: 640; letter-spacing: .015em; text-transform: none; } td { padding: 13px 14px; } tbody tr:hover { background: var(--ww-surface-subtle); }
+.statusBadge, .statusPill { border-radius: 4px; font-size: .68rem; font-weight: 650; letter-spacing: .01em; }
+.workloadCard, .commandCard, .communicationItem, .senderIdentity, .choiceControl, .installmentCard, .briefingGrid > div, .commandKpis button, .commandBriefGrid article { border-radius: 7px; background: var(--ww-surface-subtle); }.commandCard:hover, .workloadCard:hover, .commandKpis button:hover { background: var(--ww-surface-strong); border-color: var(--ww-line-strong); }
+
+/* Home uses information bands rather than a grid of decorative cards. */
+.homeTopbar { margin-bottom: 20px; }.homeTopbar .eyebrow { color: var(--ww-faint); }.homeStatusStrip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0 0 32px; overflow: hidden; border: 1px solid var(--ww-line); border-radius: 8px; background: var(--ww-surface); box-shadow: none; }
+.homeStatusStrip .stat { min-height: 106px; border: 0; border-right: 1px solid var(--ww-line); border-radius: 0; padding: 18px 20px; background: transparent; box-shadow: none; }.homeStatusStrip .stat:last-child { border-right: 0; }.homeStatusStrip .stat:hover { background: var(--ww-surface-subtle); }.homeStatusStrip .stat span, .homeStatusStrip .stat small { color: var(--ww-muted); }.homeStatusStrip .stat strong { display: block; margin: 6px 0 4px; color: var(--ww-ink); font-size: 1.65rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.homeToolsHeading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin: 0 0 12px; }.homeToolsHeading h2 { margin: 0; font-size: 1.08rem; }.homeToolsHeading a { font-size: .8rem; font-weight: 650; text-decoration: none; }.homeModuleGrid { gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }.homeModuleGrid .module { display: flex; flex-direction: column; justify-content: space-between; min-height: 166px; padding: 18px; background: var(--ww-surface-subtle); }.homeModuleGrid .module > div > span { color: var(--ww-muted); font-size: .72rem; font-weight: 620; }.homeModuleGrid .module h2 { margin: 7px 0 6px; font-size: 1.02rem; }.homeModuleGrid .module p { margin: 0; font-size: .82rem; }.homeModuleGrid .module .button { align-self: flex-start; margin-top: 18px; }
+
+/* Detail work is a sheet: compact object header, clear tab rule, stable context rail. */
+.ticketWorkspaceHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 20px; padding: 18px 20px; }.ticketIdentity h1 { font-size: 1.35rem; }.learnerMonogram { width: 38px; height: 38px; border-color: var(--ww-line-strong); background: var(--ww-surface-strong); color: var(--ww-ink); }.ticketWorkspaceNav, .ticketSections { margin: 18px 0; border-bottom: 1px solid var(--ww-line); border-radius: 0; background: transparent; }.ticketWorkspaceNav a, .ticketSections a { padding: 10px 12px; font-size: .82rem; }.ticketWorkspaceNav a.active { color: var(--ww-ink); }.ticketWorkspaceNav a.active::after { height: 2px; background: var(--ww-info); }.workspaceSection { padding: 20px; }.workspaceSection + .workspaceSection { margin-top: 14px; }.workspaceSectionHeading { margin-bottom: 16px; }.ticketContextRail { border-radius: 8px; }.ticketContextRail section { border-color: var(--ww-line); }.workItemRow { padding: 13px 14px; border-radius: 6px; background: var(--ww-surface-subtle); }.timelineItem { padding: 14px 0; border-color: var(--ww-line); }
+
+/* Modals and responsive layouts */
+.commandDrawer, .analyticsDrawer, .historicReviewDrawer { border-radius: 12px 0 0 12px; box-shadow: var(--ww-drawer-shadow); }.historicReviewDrawer { border-radius: 12px; }.commandDrawerScrim { background: rgba(20, 26, 29, .32) !important; }
+@media (max-width: 1100px) { body:has(.portalNav) > .shell { margin-left: 240px; padding: 28px; }.portalNav { width: 232px; }.homeModuleGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { body:has(.portalNav) > .shell { margin: 0; min-height: auto; padding: 20px 16px 48px; border: 0; border-radius: 0; }.portalNav { width: 100%; }.portalNav nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }.navIdentity { display: none; }.homeStatusStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }.homeStatusStrip .stat:nth-child(2) { border-right: 0; }.homeStatusStrip .stat:nth-child(-n + 2) { border-bottom: 1px solid var(--ww-line); }.homeModuleGrid { grid-template-columns: 1fr; }.homeToolsHeading, .ticketWorkspaceHeader { align-items: flex-start; grid-template-columns: 1fr; }.ticketHeaderActions { display: flex; flex-wrap: wrap; gap: 8px; }.ticketWorkspaceNav { overflow-x: auto; }.ticketWorkspaceNav a { flex: 0 0 auto; white-space: nowrap; } }

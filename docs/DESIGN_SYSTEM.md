@@ -27,6 +27,95 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 - Sales Manager sees recovery and ownership work. Sales Associates see only their learner commitments and requested Sales actions.
 - The Learner Queue uses saved views and a table-first priority worklist. A learner record adapts its header and emphasis to the role, while server-side permission rules remain unchanged.
 
+## Shared shell and navigation
+
+- The persistent module rail is the primary desktop navigation. Its first destination names the current role's workspace rather than using a generic dashboard label.
+- A workspace bar is present on every authenticated page. It groups the current role context, learner search, permitted quick enrolment, theme control, and notifications in one predictable location.
+- Quick enrolment is shown only to roles that can already submit sales records; the navigation never grants access that server-side rules do not allow.
+- On smaller screens, the module rail remains available through the existing menu control while the workspace bar preserves search, theme, and notification access without overflowing the page.
+- Global controls belong in the workspace bar, not as detached floating controls in page content. Page modules own only their local actions.
+
+## Operations Home
+
+- Operations Home is a role-aware operating desk, not a generic dashboard. The header names the role's work area, explains its current scope, and places the role's most relevant permitted action beside it.
+- Administrator, Operations Manager, and Operations Associate share the same reporting rhythm while receiving different live figures and workspaces from their existing server-authorized data.
+- The home sequence is stable: scope and immediate action, four current measures, one recommended work area, a small operating pulse, then supporting workspaces. Existing notices retain their original meaning and actions.
+- Counts remain direct links to the learner queue; the UI does not imply a permission or workflow that the server does not already allow.
+
+## New Enrolment
+
+- New Enrolment is a guided Sales-to-Operations handover. Its form groups learner identity, course agreement, collection commitment, and delivery context in that order.
+- The commercial summary remains visible beside the form on desktop and moves below it on smaller screens. It reflects only entered values: catalogue fee, agreed fee, initial collection, remaining commitment, and plan type.
+- An initial sales payment and a remaining EMI commitment are visibly distinct. The existing server-side validation and ledger behavior remain the source of truth.
+- The final submit bar names the outcome clearly: it creates an Operations ticket using the entered handover details.
+
+## Delivery planning
+
+- Program Batches is a delivery planning workspace. The page begins with active, live, pre-recorded, and assigned-learner counts, followed by batch creation and the current batch register.
+- The form treats delivery type as an explicit operational property: every batch is marked Live or Pre-recorded alongside Online or Offline delivery and scheduled timing.
+- A published TrainerCentral course remains mandatory for batch creation. The UI makes a missing course catalogue clear and does not suggest that access can be granted before the mapping exists.
+- Batch rows group programme, delivery, schedule, faculty, TrainerCentral mapping, learner list, editing, and archive actions without changing the existing permission rules.
+
+## Learning access
+
+- Learning Access is the TrainerCentral control room. It states connection health, the manager's permitted learner scope, active access, learners ready for access, and learners missing a batch before the learner register.
+- Learner rows distinguish the required order of work: batch and course mapping first, then TrainerCentral access, then learning review. Each action links to the relevant existing ticket tab.
+- Attendance is explicitly an audited workbook import. The page does not represent attendance as a direct TrainerCentral API capability.
+- Connection authority remains with the Administrator, while Operations roles retain only their existing permitted learner and attendance actions.
+
+## Learner Inbox and Attention Centre
+
+- Learner Inbox is a message-triage workspace: its summary separates messages needing a learner match, messages already routed, and messages within the viewer’s existing scope. The priority table comes before routed history.
+- An administrator or Operations Manager can link an unclear message to an existing ticket through the existing action. Operations Associates retain their original assigned-message scope; no mailbox access or ownership rule is changed.
+- Attention Centre is a live exception list, not a dashboard. Its summary differentiates act-now, review-today, and update signals, and every alert links directly to its learner record and existing action.
+- Both views render missing or empty data as an explicit empty state and do not infer message, payment, learning, or ownership facts.
+
+## Historic Records
+
+- Historic Records is a controlled migration desk. The visual sequence is: stage or add a learner, verify the private review record, then create or repair a live learner ticket only through the existing server-authorized action.
+- The review list distinguishes draft, needs-clarity, and ready records using the existing state values. Search remains learner identity, Student ID, and email only.
+- The review drawer is a fixed viewport surface with a scrolling form and an always-visible action bar. Existing learner-ticket repair remains append-only and preserves protected amounts, dates, references, and audit history.
+- Workbook import, former-staff ownership continuity, validation preview, completion history, and Neon migration status remain independent panels. Empty and unavailable states are explicit; the UI never infers missing learner, payment, or ownership data.
+
+## Team & Roles
+
+- Team & Roles is an access register rather than a generic account-settings page. It shows only the viewer’s existing authorised scope, then distinguishes active access, connected setup, and inactive-but-restorable accounts.
+- The member register keeps identity, role and reporting line, account status, and access actions together. Editing, invitation resend, restoration, and removal use their existing server actions and permission boundaries.
+- Administrators retain organisation-wide management; Operations Managers retain management only of their own Operations Associates. The UI does not represent a control as available when server-side access does not permit it.
+
+## Connections
+
+- Connections is an Administrator-only service-health control room. It distinguishes stored ready connections from services requiring action, without rendering or exposing credentials.
+- The page separates service status, SLA policy settings, and recoverable ticket work. Every failed email or enrollment action continues to the existing learner ticket, where recovery remains recorded and permission-checked.
+- Ready means server-side configuration and a stored connection are present, not that an external provider is permanently available. The UI preserves this distinction explicitly.
+
+## Learner Search
+
+- Learner Search is a permission-aware record directory. It keeps its existing server-side search and access checks while presenting the query, result count, identifiers, contact details, ownership, and lifecycle state in a compact scan path.
+- An empty search explains the available search keys, while an empty result gives a concrete recovery path. A learner result always opens the existing ticket workspace; no learner information is editable from search.
+
+## Learner Queue
+
+- The queue answers one question first: which learner needs the user's next action. The worklist appears before manager summaries.
+- Five saved views are count filters, not decorative cards: live work, learner waiting, ownership recovery or all learners, personal work, and monitoring. Their counts are calculated from the same visible ticket set as the table.
+- Refinement controls use a compact, labelled row. Search supports the learner identity fields already accepted by the route; clearing filters returns to live work.
+- The table keeps the learner identity, work state, next action, owner, and one lifecycle status mark. Risk and waiting states are visible in text as well as colour.
+- Operations Associates retain a dedicated personal worklist, but use the same count-strip, list-first, and compact panel language as management roles.
+
+## Learner Ticket Workspace
+
+- A learner record is a case file: identity and current ownership appear once in the header; section navigation sits in a persistent, accessible tab rail.
+- Learner Brief, Messages, Delivery, Collections, and Learning are independent routes within one stable layout. A tab never duplicates the context rail or changes the underlying ticket permissions.
+- The desktop record uses a main work surface and a narrow sticky context rail for identity, responsibility, collections, and learning access. At tablet and phone widths, the rail moves into the content flow without losing any facts.
+- The brief and learning summaries use divided fact strips, while operational actions remain in their relevant tab. Status is always named in text as well as shown with colour.
+
+## Performance
+
+- Performance is a decision report rather than a collection of independent cards. A compact report scope controls every KPI, chart, action signal, learning metric, export, and learner record in the page.
+- The first view is deliberately ordered: report scope, four core measures, the highest-priority action, the exception pulse, visual evidence, then learner records. Supporting operational detail is available without overwhelming the first screen.
+- The report uses documented operational data only. Time charts, batch readiness, collection follow-up, and learning health show an explicit zero or unavailable state when the portal has no source data; no estimate is invented for visual effect.
+- Four measures share a single divided strip, charts use their own named data series, and tables preserve enough width for readable learner identity, ownership, payment, learning, and status facts.
+
 ## Verification standard
 
 Visual QA must cover light and dark mode on Operations Home, Learner queue, one learner record, Performance, and Historic records. Check viewport fitting, text contrast, focused controls, and the historic-review drawer before release.

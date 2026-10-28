@@ -19,6 +19,14 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 - **Learner queue**, **Learner inbox**, **Attention centre**, **Performance**, **Delivery calendar**, **Learning access**, **Team & roles**, **Historic records**, and **Connections** use human work terms.
 - Learner records use **Learner brief**, **Messages**, **Delivery**, **Collections**, and **Learning** tabs.
 
+## Role-aware workspaces
+
+- Administrator sees organisation control: team, historic records, connections, and performance.
+- Operations Manager sees team workload, unassigned learners, SLA risks, and allocation work.
+- Operations Associate sees only their active learner work, monitoring list, and personal delivery priorities.
+- Sales Manager sees recovery and ownership work. Sales Associates see only their learner commitments and requested Sales actions.
+- The Learner Queue uses saved views and a table-first priority worklist. A learner record adapts its header and emphasis to the role, while server-side permission rules remain unchanged.
+
 ## Verification standard
 
 Visual QA must cover light and dark mode on Operations Home, Learner queue, one learner record, Performance, and Historic records. Check viewport fitting, text contrast, focused controls, and the historic-review drawer before release.

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { canAccessAnalytics, canAccessOperations, canManageOperationsTeam, canSubmitSales, labelForRole, type Role } from "@/lib/roles";
 
 export function PortalIcon({ name }: { name: string }) {
@@ -23,6 +24,7 @@ export function PortalIcon({ name }: { name: string }) {
 
 export function PortalNav({ user, connected }: { user: { fullName: string; email: string; role: Role }; connected: boolean }) {
   const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   if (["/login", "/setup", "/set-password"].includes(pathname)) return null;
   const links = [
     { href: "/dashboard", title: "Operations Home", icon: "dashboard", show: true, group: "Work" },
@@ -39,5 +41,5 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
     { href: "/admin/integrations", title: "Connections", icon: "dashboard", show: user.role === "admin", group: "Control room" },
   ].filter((link) => link.show && (connected || link.href === "/dashboard"));
   const groups = ["Work", "Delivery", "Control room"] as const;
-  return <aside className="portalNav"><Link href="/dashboard" className="portalBrand"><img src="/wrenchwise-logo.png" alt="WrenchWise" width="1990" height="640" /></Link><span className="workspaceLabel">Post-sale workspace</span><nav aria-label="Workspace navigation">{groups.map((group) => { const groupedLinks = links.filter((link) => link.group === group); return groupedLinks.length ? <div className="navGroup" key={group}><span>{group}</span>{groupedLinks.map((link) => <Link key={link.href} href={link.href} aria-current={pathname === link.href || (link.href === "/tickets" && pathname.startsWith("/tickets/")) ? "page" : undefined}><PortalIcon name={link.icon} />{link.title}</Link>)}</div> : null; })}</nav><div className="navIdentity"><span className="avatar">{(user.fullName || user.email).slice(0, 1).toUpperCase()}</span><div><strong>{user.fullName || user.email}</strong><small>{labelForRole(user.role)}</small></div></div></aside>;
+  return <aside className="portalNav"><div className="portalNavHeader"><Link href="/dashboard" className="portalBrand"><img src="/wrenchwise-logo.png" alt="WrenchWise" width="1990" height="640" /></Link><button type="button" className="mobileNavToggle secondary" aria-expanded={mobileMenuOpen} aria-controls="workspace-navigation" onClick={() => setMobileMenuOpen((open) => !open)}>Menu</button></div><span className="workspaceLabel">Post-sale workspace</span><nav id="workspace-navigation" className={mobileMenuOpen ? "mobileNavOpen" : undefined} aria-label="Workspace navigation">{groups.map((group) => { const groupedLinks = links.filter((link) => link.group === group); return groupedLinks.length ? <div className="navGroup" key={group}><span>{group}</span>{groupedLinks.map((link) => <Link key={link.href} href={link.href} onClick={() => setMobileMenuOpen(false)} aria-current={pathname === link.href || (link.href === "/tickets" && pathname.startsWith("/tickets/")) ? "page" : undefined}><PortalIcon name={link.icon} />{link.title}</Link>)}</div> : null; })}</nav><div className="navIdentity"><span className="avatar">{(user.fullName || user.email).slice(0, 1).toUpperCase()}</span><div><strong>{user.fullName || user.email}</strong><small>{labelForRole(user.role)}</small></div></div></aside>;
 }

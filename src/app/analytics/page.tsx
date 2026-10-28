@@ -13,5 +13,5 @@ export default async function AnalyticsPage() {
   if (!canAccessAnalytics(user.role)) redirect("/dashboard");
   if (user.role !== "admin" && !(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
   const data = await getAnalyticsData();
-  return <main className="shell"><header className="topbar analyticsTopbar"><div><p className="eyebrow">Operations reporting</p><h1>Performance</h1><p className="muted">Review learner progress, sales handovers, delivery, learning access, batches, and collections. Filters update every chart and record below.</p></div></header><AnalyticsWorkspace data={data} /></main>;
+  return <main className="shell"><header className="topbar analyticsTopbar"><div><p className="analyticsKicker">Operations reporting</p><h1>Performance</h1><p className="muted">A decision report for learner delivery, collections, access, and learning health. One report scope drives every figure and record below.</p></div></header><AnalyticsWorkspace data={data} /></main>;
 }

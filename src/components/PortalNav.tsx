@@ -25,19 +25,19 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
   const pathname = usePathname();
   if (["/login", "/setup", "/set-password"].includes(pathname)) return null;
   const links = [
-    { href: "/dashboard", title: "Dashboard", icon: "dashboard", show: true, group: "Workspace" },
-    { href: "/sales", title: "Sales intake", icon: "sales", show: canSubmitSales(user.role), group: "Workspace" },
-    { href: "/tickets", title: "Operations queue", icon: "tickets", show: true, group: "Workspace" },
-    { href: "/tickets/inbox", title: "Customer inbox", icon: "inbox", show: canAccessOperations(user.role), group: "Workspace" },
-    { href: "/operations/alerts", title: "Operations alerts", icon: "alerts", show: canAccessOperations(user.role), group: "Workspace" },
-    { href: "/search", title: "Common search", icon: "search", show: true, group: "Workspace" },
-    { href: "/analytics", title: "Analytics", icon: "analytics", show: canAccessAnalytics(user.role), group: "Workspace" },
-    { href: "/admin/batches", title: "Program batches", icon: "batches", show: canAccessOperations(user.role), group: "Delivery" },
-    { href: "/trainercentral", title: "TrainerCentral", icon: "learning", show: canAccessOperations(user.role), group: "Delivery" },
-    { href: "/admin/users", title: "Team access", icon: "team", show: canManageOperationsTeam(user.role), group: "Administration" },
-    { href: "/admin/data-import", title: "Data import", icon: "import", show: ["admin", "ops_manager"].includes(user.role), group: "Administration" },
-    { href: "/admin/integrations", title: "Integration health", icon: "dashboard", show: user.role === "admin", group: "Administration" },
+    { href: "/dashboard", title: "Operations Home", icon: "dashboard", show: true, group: "Work" },
+    { href: "/sales", title: "New enrolment", icon: "sales", show: canSubmitSales(user.role), group: "Work" },
+    { href: "/tickets", title: "Learner queue", icon: "tickets", show: true, group: "Work" },
+    { href: "/tickets/inbox", title: "Learner inbox", icon: "inbox", show: canAccessOperations(user.role), group: "Work" },
+    { href: "/operations/alerts", title: "Attention centre", icon: "alerts", show: canAccessOperations(user.role), group: "Work" },
+    { href: "/search", title: "Learner search", icon: "search", show: true, group: "Work" },
+    { href: "/analytics", title: "Performance", icon: "analytics", show: canAccessAnalytics(user.role), group: "Work" },
+    { href: "/admin/batches", title: "Delivery calendar", icon: "batches", show: canAccessOperations(user.role), group: "Delivery" },
+    { href: "/trainercentral", title: "Learning access", icon: "learning", show: canAccessOperations(user.role), group: "Delivery" },
+    { href: "/admin/users", title: "Team & roles", icon: "team", show: canManageOperationsTeam(user.role), group: "Control room" },
+    { href: "/admin/data-import", title: "Historic records", icon: "import", show: ["admin", "ops_manager"].includes(user.role), group: "Control room" },
+    { href: "/admin/integrations", title: "Connections", icon: "dashboard", show: user.role === "admin", group: "Control room" },
   ].filter((link) => link.show && (connected || link.href === "/dashboard"));
-  const groups = ["Workspace", "Delivery", "Administration"] as const;
+  const groups = ["Work", "Delivery", "Control room"] as const;
   return <aside className="portalNav"><Link href="/dashboard" className="portalBrand"><img src="/wrenchwise-logo.png" alt="WrenchWise" width="1990" height="640" /></Link><span className="workspaceLabel">Post-sale workspace</span><nav aria-label="Workspace navigation">{groups.map((group) => { const groupedLinks = links.filter((link) => link.group === group); return groupedLinks.length ? <div className="navGroup" key={group}><span>{group}</span>{groupedLinks.map((link) => <Link key={link.href} href={link.href} aria-current={pathname === link.href || (link.href === "/tickets" && pathname.startsWith("/tickets/")) ? "page" : undefined}><PortalIcon name={link.icon} />{link.title}</Link>)}</div> : null; })}</nav><div className="navIdentity"><span className="avatar">{(user.fullName || user.email).slice(0, 1).toUpperCase()}</span><div><strong>{user.fullName || user.email}</strong><small>{labelForRole(user.role)}</small></div></div></aside>;
 }

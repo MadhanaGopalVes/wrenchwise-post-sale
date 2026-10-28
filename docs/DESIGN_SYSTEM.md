@@ -1,24 +1,24 @@
 # WrenchWise portal visual system
 
-## Purpose
+## Scope
 
-The portal uses a framed-sheet operations interface in both themes. This is a visual-only system: routes, permissions, workflow actions, payment rules, learner records, and integrations are unchanged.
+This document defines the visual-only CRM/helpdesk refresh. It does not change learner records, workflows, permissions, financial ledger behavior, or integrations.
 
-## Design rules
+## Interface rules
 
-- Use a neutral architectural frame around clear white/charcoal work surfaces; never use gradients, glass effects, neon glows, or decorative background grids.
-- Ink is reserved for the primary action. Blue communicates information, amber needs attention, and red communicates risk or destructive actions. Brand colour is not used as application chrome.
-- Keep reading hierarchy compact: page title, one-line context, then the work area. Tables, filters, and status labels are the primary patterns for operational work.
-- Use one consistent 7–12px radius range and restrained borders/shadows so dense screens remain scannable.
-- On narrow displays, navigation becomes a normal top section and work content remains full-width.
+- Both themes use the same information hierarchy: a neutral application canvas, a persistent module rail, clear work surfaces, and one primary action color.
+- Body copy is 15px. Supporting copy is never smaller than 12px, and must remain readable in either theme.
+- A panel is separated by a quiet tone step and border. There are no gradients, glass effects, glows, or mixed light/dark panels.
+- Blue is the action and information color. Green, amber, and red are reserved for success, attention, and risk states.
+- Operational work uses tables, structured record sections, contextual tabs, and concise status indicators instead of decorative cards.
+- Drawers are fixed to the viewport. Their heading and actions remain visible while the form area scrolls.
 
-## Component contract
+## Page vocabulary
 
-- `card`, `workspaceSection`, queue panels, and analytics panels use the same flat surface and border treatment.
-- Inputs use a plain high-contrast surface and a visible teal focus ring.
-- Primary buttons use ink. Secondary buttons are outlined. Drawer scrims are overlays, never buttons.
-- Review drawers fit within the viewport and their form area scrolls independently from the fixed heading and actions.
+- **Operations Home** replaces Dashboard.
+- **Learner queue**, **Learner inbox**, **Attention centre**, **Performance**, **Delivery calendar**, **Learning access**, **Team & roles**, **Historic records**, and **Connections** use human work terms.
+- Learner records use **Learner brief**, **Messages**, **Delivery**, **Collections**, and **Learning** tabs.
 
-## Verification scope
+## Verification standard
 
-Verify the light and dark theme on Dashboard, Operations queue, learner ticket, Analytics, and Data Import. Confirm that opening a historic learner review drawer leaves a neutral dimmed backdrop and that all existing actions still work.
+Visual QA must cover light and dark mode on Operations Home, Learner queue, one learner record, Performance, and Historic records. Check viewport fitting, text contrast, focused controls, and the historic-review drawer before release.

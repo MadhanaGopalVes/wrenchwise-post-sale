@@ -23,7 +23,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const notifications = user ? await getInAppNotifications(user) : [];
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
-      <body><script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.theme=localStorage.getItem('ww-theme')==='light'?'light':'dark'}catch(e){}" }} />{user && <PortalNav user={{ fullName: user.fullName, email: user.email, role: user.role }} connected={connected} />}{user && <header className="portalTopbar"><div className="portalTopbarContext"><span>{labelForRole(user.role)}</span><strong>Post-sale workspace</strong></div><div className="portalTopbarActions"><a className="portalSearchLink" href="/search">Search learners</a>{canSubmitSales(user.role) && <a className="portalCreateLink" href="/sales">New enrolment</a>}<ThemeToggle /><NotificationCenter notifications={notifications} /></div></header>}{children}</body>
+      <body><script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.theme=localStorage.getItem('ww-theme')==='light'?'light':'dark'}catch(e){}" }} />{user && <PortalNav user={{ fullName: user.fullName, email: user.email, role: user.role }} connected={connected} />}{user && <header className="portalTopbar"><div className="portalTopbarContext"><span>{labelForRole(user.role)}</span><strong>WrenchWise work centre</strong></div><div className="portalTopbarActions"><a className="portalSearchLink" href="/search">Learners</a>{canSubmitSales(user.role) && <a className="portalCreateLink" href="/sales">New enrolment</a>}<ThemeToggle /><NotificationCenter notifications={notifications} /></div></header>}{children}</body>
     </html>
   );
 }

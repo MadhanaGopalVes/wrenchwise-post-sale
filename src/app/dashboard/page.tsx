@@ -56,12 +56,49 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   };
   const [primaryCard, ...supportCards] = roleWorkspace.cards;
   return (
-    <main className="shell operationsHome"><header className="homeHero">
-      <div><p className="homeKicker">{roleWorkspace.label}</p><h1>{roleWorkspace.title}</h1><p>{roleWorkspace.description}</p><div className="homeHeroFacts"><span>{visible.length} learner record{visible.length === 1 ? "" : "s"} in your view</span><span>{waiting.length} waiting for a response</span><span>{unassigned.length} without an Operations owner</span></div></div>
-      <div className="homeHeroActions"><a className="button" href={primaryCard.href}>{primaryCard.action}</a><form action={logout}><button className="secondary" type="submit">Sign out</button></form></div>
-    </header>{zoho === "connected" && <p className="notice">Zoho Mail is connected. Operations can now send ticket email.</p>}{zohoError && <p className="error">Zoho setup could not continue: {zohoError}</p>}{trainerCentral === "connected" && <p className="notice">TrainerCentral is connected. Operations can now grant course access.</p>}{trainerCentralError && <p className="error">TrainerCentral setup could not continue: {trainerCentralError}</p>}<section className="roleMetricGrid homeMetricGrid" aria-label="Workspace at a glance">{roleWorkspace.metrics.map(([label, value, detail]) => <a key={label} href="/tickets?queue=all" className="roleMetric"><span>{label}</span><strong>{value}</strong><small>{detail}</small></a>)}</section><section className="homePriorityGrid" aria-label="Priority work"><article className="homePriority"><p>Start here</p><h2>{primaryCard.title}</h2><span>{primaryCard.detail}</span><a href={primaryCard.href}>{primaryCard.action} <span aria-hidden="true">→</span></a></article><article className="homePulse"><h2>Today’s operating picture</h2><dl><div><dt>Learner waiting</dt><dd>{waiting.length}</dd></div><div><dt>Onboarding risk</dt><dd>{overdue.length}</dd></div><div><dt>Learning access</dt><dd>{accessPending.length}</dd></div></dl></article></section><section className="homeToolsHeading"><div><h2>Supporting workspaces</h2><p>Use the workspace that matches the work you need to complete next.</p></div><a className="button secondary" href="/tickets">Open learner queue</a></section><section className="roleActionGrid" aria-label="Role workspace actions">
-      {supportCards.map((card: WorkspaceCard) => <article className="roleAction" key={card.title}><div><span>{roleWorkspace.label}</span><h2>{card.title}</h2><p>{card.detail}</p></div><a className="button secondary" href={card.href}>{card.action}</a></article>)}
-      {user.role === "admin" && <article className="roleAction"><div><span>Organisation health</span><h2>{mailHealth?.connected ?? 0}/{mailHealth?.agents ?? 0} agent mailboxes connected</h2><p>{mailHealth?.failed ?? 0} failed sends. TrainerCentral is {trainerCentralReady ? "ready" : "not connected"}; Zoho is {zohoHealthy ? "ready" : "not connected"}.</p></div><a className="button secondary" href="/admin/integrations">Review health</a></article>}
-    </section></main>
+    <main className="shell operationsHome">
+      <header className="homeHero">
+        <div>
+          <p className="homeContext">{roleWorkspace.label}</p>
+          <h1>{roleWorkspace.title}</h1>
+          <p>{roleWorkspace.description}</p>
+        </div>
+        <div className="homeHeroActions">
+          <a className="button" href={primaryCard.href}>{primaryCard.action}</a>
+          <form action={logout}><button className="secondary" type="submit">Sign out</button></form>
+        </div>
+      </header>
+      {zoho === "connected" && <p className="notice">Zoho Mail is connected. Operations can now send ticket email.</p>}
+      {zohoError && <p className="error">Zoho setup could not continue: {zohoError}</p>}
+      {trainerCentral === "connected" && <p className="notice">TrainerCentral is connected. Operations can now grant course access.</p>}
+      {trainerCentralError && <p className="error">TrainerCentral setup could not continue: {trainerCentralError}</p>}
+      <section className="homeEvidence" aria-label="Current learner evidence">
+        <span>{visible.length} learner record{visible.length === 1 ? "" : "s"} in your view</span>
+        <span>{waiting.length} waiting for a response</span>
+        <span>{unassigned.length} without an Operations owner</span>
+      </section>
+      <section className="roleMetricGrid homeMetricGrid" aria-label="Current signals">
+        {roleWorkspace.metrics.map(([label, value, detail]) => <a key={label} href="/tickets?queue=all" className="roleMetric"><span>{label}</span><strong>{value}</strong><small>{detail}</small></a>)}
+      </section>
+      <section className="homePriorityGrid" aria-label="Priority work">
+        <article className="homePriority">
+          <div><p className="homeContext">Next move</p><h2>{primaryCard.title}</h2><span>{primaryCard.detail}</span></div>
+          <a className="button" href={primaryCard.href}>{primaryCard.action}</a>
+        </article>
+        <article className="homePulse">
+          <p className="homeContext">Today</p>
+          <h2>Operating health</h2>
+          <dl><div><dt>Learner waiting</dt><dd>{waiting.length}</dd></div><div><dt>Onboarding risk</dt><dd>{overdue.length}</dd></div><div><dt>Learning access</dt><dd>{accessPending.length}</dd></div></dl>
+        </article>
+      </section>
+      <section className="homeToolsHeading">
+        <div><h2>Choose a work area</h2><p>Open the area that matches the decision or action in front of you.</p></div>
+        <a className="button secondary" href="/tickets">Open learner queue</a>
+      </section>
+      <section className="roleActionGrid" aria-label="Role workspace actions">
+        {supportCards.map((card: WorkspaceCard) => <article className="roleAction" key={card.title}><div><span>{roleWorkspace.label}</span><h2>{card.title}</h2><p>{card.detail}</p></div><a className="button secondary" href={card.href}>{card.action}</a></article>)}
+        {user.role === "admin" && <article className="roleAction"><div><span>Organisation health</span><h2>{mailHealth?.connected ?? 0}/{mailHealth?.agents ?? 0} agent mailboxes connected</h2><p>{mailHealth?.failed ?? 0} failed sends. TrainerCentral is {trainerCentralReady ? "ready" : "not connected"}; Zoho is {zohoHealthy ? "ready" : "not connected"}.</p></div><a className="button secondary" href="/admin/integrations">Review health</a></article>}
+      </section>
+    </main>
   );
 }

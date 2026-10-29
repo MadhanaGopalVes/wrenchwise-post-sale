@@ -29,8 +29,10 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 
 ## Shared shell and navigation
 
+- Midnight Black (`#0A0D12`) is the dark workspace ground; Electric Cobalt Blue (`#2563FF`) is the action, current-navigation, link, and keyboard-focus colour; Acid Lime (`#B7F34A`) is reserved for positive readiness and completion states. Light mode uses quiet off-white surfaces with the same Cobalt and Lime meanings.
+- The shell uses one readable system font, a 16px default reading size, a consistent 8px spacing rhythm, quiet surface steps, and one Cobalt focus ring. No workflow meaning is carried by colour alone.
 - The persistent module rail is the primary desktop navigation. Its first destination names the current role's workspace rather than using a generic dashboard label.
-- A workspace bar is present on every authenticated page. It groups the current role context, learner search, permitted quick enrolment, theme control, and notifications in one predictable location.
+- A workspace bar is present on every authenticated page. It groups the current role context, learner search, permitted quick enrolment, a labelled light/dark control, and notifications in one predictable location.
 - Quick enrolment is shown only to roles that can already submit sales records; the navigation never grants access that server-side rules do not allow.
 - On smaller screens, the module rail remains available through the existing menu control while the workspace bar preserves search, theme, and notification access without overflowing the page.
 - Global controls belong in the workspace bar, not as detached floating controls in page content. Page modules own only their local actions.
@@ -38,6 +40,7 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 ## Operations Home
 
 - Operations Home is a role-aware operating desk, not a generic dashboard. The header names the role's work area, explains its current scope, and places the role's most relevant permitted action beside it.
+- Its visual sequence is an operating brief, directly observed learner evidence, a four-signal strip, one clearly marked next move, today’s health, then the available work areas. The screen does not invent performance figures or use decorative summary cards.
 - Administrator, Operations Manager, and Operations Associate share the same reporting rhythm while receiving different live figures and workspaces from their existing server-authorized data.
 - The home sequence is stable: scope and immediate action, four current measures, one recommended work area, a small operating pulse, then supporting workspaces. Existing notices retain their original meaning and actions.
 - Counts remain direct links to the learner queue; the UI does not imply a permission or workflow that the server does not already allow.
@@ -112,6 +115,8 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 - Refinement controls use a compact, labelled row. Search supports the learner identity fields already accepted by the route; clearing filters returns to live work.
 - The table keeps the learner identity, work state, next action, owner, and one lifecycle status mark. Risk and waiting states are visible in text as well as colour.
 - Operations Associates retain a dedicated personal worklist, but use the same count-strip, list-first, and compact panel language as management roles.
+- The visual scan order is role context, saved view, refinement controls, current worklist, then manager decision support. This keeps the next learner action ahead of summaries and reporting.
+- Each row behaves as a learner case: identity and references, delivery state, the permitted next action, ownership, and status stay in fixed columns. A thin risk edge is only a secondary cue; text remains the primary signal.
 
 ## Learner Ticket Workspace
 

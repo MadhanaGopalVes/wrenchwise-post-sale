@@ -94,6 +94,17 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 - Learner Search is a permission-aware record directory. It keeps its existing server-side search and access checks while presenting the query, result count, identifiers, contact details, ownership, and lifecycle state in a compact scan path.
 - An empty search explains the available search keys, while an empty result gives a concrete recovery path. A learner result always opens the existing ticket workspace; no learner information is editable from search.
 
+## Authentication and account setup
+
+- Sign-in, first administrator setup, and invited-user password setup share the same account-access frame while keeping each state explicit. The forms use native labels, password autocomplete attributes, visible validation guidance, and status or alert semantics.
+- The access flow is presentation-only: session creation, password hashing, invitation validation, company-domain checks, and role permissions remain server-side and unchanged.
+
+## Recovery Centre
+
+- Recovery Centre is an Operations-leader workspace for the existing recoverable integration jobs. It separates failed jobs that can be manually retried from work that is pending, retrying, or processing, and makes the affected learner record immediately available.
+- Retrying remains limited to the existing server-authorized failed-job action. The page never auto-retries work, resends learner communications, or rewrites communication or delivery history.
+- SLA checks record each policy-level target or escalation only once, including when the local fallback store is in use. Existing audit history remains immutable; historical markers are recognised instead of being recreated on page refresh.
+
 ## Learner Queue
 
 - The queue answers one question first: which learner needs the user's next action. The worklist appears before manager summaries.

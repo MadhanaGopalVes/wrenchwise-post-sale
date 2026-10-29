@@ -450,6 +450,23 @@ export function isOnboardingSlaBreached(createdAt: string, onboardingStarted: bo
   return !onboardingStarted && now - new Date(createdAt).getTime() >= 4 * 60 * 60 * 1000;
 }
 
+type SlaPolicyKey = "onboarding_start" | "learner_reply" | "lms_access";
+type SlaAlertLevel = "target" | "escalation";
+
+/**
+ * SLA checks can run during a page refresh. Keep their audit event idempotent
+ * even when the database-backed claim table is unavailable in local mode.
+ * The legacy target marker is retained for tickets saved before level-specific
+ * markers were introduced.
+ */
+export function hasRecordedSlaAlert(ticket: Pick<Ticket, "slaAlerts" | "activity">, policyKey: SlaPolicyKey, policyLabel: string, level: SlaAlertLevel) {
+  const levelKey = `${policyKey}:${level}`;
+  if (ticket.slaAlerts?.[levelKey]) return true;
+  if (level === "target" && ticket.slaAlerts?.[policyKey]) return true;
+  const label = `${policyLabel} ${level === "target" ? "target" : "escalation"} recorded`;
+  return ticket.activity.some((item) => item.type === "sla" && item.body.startsWith(label));
+}
+
 export async function checkOnboardingSla() {
   const users = await listUsers();
   const manager = users.find((candidate) => candidate.role === "ops_manager" && candidate.active);
@@ -458,16 +475,25 @@ export async function checkOnboardingSla() {
   const policies = await listSlaPolicies();
   let alerted = 0;
   let skipped = 0;
-  const alert = async (ticket: Ticket, policyKey: "onboarding_start" | "learner_reply" | "lms_access", since: string, detail: string) => {
+  const alert = async (ticket: Ticket, policyKey: SlaPolicyKey, since: string, detail: string) => {
     const policy = policies.find((candidate) => candidate.key === policyKey);
     if (!policy?.active) return;
     const levels: ("target" | "escalation")[] = isSlaDue(since, policy) ? ["target"] : [];
     if (isSlaEscalated(since, policy)) levels.push("escalation");
     for (const level of levels) {
-      if (!(await claimSlaAlert(ticket.id, policyKey, level))) continue;
+      if (hasRecordedSlaAlert(ticket, policyKey, policy.label, level)) {
+        skipped += 1;
+        continue;
+      }
+      if (!(await claimSlaAlert(ticket.id, policyKey, level))) {
+        skipped += 1;
+        continue;
+      }
       const recipient = level === "target" ? ticket.opsOwnerEmail ?? manager.email : ticket.opsOwnerEmail === manager.email ? admin?.email ?? manager.email : manager.email;
       const now = new Date().toISOString();
       ticket.slaAlerts ??= {};
+      ticket.slaAlerts[`${policyKey}:${level}`] = now;
+      // Preserve the original field for pre-existing consumers and migration safety.
       if (level === "target") ticket.slaAlerts[policyKey] = now;
       if (policyKey === "onboarding_start" && level === "target") ticket.onboardingSlaAlertedAt = now;
       ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "sla", body: `${policy.label} ${level === "target" ? "target" : "escalation"} recorded for ${recipient} after ${level === "target" ? policy.targetMinutes : policy.escalationMinutes} minutes.`, createdAt: now, actor: "system" });

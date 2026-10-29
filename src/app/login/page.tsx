@@ -11,33 +11,36 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const configured = await isConfigured();
   const { email = "", error, success } = await searchParams;
   return (
-    <main className="authShell loginShell">
-      <section className="loginFrame" aria-label="WrenchWise sign in">
-        <aside className="loginBrandPanel">
-          <img className="loginLogo" src="/wrenchwise-logo.png" alt="WrenchWise" width="1990" height="640" />
+    <main className="authShell accountAccessShell">
+      <section className="accountFrame" aria-label="WrenchWise sign in">
+        <aside className="accountContext">
+          <img className="accountLogo" src="/wrenchwise-logo.png" alt="WrenchWise" width="1990" height="640" />
           <div>
-            <p className="eyebrow">Post-sale operations</p>
-            <h1>Keep every learner moving forward.</h1>
-            <p className="lede">One shared workspace for sales handover, onboarding, learner access, and operations communication.</p>
+            <p className="accountKicker">Post-sale operations</p>
+            <h1>One workspace for every learner handover.</h1>
+            <p>Sales handover, learner onboarding, learning access, collections, and Operations communication stay connected in one accountable record.</p>
           </div>
-          <p className="loginBrandFoot">Use your approved WrenchWise company account to continue.</p>
+          <dl className="accountContextFacts">
+            <div><dt>Access</dt><dd>Approved company accounts only</dd></div>
+            <div><dt>Workspace</dt><dd>Role-aware learner operations</dd></div>
+          </dl>
         </aside>
-        <section className="loginFormPanel">
-          <div className="loginFormHeading">
-            <p className="eyebrow">Secure sign in</p>
-            <h2>Welcome back</h2>
-            <p className="muted">Enter your company email and password.</p>
+        <section className="accountFormPanel">
+          <div className="accountFormHeading">
+            <p className="accountKicker">Account access</p>
+            <h2>Sign in to your workspace</h2>
+            <p>Use the WrenchWise email address and password assigned to you.</p>
           </div>
-          {!configured && <p className="notice">First time here? Complete the one-time admin setup.</p>}
-          {error && <p className="error">Unable to sign in with those details.</p>}
-          {success === "setup" && <p className="notice">Setup complete. Sign in with your new password.</p>}
-          {success === "password" && <p className="notice">Password created securely. Sign in to open your WrenchWise workspace.</p>}
-          <form action={login}>
-            <label>Company email<input name="email" type="email" autoComplete="email" defaultValue={email} placeholder="you@wrench-wise.com" title="Use your @wrench-wise.com company email" required /></label>
-            <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+          {!configured && <p className="accountNotice">This workspace needs its first administrator account before anyone can sign in.</p>}
+          {error && <p className="accountError" role="alert">We could not sign you in. Check your company email and password, then try again.</p>}
+          {success === "setup" && <p className="accountNotice" role="status">Administrator setup is complete. Sign in with the password you created.</p>}
+          {success === "password" && <p className="accountNotice" role="status">Your password is ready. Sign in to open your workspace.</p>}
+          <form action={login} className="accountForm">
+            <label htmlFor="login-email">Company email<input id="login-email" name="email" type="email" autoComplete="email" defaultValue={email} placeholder="you@wrench-wise.com" title="Use your @wrench-wise.com company email" required /></label>
+            <label htmlFor="login-password">Password<input id="login-password" name="password" type="password" autoComplete="current-password" required /></label>
             <button type="submit" disabled={!configured}>Sign in</button>
           </form>
-          {!configured && <a className="button" href="/setup">Open first-time setup</a>}
+          {!configured && <a className="button secondary accountSetupLink" href="/setup">Set up administrator access</a>}
         </section>
       </section>
     </main>

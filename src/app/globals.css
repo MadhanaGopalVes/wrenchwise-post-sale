@@ -125,6 +125,37 @@ tbody tr:hover { background: var(--surface-muted); }
 .ticketList, .communicationList, .timeline, .alertList, .insightTable, .agentLearnerList, .agentMonitoringList, .agentUnattendedList { display: grid; }
 .ticketRow, .communicationItem, .timelineItem, .alertRow, .agentLearnerRow, .agentMonitoringRow, .agentUnattendedList > * { border-bottom: 1px solid var(--line); padding: 14px 16px; }
 .ticketRow:hover, .communicationItem:hover, .alertRow:hover, .agentLearnerRow:hover { background: var(--surface-muted); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.recoveryWorkspace { display: grid; gap: 18px; max-width: 1320px; }
+.recoveryHero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--line); padding: 7px 0 23px; }
+.recoveryHero > div { max-width: 760px; }
+.recoveryHero h1 { margin: 0; font-size: clamp(1.9rem, 3vw, 2.65rem); font-weight: 650; letter-spacing: -.035em; }
+.recoveryHero > div > p:not(.recoveryKicker) { margin: 8px 0 0; color: var(--muted); font-size: 1rem; }
+.recoveryKicker { margin: 0 0 6px; color: var(--faint); font-size: .76rem; font-weight: 750; }
+.recoverySummary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.recoverySummary > div { min-height: 104px; border-right: 1px solid var(--line); padding: 16px 18px; }
+.recoverySummary > div:last-child { border-right: 0; }
+.recoverySummary span, .recoverySummary small { display: block; color: var(--faint); font-size: .76rem; font-weight: 750; }
+.recoverySummary strong { display: block; margin: 6px 0; font-size: 1.7rem; font-variant-numeric: tabular-nums; font-weight: 650; line-height: 1; }
+.recoveryNotice, .recoveryError { margin: 0; border-left: 3px solid var(--info); padding: 11px 13px; background: var(--info-bg); color: var(--text); }
+.recoveryError { border-color: var(--danger); background: var(--danger-bg); }
+.recoveryPanel { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.recoveryPanelHeader { display: flex; align-items: flex-end; justify-content: space-between; gap: 22px; padding: 20px 22px; }
+.recoveryPanelHeader h2, .recoveryEmptyState h3 { margin: 0; }
+.recoveryPanelHeader > p { max-width: 430px; margin: 0; color: var(--muted); font-size: .86rem; text-align: right; }
+.recoveryTableWrap { overflow-x: auto; border-top: 1px solid var(--line); }
+.recoveryTable th { background: transparent; }
+.recoveryTable td { vertical-align: top; }
+.recoveryTable .learnerLink { display: grid; gap: 4px; }
+.recoveryTable .learnerLink small { color: var(--muted); font-size: .76rem; font-weight: 500; }
+.recoveryTable td:nth-child(2) { text-transform: capitalize; }
+.recoveryTable td:nth-child(4) { font-variant-numeric: tabular-nums; text-align: right; }
+.recoveryAttemptLimit { color: var(--faint); }
+.recoveryStatus-pending, .recoveryStatus-retrying, .recoveryStatus-processing { background: var(--info-bg); color: var(--info); }
+.recoveryStatus-failed { background: var(--danger-bg); color: var(--danger); }
+.recoveryErrorDetail { display: block; max-width: 360px; color: var(--muted); line-height: 1.4; }
+.recoveryEmptyState { padding: 28px 22px; }
+.recoveryEmptyState p { max-width: 620px; margin: 8px 0 0; color: var(--muted); }
 .searchWorkspace { display: grid; gap: 18px; max-width: 1320px; }
 .searchHero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--line); padding: 7px 0 23px; }
 .searchHero > div { max-width: 720px; }
@@ -757,13 +788,32 @@ tbody tr:hover { background: var(--surface-muted); }
 .notificationPanel article { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; border-bottom: 1px solid var(--line); padding: 13px 0; }
 .notificationPanel article p { margin: 3px 0; color: var(--muted); }
 
-/* Authentication stays distinct without a different theme */
-.loginShell, .authShell { display: grid; min-height: 100vh; place-items: center; padding: 24px; background: var(--canvas); }
-.loginFrame, .authCard { width: min(980px, 100%); overflow: hidden; }
-.loginFrame { display: grid; grid-template-columns: .9fr 1.1fr; }
-.loginBrandPanel { padding: clamp(28px, 5vw, 64px); background: var(--surface-strong); }
-.loginFormPanel { padding: clamp(28px, 5vw, 64px); background: var(--surface); }
-.loginFormPanel form { display: grid; gap: 14px; margin-top: 22px; }
+/* Account access uses the same operational system without the application shell. */
+.authShell, .accountAccessShell { display: grid; min-height: 100vh; place-items: center; padding: 24px; background: var(--canvas); }
+.accountFrame { display: grid; width: min(1020px, 100%); grid-template-columns: minmax(0, .9fr) minmax(400px, 1.1fr); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); }
+.accountFrameCompact { width: min(900px, 100%); }
+.accountContext { display: flex; min-height: 560px; flex-direction: column; justify-content: space-between; gap: 44px; padding: clamp(30px, 5vw, 58px); background: var(--surface-muted); }
+.accountLogo { display: block; width: 176px; height: auto; }
+.accountKicker { margin: 0 0 8px; color: var(--faint); font-size: .76rem; font-weight: 750; }
+.accountContext h1 { max-width: 470px; margin: 0; font-size: clamp(2rem, 3.2vw, 3.15rem); font-weight: 650; letter-spacing: -.045em; line-height: 1.03; }
+.accountContext > div > p:not(.accountKicker) { max-width: 480px; margin: 14px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.6; }
+.accountContextFacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.accountContextFacts > div { border-top: 1px solid var(--line); padding-top: 12px; }
+.accountContextFacts dt { color: var(--faint); font-size: .72rem; font-weight: 750; }
+.accountContextFacts dd { margin: 5px 0 0; font-size: .84rem; font-weight: 650; line-height: 1.35; }
+.accountFormPanel { display: grid; align-content: center; gap: 20px; padding: clamp(30px, 5vw, 58px); }
+.accountFormHeading h2 { margin: 0; font-size: clamp(1.55rem, 2.2vw, 2rem); font-weight: 650; letter-spacing: -.025em; }
+.accountFormHeading p:not(.accountKicker) { margin: 8px 0 0; color: var(--muted); line-height: 1.5; }
+.accountForm { display: grid; gap: 15px; }
+.accountForm label { display: grid; gap: 6px; color: var(--text); font-size: .84rem; font-weight: 700; }
+.accountForm input { min-height: 44px; }
+.accountForm button { min-height: 44px; margin-top: 5px; }
+.accountForm small { margin-top: -5px; color: var(--muted); }
+.accountNotice, .accountError { margin: 0; border-left: 3px solid var(--info); padding: 10px 12px; background: var(--info-bg); color: var(--text); font-size: .88rem; line-height: 1.45; }
+.accountError { border-color: var(--danger); background: var(--danger-bg); }
+.accountSetupLink { justify-self: start; }
+.accountBackLink { justify-self: start; color: var(--link); font-size: .87rem; font-weight: 700; text-decoration: none; }
+.accountBackLink:hover { text-decoration: underline; }
 
 @media (max-width: 1080px) {
   .shell { padding: 24px; }
@@ -839,12 +889,17 @@ tbody tr:hover { background: var(--surface-muted); }
   .historicReviewActions { flex-direction: column-reverse; }
   .historicReviewActions .button, .historicReviewActions button { width: 100%; }
   .commandDrawer, .analyticsDrawer, .historicReviewDrawer { inset: 8px; width: auto; }
-  .loginFrame { grid-template-columns: 1fr; }
-  .loginBrandPanel { display: none; }
+  .accountAccessShell { display: block; min-height: 100svh; padding: 0; }
+  .accountFrame, .accountFrameCompact { width: 100%; min-height: 100svh; grid-template-columns: 1fr; border: 0; border-radius: 0; }
+  .accountContext { min-height: auto; gap: 24px; padding: 28px 20px; }
+  .accountContext h1 { font-size: clamp(1.85rem, 9vw, 2.5rem); }
+  .accountContextFacts { display: none; }
+  .accountFormPanel { padding: 28px 20px 36px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 
 @media (max-width: 1080px) {
+  .recoveryTable { min-width: 900px; }
   .searchPanel { grid-template-columns: 1fr; }
   .learnerSearchRow { grid-template-columns: minmax(210px, 1fr) minmax(170px, 1fr) minmax(160px, .85fr); }
   .learnerSearchState { grid-column: 1 / 2; }
@@ -865,6 +920,13 @@ tbody tr:hover { background: var(--surface-muted); }
   .connectionsOperationsGrid { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
+  .recoveryHero, .recoveryPanelHeader { display: grid; grid-template-columns: 1fr; }
+  .recoveryHero { align-items: start; }
+  .recoveryHero .button { justify-self: start; }
+  .recoverySummary { grid-template-columns: 1fr; }
+  .recoverySummary > div, .recoverySummary > div:last-child { min-height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .recoverySummary > div:last-child { border-bottom: 0; }
+  .recoveryPanelHeader > p { text-align: left; }
   .searchHero, .searchResultHeader { display: grid; grid-template-columns: 1fr; }
   .searchHero { align-items: start; }
   .searchHero .button { justify-self: start; }

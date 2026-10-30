@@ -121,6 +121,9 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 ## Learner Ticket Workspace
 
 - A learner record is a case file: identity and current ownership appear once in the header; section navigation sits in a persistent, accessible tab rail.
+- Collections presents each contractual amount, actual receipt, and month-specific shortfall or excess side by side. Later EMI cards do not change after a receipt; changing future commitments is an explicit schedule-revision action.
+- Internal work ownership is scoped to its chosen team. Sales clarification lists only active Sales members; Operations and Collections follow-up list only active Operations members, with the same boundary enforced on the server.
+- Escalating a comment to Sales is a dedicated confirmation dialog, not a persistent checkbox. Delivery decisions use compact selected/not-selected controls that preserve their existing server fields when saved.
 - Learner Brief, Messages, Delivery, Collections, and Learning are independent routes within one stable layout. A tab never duplicates the context rail or changes the underlying ticket permissions.
 - The desktop record uses a main work surface and a narrow sticky context rail for identity, responsibility, collections, and learning access. At tablet and phone widths, the rail moves into the content flow without losing any facts.
 - The brief and learning summaries use divided fact strips, while operational actions remain in their relevant tab. Status is always named in text as well as shown with colour.

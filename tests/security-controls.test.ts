@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { isApprovedAttachment } from "../src/lib/tickets.ts";
+import { assertLoginAllowed, loginRateLimitKeys, recordLoginFailure, resetLocalLoginRateLimitsForTest } from "../src/lib/login-rate-limit.ts";
+
+test("login throttling blocks repeated failures by email and IP", async () => {
+  resetLocalLoginRateLimitsForTest();
+  const keys = loginRateLimitKeys("person@wrench-wise.com", "203.0.113.9");
+  for (let attempt = 0; attempt < 8; attempt += 1) await recordLoginFailure(keys, 1_000 + attempt);
+  await assert.rejects(() => assertLoginAllowed(keys, 2_000), /Too many sign-in attempts/);
+});
+
+test("attachment signatures reject files that only pretend to be safe", () => {
+  assert.equal(isApprovedAttachment("payment.pdf", new Uint8Array(Buffer.from("%PDF-1.7"))), true);
+  assert.equal(isApprovedAttachment("payload.pdf", new Uint8Array(Buffer.from("not a PDF"))), false);
+  assert.equal(isApprovedAttachment("archive.zip", new Uint8Array([0x50, 0x4b, 0x03, 0x04])), false);
+});

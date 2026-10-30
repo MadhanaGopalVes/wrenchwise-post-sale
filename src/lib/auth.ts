@@ -77,6 +77,39 @@ export function createSession(auth: { email: string; sessionSecret: string }) {
   return `${payload}|${createHmac("sha256", auth.sessionSecret).update(payload).digest("hex")}`;
 }
 
+type PasswordSetupSession = { email: string; token: string };
+
+function signPasswordSetup(payload: string, sessionSecret: string) {
+  return createHmac("sha256", sessionSecret).update(payload).digest("hex");
+}
+
+/** Exchanges an emailed invite secret for a brief HttpOnly browser session. */
+export async function createPasswordSetupSession(emailInput: string, token: string) {
+  const email = emailInput.trim().toLowerCase();
+  const auth = await readAuth();
+  const user = auth?.users.find((candidate) => candidate.email === email);
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  if (!auth || !user || user.active === false || !user.inviteTokenHash || user.inviteTokenHash !== tokenHash || !user.inviteExpiresAt || new Date(user.inviteExpiresAt) < new Date()) throw new Error("This invitation is invalid or expired.");
+  const expires = Math.floor(Date.now() / 1000) + 10 * 60;
+  const payload = `${email}|${token}|${expires}`;
+  return Buffer.from(`${payload}|${signPasswordSetup(payload, auth.sessionSecret)}`).toString("base64url");
+}
+
+export async function readPasswordSetupSession(value: string | undefined): Promise<PasswordSetupSession | null> {
+  if (!value) return null;
+  let decoded: string;
+  try { decoded = Buffer.from(value, "base64url").toString("utf8"); } catch { return null; }
+  const [email, token, expiresText, signature] = decoded.split("|");
+  const expires = Number(expiresText);
+  const auth = await readAuth();
+  if (!auth || !email || !token || !signature || !Number.isFinite(expires) || expires < Date.now() / 1000) return null;
+  const payload = `${email}|${token}|${expires}`;
+  const expected = signPasswordSetup(payload, auth.sessionSecret);
+  if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
+  try { await createPasswordSetupSession(email, token); } catch { return null; }
+  return { email, token };
+}
+
 export async function readSession(value: string | undefined): Promise<LocalUser | null> {
   if (!value) return null;
   const auth = await readAuth();

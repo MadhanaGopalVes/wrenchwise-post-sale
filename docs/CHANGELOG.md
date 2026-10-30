@@ -1,5 +1,7 @@
 # Changelog
 
+- Collections now preserves the agreed amount for every initial payment and EMI month. A short payment or excess receipt is shown only against the month it was recorded; later EMI cards never change automatically. Any future schedule change requires an explicit, auditable revision.
+
 - Corrected Historic Review drawer sizing: it now uses an explicit viewport-fitting header, independently scrolling learner form, and fixed action footer. Opening a learner resets the form to its first field, so review content no longer disappears into an oversized blank drawer.
 
 - Added the TrainerCentral Learning Analytics release. Authorized Operations users can refresh a confirmed learner's documented course-progress and test-report summary, and the ticket now displays Learning Health with clearly labelled unavailable states. Operations leadership can import validated session attendance through a standard workbook; the import is file-audited, protects duplicate sessions, excludes excused sessions from the rate, and does not estimate or scrape attendance. Analytics adds learning health filters, progress, attendance, assessment, batch learning health, rules-based attention states, and CSV fields.

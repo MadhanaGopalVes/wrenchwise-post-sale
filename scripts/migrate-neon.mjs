@@ -26,6 +26,12 @@ await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_token_hash TEXT`;
 await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_expires_at TIMESTAMPTZ`;
 await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS zoho_connected_at TIMESTAMPTZ`;
 await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true`;
+await sql`CREATE TABLE IF NOT EXISTS login_rate_limit_events (
+  id BIGSERIAL PRIMARY KEY,
+  key_hash TEXT NOT NULL,
+  attempted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`CREATE INDEX IF NOT EXISTS login_rate_limit_events_key_time ON login_rate_limit_events(key_hash, attempted_at DESC)`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_sales_manager ON users(role) WHERE role = 'sales_manager' AND active = true`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_ops_manager ON users(role) WHERE role = 'ops_manager' AND active = true`;
 await sql`CREATE TABLE IF NOT EXISTS former_staff (

@@ -11,8 +11,8 @@ export type CollectionInstallment = {
   dueOn: string;
   amountPaise: number;
   baseAmountPaise: number;
-  carriedPaise: number;
   receivedPaise: number;
+  variancePaise: number;
   status: "paid" | "pending" | "overdue" | "upcoming";
   paymentReferences: string[];
   paidOn?: string;
@@ -60,7 +60,7 @@ export function buildCollectionSchedule(ticket: Ticket, plan: PlanRow | undefine
   const initialReceived = entries.filter((entry) => entry.installmentKey === initialKey || (!entry.installmentKey && /initial/i.test(entry.note))).reduce((total, entry) => total + entry.amount, 0);
   const initial: CollectionInstallment = {
     key: initialKey, label: "Initial", dueOn: dateOnly(ticket.createdAt), amountPaise: ticket.initialPaymentPaise,
-    baseAmountPaise: ticket.initialPaymentPaise, carriedPaise: 0, receivedPaise: initialReceived, status: statusFor(dateOnly(ticket.createdAt), ticket.initialPaymentPaise, initialReceived),
+    baseAmountPaise: ticket.initialPaymentPaise, receivedPaise: initialReceived, variancePaise: initialReceived - ticket.initialPaymentPaise, status: statusFor(dateOnly(ticket.createdAt), ticket.initialPaymentPaise, initialReceived),
     paymentReferences: entries.filter((entry) => entry.installmentKey === initialKey || (!entry.installmentKey && /initial/i.test(entry.note))).map((entry) => entry.reference).filter(Boolean) as string[],
     paidOn: entries.filter((entry) => entry.installmentKey === initialKey || (!entry.installmentKey && /initial/i.test(entry.note))).sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn,
   };
@@ -68,24 +68,20 @@ export function buildCollectionSchedule(ticket: Ticket, plan: PlanRow | undefine
     const remainingAmount = Math.max(0, ticket.agreedPricePaise - ticket.initialPaymentPaise);
     const remainingEntries = entries.filter((entry) => entry.installmentKey === "full-balance" || (!entry.installmentKey && !/initial/i.test(entry.note)));
     const receivedPaise = remainingEntries.reduce((total, entry) => total + entry.amount, 0);
-    const balance: CollectionInstallment = { key: "full-balance", label: "Full payment balance", dueOn: dateOnly(ticket.createdAt), amountPaise: remainingAmount, baseAmountPaise: remainingAmount, carriedPaise: 0, receivedPaise, status: statusFor(dateOnly(ticket.createdAt), remainingAmount, receivedPaise), paymentReferences: remainingEntries.map((entry) => entry.reference).filter(Boolean) as string[], paidOn: remainingEntries.sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn };
+    const balance: CollectionInstallment = { key: "full-balance", label: "Full payment balance", dueOn: dateOnly(ticket.createdAt), amountPaise: remainingAmount, baseAmountPaise: remainingAmount, receivedPaise, variancePaise: receivedPaise - remainingAmount, status: statusFor(dateOnly(ticket.createdAt), remainingAmount, receivedPaise), paymentReferences: remainingEntries.map((entry) => entry.reference).filter(Boolean) as string[], paidOn: remainingEntries.sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn };
     return [initial, balance].filter((item) => item.amountPaise > 0);
   }
   const start = firstOfMonth(plan.startsOn || ticket.createdAt);
   const unallocated = entries.filter((entry) => entry.installmentKey !== initialKey && !/initial/i.test(entry.note));
-  let balanceCarriedPaise = 0;
   return [initial, ...Array.from({ length: plan.tenure }, (_, index) => {
     const key = `emi-${index + 1}`;
     const linked = unallocated.filter((entry) => entry.installmentKey === key || (!entry.installmentKey && entry.paidOn.slice(0, 7) === monthAfter(start, index).slice(0, 7)));
     const receivedPaise = linked.reduce((total, entry) => total + entry.amount, 0);
     const dueOn = monthAfter(start, index);
     const baseAmountPaise = index === plan.tenure - 1 ? Math.max(0, plan.scheduledTotal - plan.monthlyAmount * (plan.tenure - 1)) : plan.monthlyAmount;
-    balanceCarriedPaise += baseAmountPaise;
-    const amountPaise = Math.max(0, balanceCarriedPaise);
-    const carriedPaise = balanceCarriedPaise - baseAmountPaise;
-    const status = amountPaise === 0 || receivedPaise >= amountPaise ? "paid" : statusFor(dueOn, amountPaise, receivedPaise);
-    balanceCarriedPaise -= receivedPaise;
-    return { key, label: new Date(`${dueOn}T00:00:00Z`).toLocaleString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }), dueOn, amountPaise, baseAmountPaise, carriedPaise, receivedPaise, status, paymentReferences: linked.map((entry) => entry.reference).filter(Boolean) as string[], paidOn: linked.sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn };
+    // The contracted monthly amount is fixed. A payment changes only this month's actual receipt, never another EMI.
+    const status = statusFor(dueOn, baseAmountPaise, receivedPaise);
+    return { key, label: new Date(`${dueOn}T00:00:00Z`).toLocaleString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }), dueOn, amountPaise: baseAmountPaise, baseAmountPaise, receivedPaise, variancePaise: receivedPaise - baseAmountPaise, status, paymentReferences: linked.map((entry) => entry.reference).filter(Boolean) as string[], paidOn: linked.sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn };
   })].filter((item) => item.key.startsWith("emi-") || item.amountPaise > 0);
 }
 
@@ -112,7 +108,7 @@ export async function recordManualCollection(input: { ticket: Ticket; installmen
   const installment = snapshot.installments.find((item) => item.key === input.installmentKey);
   if (!installment) throw new Error("Select a valid scheduled payment.");
   if (input.amountPaise > snapshot.pendingPaise) throw new Error("The recorded amount exceeds the learner's total pending balance.");
-  if (input.amountPaise < Math.max(0, installment.amountPaise - installment.receivedPaise) && !input.note?.trim()) throw new Error("Add a remark when the learner pays less than the amount due.");
+  if (input.amountPaise !== Math.max(0, installment.amountPaise - installment.receivedPaise) && !input.note?.trim()) throw new Error("Add a remark when the payment differs from the amount due.");
   validatePaymentLedgerEntry({ amountPaise: input.amountPaise, paidOn: input.paidOn, paymentReference: input.paymentReference, paymentMethod: input.paymentMethod, entryType: "payment", note: input.note });
   await sql`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(7).toString("hex").toUpperCase()}`}, ${input.ticket.id}, ${input.installmentKey}, ${input.amountPaise}, ${input.paidOn}, ${input.paymentReference?.trim() || null}, ${input.paymentMethod?.trim() || "Manual"}, 'payment', ${input.note?.trim() || `Recorded against ${installment.label}.`}, ${user.email})`;
 }
@@ -141,7 +137,7 @@ export async function reviseEmiPlan(input: { ticket: Ticket; monthlyAmountPaise:
     tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, scheduled_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${input.ticket.id}, ${version}, ${input.ticket.agreedPricePaise}, ${collections.pendingPaise}, ${input.monthlyAmountPaise}, ${input.tenureMonths}, ${input.startsOn}, 'operations_revision', ${input.note.trim()}, ${user.email})`,
   ]);
   input.ticket.paymentPlan = { kind: "emi", monthlyInstallmentPaise: input.monthlyAmountPaise, tenureMonths: input.tenureMonths, startsOn: input.startsOn, scheduledTotalPaise: collections.pendingPaise };
-  input.ticket.paymentCommitment = `EMI ₹${(input.monthlyAmountPaise / 100).toLocaleString("en-IN")} × ${input.tenureMonths} (final EMI adjusted)`;
-  input.ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "collection", body: `EMI plan revised: ₹${(input.monthlyAmountPaise / 100).toLocaleString("en-IN")} × ${input.tenureMonths} from ${input.startsOn}; final EMI automatically reconciles the remaining balance. Reason: ${input.note.trim()}`, createdAt: new Date().toISOString(), actor: user.email });
+  input.ticket.paymentCommitment = `EMI ₹${(input.monthlyAmountPaise / 100).toLocaleString("en-IN")} × ${input.tenureMonths} (final EMI agreed at plan revision)`;
+  input.ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "collection", body: `EMI plan revised: ₹${(input.monthlyAmountPaise / 100).toLocaleString("en-IN")} × ${input.tenureMonths} from ${input.startsOn}. Reason: ${input.note.trim()}`, createdAt: new Date().toISOString(), actor: user.email });
   await saveTicket(input.ticket);
 }

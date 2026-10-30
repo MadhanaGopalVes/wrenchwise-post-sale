@@ -27,7 +27,7 @@ export async function addUser(formData: FormData) {
     restored = created.restored;
     const { inviteToken } = created;
     const baseUrl = (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "https://wrenchwise-post-sale.vercel.app").replace(/\/$/, "");
-    const link = `${baseUrl}/set-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(inviteToken)}`;
+    const link = `${baseUrl}/invite?email=${encodeURIComponent(email)}&token=${encodeURIComponent(inviteToken)}`;
     try { await sendZohoEmail({ toAddress: email, subject: "Set up your WrenchWise Post-Sale access", bodyHtml: `<p>Hello ${fullName},</p><p>Your WrenchWise Post-Sale account is ready. <a href="${link}">Set your password</a>.</p><p>This link expires in 48 hours.</p>`, files: [] }); }
     catch (error) { invitationError = error instanceof Error ? error.message : "Invitation email could not be sent."; }
   } catch (error) {
@@ -47,7 +47,7 @@ export async function resendInvite(formData: FormData) {
     }
     const { inviteToken } = await createInvitation(email);
     const baseUrl = (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "https://wrenchwise-post-sale.vercel.app").replace(/\/$/, "");
-    const link = `${baseUrl}/set-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(inviteToken)}`;
+    const link = `${baseUrl}/invite?email=${encodeURIComponent(email)}&token=${encodeURIComponent(inviteToken)}`;
     await sendZohoEmail({ toAddress: email, subject: "Set up your WrenchWise Post-Sale access", bodyHtml: `<p>Your WrenchWise Post-Sale access is ready. <a href="${link}">Set your password</a>.</p><p>This link expires in 48 hours.</p>`, files: [] });
   } catch (error) {
     redirect(`/admin/users?emailError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to send setup link.")}`);

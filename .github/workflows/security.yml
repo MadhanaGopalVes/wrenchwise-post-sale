@@ -1,0 +1,42 @@
+name: Strix security scan
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  strix-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install Strix
+        run: curl -sSL https://strix.ai/install | bash
+      - name: Run diff-scoped security scan
+        env:
+          STRIX_LLM: ${{ secrets.STRIX_LLM }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          if [ -z "$STRIX_LLM" ] || [ -z "$LLM_API_KEY" ]; then
+            echo "STRIX_LLM and LLM_API_KEY repository secrets are required; refusing to pass without a security scan." >&2
+            exit 1
+          fi
+          strix -n -t ./ --scan-mode quick --scope-mode diff --diff-base "origin/${{ github.base_ref }}" --max-budget 10 --fail-on high
+      - name: Confirm scan completed
+        if: always()
+        run: |
+          run_json=$(ls -t strix_runs/*/run.json 2>/dev/null | head -1)
+          if [ -z "$run_json" ] || [ "$(jq -r .status "$run_json")" != "completed" ]; then
+            echo "Strix did not complete; the pull request cannot pass the security gate." >&2
+            exit 1
+          fi
+      - name: Upload security findings
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: strix_runs

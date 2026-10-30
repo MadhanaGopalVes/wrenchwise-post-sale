@@ -18,6 +18,12 @@ export type TicketQueue = "live" | "monitoring";
 export type TicketComment = { id: string; body: string; createdAt: string; createdBy: string; createdByRole: LocalUser["role"] };
 export type TicketActivity = { id: string; type: "submitted" | "comment" | "assignment" | "communication" | "status" | "onboarding" | "trainercentral" | "work_item" | "sla" | "collection"; body: string; createdAt: string; actor: string };
 export type TicketWorkItem = { id: string; title: string; type: "sales_clarification" | "operations_follow_up" | "collections_follow_up"; ownerEmail: string; dueAt?: string; dueOn?: string; status: "open" | "completed"; createdAt: string; createdBy: string; completedAt?: string; completedBy?: string };
+
+/** Work ownership follows the selected team; collections is handled by the Operations team in the current role model. */
+export function isWorkItemTeamMember(type: TicketWorkItem["type"], role: LocalUser["role"]) {
+  if (type === "sales_clarification") return ["sales_manager", "sales_associate", "sales"].includes(role);
+  return ["ops_manager", "ops_associate", "operations"].includes(role);
+}
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string };
@@ -317,7 +323,7 @@ export function parseSale(input: Record<string, unknown>) {
     discountPaise: program.feePaise - agreedPricePaise,
     initialPaymentPaise,
     paymentId: text(input.paymentId, "Payment ID", false),
-    paymentCommitment: paymentPlan.kind === "emi" ? `EMI ₹${(paymentPlan.monthlyInstallmentPaise / 100).toLocaleString("en-IN")} × ${paymentPlan.tenureMonths} (final EMI adjusted)` : "Full payment",
+    paymentCommitment: paymentPlan.kind === "emi" ? `EMI ₹${(paymentPlan.monthlyInstallmentPaise / 100).toLocaleString("en-IN")} × ${paymentPlan.tenureMonths} (final EMI agreed at sale)` : "Full payment",
     paymentPlan,
     specialInstructions: text(input.specialInstructions, "Special instructions", false),
     trainerExpectations: text(input.trainerExpectations, "Trainer expectations", false),
@@ -355,7 +361,7 @@ export async function createTicket(input: Record<string, unknown>, createdBy: st
   if (sql) {
     await sql.transaction((tx) => {
       const queries = [tx`INSERT INTO tickets (id, student_id, status, created_at, email, phone, sales_owner_email, ops_owner_email, payment_id, payload) VALUES (${ticket.id}, ${ticket.studentId}, ${ticket.status}, ${ticket.createdAt}, ${ticket.email}, ${ticket.phone}, ${ticket.salesOwnerEmail}, ${ticket.opsOwnerEmail || null}, ${ticket.paymentId || null}, ${JSON.stringify(ticket)}::jsonb)`];
-      if (ticket.paymentPlan?.kind === "emi") queries.push(tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, scheduled_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 1, ${ticket.agreedPricePaise}, ${ticket.paymentPlan.scheduledTotalPaise!}, ${ticket.paymentPlan.monthlyInstallmentPaise!}, ${ticket.paymentPlan.tenureMonths!}, ${ticket.paymentPlan.startsOn!}, 'sales_initial', 'Plan captured at sale. Final EMI may be adjusted by paise.', ${createdBy})`);
+      if (ticket.paymentPlan?.kind === "emi") queries.push(tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, scheduled_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 1, ${ticket.agreedPricePaise}, ${ticket.paymentPlan.scheduledTotalPaise!}, ${ticket.paymentPlan.monthlyInstallmentPaise!}, ${ticket.paymentPlan.tenureMonths!}, ${ticket.paymentPlan.startsOn!}, 'sales_initial', 'Plan captured at sale as the agreed contractual schedule.', ${createdBy})`);
       if (ticket.initialPaymentPaise > 0) queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 'initial', ${ticket.initialPaymentPaise}, ${ticket.createdAt.slice(0, 10)}, ${ticket.paymentId || null}, 'Sale intake', 'Initial amount recorded at sale.', 'payment', ${createdBy})`);
       return queries;
     });
@@ -659,6 +665,38 @@ function signature(user: LocalUser) {
   return `<p>Regards,<br/><strong>${user.fullName}</strong><br/>${role}<br/>WrenchWise</p>`;
 }
 
+const maximumAttachmentCount = 5;
+const maximumAttachmentBytes = 10 * 1024 * 1024;
+const approvedAttachmentExtensions = new Set(["pdf", "doc", "docx", "xls", "xlsx", "png", "jpg", "jpeg", "txt", "csv"]);
+
+function hasBytes(bytes: Uint8Array, expected: number[]) {
+  return expected.every((value, index) => bytes[index] === value);
+}
+
+function hasOfficeMarker(bytes: Uint8Array, marker: "word/" | "xl/") {
+  return Buffer.from(bytes).toString("latin1").includes(marker);
+}
+
+export function isApprovedAttachment(name: string, bytes: Uint8Array) {
+  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  if (!approvedAttachmentExtensions.has(extension) || !bytes.length) return false;
+  if (extension === "pdf") return Buffer.from(bytes.subarray(0, 5)).toString("ascii") === "%PDF-";
+  if (extension === "png") return hasBytes(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (extension === "jpg" || extension === "jpeg") return hasBytes(bytes, [0xff, 0xd8, 0xff]);
+  if (extension === "doc") return hasBytes(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  if (extension === "docx" || extension === "xlsx") return hasBytes(bytes, [0x50, 0x4b, 0x03, 0x04]) && hasOfficeMarker(bytes, extension === "docx" ? "word/" : "xl/");
+  return !bytes.subarray(0, 4096).includes(0);
+}
+
+async function validateAttachments(files: File[]) {
+  if (files.length > maximumAttachmentCount) throw new Error("Attach no more than five files.");
+  for (const file of files) {
+    if (file.size > maximumAttachmentBytes) throw new Error(`${file.name} is larger than 10 MB.`);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!isApprovedAttachment(file.name, bytes)) throw new Error(`${file.name} is not an approved file type or does not match its file signature.`);
+  }
+}
+
 export async function sendCommunication(input: { ticketId: string; toAddress: string; subject: string; bodyHtml: string; files: File[]; sendAttemptId: string }, user: LocalUser) {
   const tickets = await readTickets();
   const ticket = tickets.find((item) => item.id === input.ticketId);
@@ -668,6 +706,7 @@ export async function sendCommunication(input: { ticketId: string; toAddress: st
   const bodyHtml = `${cleanEmailHtml(input.bodyHtml)}${signature(user)}`;
   if (!toAddress.includes("@") || !subject || !emailText(bodyHtml)) throw new Error("Recipient, subject, and email body are required.");
   if (!/^[a-f0-9-]{12,80}$/i.test(input.sendAttemptId)) throw new Error("Invalid send request. Refresh the ticket and try again.");
+  await validateAttachments(input.files);
   if (!(await claimSendAttempt(input.sendAttemptId, ticket.id))) throw new Error("This email is already being sent. Check the timeline before retrying.");
   const now = new Date().toISOString();
   const communication: TicketCommunication = { id: randomBytes(5).toString("hex"), direction: "outbound", status: "sending", fromAddress: user.email, toAddress, subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: input.files.map((file) => file.name), createdAt: now, actor: user.email, sendAttemptId: input.sendAttemptId };
@@ -782,6 +821,7 @@ export async function createWorkItem(id: string, input: { title: string; type: T
   if (!["sales_clarification", "operations_follow_up", "collections_follow_up"].includes(input.type)) throw new Error("Select a valid work type.");
   const owner = (await listUsers()).find((candidate) => candidate.active && candidate.email === ownerEmail);
   if (!owner) throw new Error("Assign this work item to an active team member.");
+  if (!isWorkItemTeamMember(input.type, owner.role)) throw new Error("Choose an active member of the selected team.");
   if (input.dueAt && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.dueAt)) throw new Error("Use a valid due date and time.");
   const now = new Date().toISOString();
   const item: TicketWorkItem = { id: `WORK-${randomBytes(5).toString("hex").toUpperCase()}`, title, type: input.type, ownerEmail, dueAt: input.dueAt || undefined, status: "open", createdAt: now, createdBy: user.email };

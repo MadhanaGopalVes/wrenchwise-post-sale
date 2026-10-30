@@ -21,7 +21,7 @@ test("sales intake accepts the approved AIML and Generative AI bundle as one lea
   assert.equal(sale.program, "AIML + Generative AI & Agentic AI Bundle");
 });
 
-test("sales intake reserves a final EMI adjustment for custom schedules", () => {
+test("sales intake captures a contractual final EMI for custom schedules", () => {
   assert.doesNotThrow(() => parseSale({ studentName: "Asha Rao", email: "asha@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "25000", initialPayment: "5000", paymentPlanType: "emi", monthlyEmi: "5000", emiTenure: "3", emiStartsOn: "2026-04-01", batchTiming: "Weekday evening", prerequisiteConfirmation: "Confirmed" }));
   assert.throws(() => parseSale({ studentName: "Asha Rao", email: "asha@example.com", phone: "9876543210", programKey: "aiml", agreedPrice: "25000", initialPayment: "5000", paymentPlanType: "emi", monthlyEmi: "10000", emiTenure: "3", emiStartsOn: "2026-04-01", batchTiming: "Weekday evening", prerequisiteConfirmation: "Confirmed" }), /too high/);
 });

@@ -10,21 +10,23 @@ test("Collections preserves Neon DATE values instead of rendering invalid dates"
   assert.equal(dateOnly(new Date("2026-06-05T00:00:00.000Z")), "2026-06-05");
 });
 
-test("EMI shortfalls carry into the next month and prepayments reduce it", () => {
+test("EMI payments stay against their agreed month without changing later EMIs", () => {
   const shortfall = buildCollectionSchedule(ticket, { monthlyAmount: 10_000_00, tenure: 6, startsOn: "2026-04-01", scheduledTotal: 60_000_00 }, [
     { amount: 10_000_00, paidOn: "2026-04-03", installmentKey: "emi-1", note: "" },
     { amount: 7_000_00, paidOn: "2026-05-03", installmentKey: "emi-2", note: "partial" },
   ]);
-  assert.equal(shortfall.find((item) => item.key === "emi-3")?.amountPaise, 13_000_00);
+  assert.equal(shortfall.find((item) => item.key === "emi-2")?.variancePaise, -3_000_00);
+  assert.equal(shortfall.find((item) => item.key === "emi-3")?.amountPaise, 10_000_00);
 
   const prepaid = buildCollectionSchedule(ticket, { monthlyAmount: 10_000_00, tenure: 6, startsOn: "2026-04-01", scheduledTotal: 60_000_00 }, [
     { amount: 10_000_00, paidOn: "2026-04-03", installmentKey: "emi-1", note: "" },
     { amount: 20_000_00, paidOn: "2026-05-03", installmentKey: "emi-2", note: "pre-closure" },
   ]);
-  assert.equal(prepaid.find((item) => item.key === "emi-3")?.amountPaise, 0);
+  assert.equal(prepaid.find((item) => item.key === "emi-2")?.variancePaise, 10_000_00);
+  assert.equal(prepaid.find((item) => item.key === "emi-3")?.amountPaise, 10_000_00);
 });
 
-test("custom-tenure EMI plans reconcile the final installment to the remaining balance", () => {
+test("custom-tenure EMI plans calculate the final agreed installment from the plan balance", () => {
   assert.doesNotThrow(() => validateRevisedEmiPlan({ monthlyAmountPaise: 10_000_00, tenureMonths: 3, startsOn: "2026-07-01", remainingPaise: 30_000_00 }));
   assert.doesNotThrow(() => validateRevisedEmiPlan({ monthlyAmountPaise: 8_571_43, tenureMonths: 7, startsOn: "2026-07-01", remainingPaise: 60_000_00 }));
   assert.throws(() => validateRevisedEmiPlan({ monthlyAmountPaise: 15_000_00, tenureMonths: 3, startsOn: "2026-07-01", remainingPaise: 30_000_00 }), /too high/);

@@ -23,6 +23,7 @@ export type TicketCollections = {
   collectedPaise: number;
   pendingPaise: number;
   installments: CollectionInstallment[];
+  paymentHistory: Array<{ installmentKey: string; label: string; amountPaise: number; paidOn: string; paymentReference?: string; note: string; source: "sales" | "ledger" }>;
   planAvailable: boolean;
 };
 
@@ -55,14 +56,30 @@ function planFromTicket(ticket: Ticket): PlanRow | undefined {
   return { monthlyAmount: plan.monthlyInstallmentPaise!, tenure: plan.tenureMonths!, startsOn: plan.startsOn, scheduledTotal: plan.scheduledTotalPaise ?? ticket.agreedPricePaise - ticket.initialPaymentPaise };
 }
 
+function isInitialEntry(entry: LedgerRow) {
+  return entry.installmentKey === "initial" || (!entry.installmentKey && /initial/i.test(entry.note));
+}
+
+/** The confirmed sales initial payment is displayed once when old records have no matching ledger row. */
+export function includeTicketInitialPayment(ticket: Ticket, entries: LedgerRow[]) {
+  if (!ticket.initialPaymentPaise || entries.some(isInitialEntry)) return entries;
+  return [{ amount: ticket.initialPaymentPaise, paidOn: dateOnly(ticket.createdAt), reference: ticket.paymentId || undefined, installmentKey: "initial", note: "Confirmed at sale.", source: "sales" as const }, ...entries];
+}
+
+function paymentLabel(entry: LedgerRow) {
+  if (isInitialEntry(entry)) return "Initial Payment";
+  const match = entry.installmentKey?.match(/^emi-(\d+)$/);
+  return match ? `EMI ${match[1]}` : entry.installmentKey === "full-balance" ? "Full payment balance" : "Unlinked payment";
+}
+
 export function buildCollectionSchedule(ticket: Ticket, plan: PlanRow | undefined, entries: LedgerRow[]): CollectionInstallment[] {
   const initialKey = "initial";
-  const initialReceived = entries.filter((entry) => entry.installmentKey === initialKey || (!entry.installmentKey && /initial/i.test(entry.note))).reduce((total, entry) => total + entry.amount, 0);
+  const initialReceived = entries.filter(isInitialEntry).reduce((total, entry) => total + entry.amount, 0);
   const initial: CollectionInstallment = {
     key: initialKey, label: "Initial", dueOn: dateOnly(ticket.createdAt), amountPaise: ticket.initialPaymentPaise,
     baseAmountPaise: ticket.initialPaymentPaise, receivedPaise: initialReceived, variancePaise: initialReceived - ticket.initialPaymentPaise, status: statusFor(dateOnly(ticket.createdAt), ticket.initialPaymentPaise, initialReceived),
-    paymentReferences: entries.filter((entry) => entry.installmentKey === initialKey || (!entry.installmentKey && /initial/i.test(entry.note))).map((entry) => entry.reference).filter(Boolean) as string[],
-    paidOn: entries.filter((entry) => entry.installmentKey === initialKey || (!entry.installmentKey && /initial/i.test(entry.note))).sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn,
+    paymentReferences: entries.filter(isInitialEntry).map((entry) => entry.reference).filter(Boolean) as string[],
+    paidOn: entries.filter(isInitialEntry).sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn,
   };
   if (!plan) {
     const remainingAmount = Math.max(0, ticket.agreedPricePaise - ticket.initialPaymentPaise);
@@ -88,15 +105,18 @@ export function buildCollectionSchedule(ticket: Ticket, plan: PlanRow | undefine
 /** Reads the immutable ledger and derives the current monthly schedule. No totals are stored on the ticket. */
 export async function getTicketCollections(ticket: Ticket): Promise<TicketCollections> {
   const sql = database();
-  if (!sql) return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise: ticket.initialPaymentPaise, pendingPaise: Math.max(0, ticket.agreedPricePaise - ticket.initialPaymentPaise), installments: buildCollectionSchedule(ticket, planFromTicket(ticket), []), planAvailable: Boolean(planFromTicket(ticket)) };
+  if (!sql) {
+    const ledger = includeTicketInitialPayment(ticket, []);
+    return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise: ledger.reduce((total, entry) => total + entry.amount, 0), pendingPaise: Math.max(0, ticket.agreedPricePaise - ledger.reduce((total, entry) => total + entry.amount, 0)), installments: buildCollectionSchedule(ticket, planFromTicket(ticket), ledger), paymentHistory: ledger.map((entry) => ({ installmentKey: entry.installmentKey ?? "", label: paymentLabel(entry), amountPaise: entry.amount, paidOn: entry.paidOn, paymentReference: entry.reference, note: entry.note, source: "sales" as const })), planAvailable: Boolean(planFromTicket(ticket)) };
+  }
   const [plans, entries] = await Promise.all([
     sql`SELECT monthly_installment_paise, tenure_months, starts_on, scheduled_total_paise FROM payment_plans WHERE ticket_id = ${ticket.id} AND superseded_at IS NULL ORDER BY version DESC LIMIT 1`,
     sql`SELECT amount_paise, paid_on, payment_reference, installment_key, note FROM payment_ledger_entries WHERE ticket_id = ${ticket.id} ORDER BY paid_on, created_at`,
   ]);
   const plan = plans[0] ? { monthlyAmount: Number(plans[0].monthly_installment_paise), tenure: Number(plans[0].tenure_months), startsOn: plans[0].starts_on ? dateOnly(plans[0].starts_on) : undefined, scheduledTotal: Number(plans[0].scheduled_total_paise ?? Number(plans[0].monthly_installment_paise) * Number(plans[0].tenure_months)) } : planFromTicket(ticket);
-  const ledger = entries.map((entry) => ({ amount: Number(entry.amount_paise), paidOn: dateOnly(entry.paid_on), reference: entry.payment_reference ? String(entry.payment_reference) : undefined, installmentKey: entry.installment_key ? String(entry.installment_key) : undefined, note: String(entry.note ?? "") }));
+  const ledger = includeTicketInitialPayment(ticket, entries.map((entry) => ({ amount: Number(entry.amount_paise), paidOn: dateOnly(entry.paid_on), reference: entry.payment_reference ? String(entry.payment_reference) : undefined, installmentKey: entry.installment_key ? String(entry.installment_key) : undefined, note: String(entry.note ?? "") })));
   const collectedPaise = ledger.reduce((total, entry) => total + entry.amount, 0);
-  return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise, pendingPaise: Math.max(0, ticket.agreedPricePaise - collectedPaise), installments: buildCollectionSchedule(ticket, plan, ledger), planAvailable: Boolean(plan) };
+  return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise, pendingPaise: Math.max(0, ticket.agreedPricePaise - collectedPaise), installments: buildCollectionSchedule(ticket, plan, ledger), paymentHistory: ledger.map((entry) => ({ installmentKey: entry.installmentKey ?? "", label: paymentLabel(entry), amountPaise: entry.amount, paidOn: entry.paidOn, paymentReference: entry.reference, note: entry.note, source: (entry.note === "Confirmed at sale." ? "sales" : "ledger") as "sales" | "ledger" })).sort((left, right) => right.paidOn.localeCompare(left.paidOn)), planAvailable: Boolean(plan) };
 }
 
 export async function recordManualCollection(input: { ticket: Ticket; installmentKey: string; amountPaise: number; paidOn: string; paymentReference?: string; paymentMethod?: string; note?: string }, user: LocalUser) {

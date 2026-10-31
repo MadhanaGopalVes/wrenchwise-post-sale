@@ -32,9 +32,9 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
           <h1>Team & roles</h1>
           <p>{operationsManager ? "Manage your Operations Associates and keep their account setup visible." : "Create company access, maintain reporting lines, and keep setup status clear without exposing passwords."}</p>
         </div>
-        <a className="button secondary" href="/dashboard">Open organisation control</a>
+        <div className="workspaceActionRow"><a className="button secondary" href="/admin/integrations">Connections</a><a className="button" href="/dashboard">Open organisation control</a></div>
       </header>
-      <section className="teamAccessMetrics" aria-label="Team access summary"><div><span>Active access</span><strong>{activeUsers.length}</strong><small>team members in this scope</small></div><div><span>Setup connected</span><strong>{connectedUsers.length}</strong><small>Zoho-ready or shared mailbox</small></div><div><span>Inactive</span><strong>{inactiveUsers.length}</strong><small>restorable company accounts</small></div></section>
+      <section className="teamAccessMetrics teamAccessCommandStrip" aria-label="Team access summary"><div><span>Active access</span><strong>{activeUsers.length}</strong><small>team members in this scope</small></div><div><span>Mailbox setup</span><strong>{connectedUsers.length}</strong><small>Zoho-ready or shared mailbox</small></div><div><span>Inactive access</span><strong>{inactiveUsers.length}</strong><small>restorable company accounts</small></div></section>
       <section className="teamAccessGrid">
         <article className="formCard teamInvitePanel">
           <div><span className="sectionLabel">Access setup</span><h2>Add team member</h2><p>Create a company account and send the password-setup link. Administrators never see or store the member’s password.</p></div>

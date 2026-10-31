@@ -40,7 +40,7 @@ export default async function IntegrationHealthPage({ searchParams }: { searchPa
   const teamMailboxReady = operationsPeople.length === 0 || connectedPeople === operationsPeople.length;
   const readyConnections = [databaseReady, sharedZohoReady, teamMailboxReady, trainerCentralConfigured].filter(Boolean).length;
 
-  return <main className="shell connectionsWorkspace"><header className="workspaceTitlebar"><div><span className="workspaceOverline">Administrator controls</span><h1>Connections</h1><p>Stored connection state and recoverable work. Credentials stay server-side and this view never performs a slow provider health check.</p></div><form action={logout}><button className="secondary" type="submit">Sign out</button></form></header>
+  return <main className="shell connectionsWorkspace"><header className="workspaceTitlebar"><div><span className="workspaceOverline">Administrator controls</span><h1>Connections</h1><p>Stored configuration, access readiness, and recoverable work. Credentials remain server-side; this page never exposes secrets or performs a slow provider probe.</p></div><div className="workspaceActionRow"><a className="button secondary" href="/admin/users">Team & roles</a><form action={logout}><button className="secondary" type="submit">Sign out</button></form></div></header>
     <section className="connectionSummary" aria-label="Connection and recovery summary">
       <div><span>Services ready</span><strong>{readyConnections}/4</strong><small>stored configuration and grants</small></div>
       <a href="#failed-sends"><span>Failed emails</span><strong>{failedSends.length}</strong><small>recoverable learner messages</small></a>

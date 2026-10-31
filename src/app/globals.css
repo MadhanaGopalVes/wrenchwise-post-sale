@@ -279,18 +279,35 @@ tbody tr:hover { background: var(--surface-muted); }
 .salesKicker { margin: 0 0 4px; color: var(--faint); font-size: .76rem; font-weight: 750; }
 .salesIntakeShell { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
 .saleIntakeForm { display: grid; gap: 0; }
+.saleIntakeProgress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border-bottom: 1px solid var(--line); background: var(--surface-muted); }
+.saleIntakeProgress span { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-right: 1px solid var(--line); color: var(--muted); font-size: .78rem; font-weight: 700; }
+.saleIntakeProgress span:last-child { border-right: 0; }
+.saleIntakeProgress b { color: var(--faint); font-family: var(--font-mono), monospace; font-size: .7rem; }
+.saleIntakeProgress .is-current { box-shadow: inset 0 -2px 0 var(--primary); color: var(--text); }
+.saleIntakeProgress .is-current b { color: var(--primary); }
 .saleIntakeLayout { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 0; }
 .saleIntakeSections { min-width: 0; }
 .saleFormSection { padding: 20px; border-bottom: 1px solid var(--line); }
 .saleFormSection:last-child { border-bottom: 0; }
 .saleFormSection header { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; margin-bottom: 15px; }
-.saleFormSection header > span { display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--muted); font-size: .75rem; font-weight: 750; }
+.saleFormSection header > span { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); color: var(--primary); font-family: var(--font-mono), monospace; font-size: .68rem; font-weight: 750; }
 .saleFormSection h2 { margin: 0; font-size: 1.04rem; }
 .saleFormSection header p { margin: 3px 0 0; color: var(--muted); font-size: .84rem; }
 .saleFormGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
 .saleFormGrid label { display: grid; gap: 5px; }
 .saleFormGrid small { line-height: 1.35; }
 .saleFormWide { grid-column: 1 / -1; }
+.saleReadout { display: grid; align-content: start; gap: 4px; min-height: 74px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 11px 12px; background: var(--surface-muted); }
+.saleReadout span { color: var(--faint); font-size: .73rem; font-weight: 750; }
+.saleReadout strong { color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.saleReadout small { color: var(--muted); font-size: .75rem; }
+.saleCollectionSection { background: color-mix(in srgb, var(--primary) 2%, var(--surface)); }
+.salePlanChoice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; grid-column: 1 / -1; margin: 0; border: 0; padding: 0; }
+.salePlanChoice legend { margin-bottom: 6px; color: var(--faint); font-size: .76rem; font-weight: 750; }
+.salePlanChoice label { display: flex; align-items: center; gap: 8px; min-height: 42px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 11px; background: var(--surface); color: var(--text); font-size: .84rem; font-weight: 650; }
+.salePlanChoice input { width: auto; min-height: auto; accent-color: var(--primary); }
+.saleEmiFields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 13px; }
+.saleEmiFields label { display: grid; gap: 5px; }
 .saleHandoverSummary { position: sticky; top: 82px; align-self: start; border-left: 1px solid var(--line); padding: 20px; background: var(--surface-muted); }
 .saleHandoverSummary > div > span { display: block; color: var(--faint); font-size: .74rem; font-weight: 750; }
 .saleHandoverSummary h2 { margin: 5px 0 0; font-size: 1.12rem; }
@@ -299,6 +316,8 @@ tbody tr:hover { background: var(--surface-muted); }
 .saleHandoverSummary dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; border-bottom: 1px solid var(--line); padding: 10px 0; }
 .saleHandoverSummary dt { color: var(--muted); font-size: .78rem; }
 .saleHandoverSummary dd { max-width: 160px; margin: 0; color: var(--text); font-size: .8rem; font-weight: 750; text-align: right; overflow-wrap: anywhere; }
+.saleSummaryHeading { padding-bottom: 2px; }
+.saleSummaryNote { margin: 0; border-left: 2px solid var(--primary); padding-left: 10px; color: var(--muted); font-size: .79rem; line-height: 1.45; }
 .saleSummaryNote { margin: 0; color: var(--muted); font-size: .79rem; line-height: 1.45; }
 .saleSubmitBar { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); padding: 16px 20px; background: var(--surface); }
 .saleSubmitBar > div { display: grid; gap: 3px; }
@@ -328,6 +347,7 @@ tbody tr:hover { background: var(--surface-muted); }
 .batchFormActions { display: flex; justify-content: flex-start; margin-top: 16px; border-top: 1px solid var(--line); padding-top: 15px; }
 .batchRegister { overflow: hidden; }
 .batchRegisterHeading { padding: 18px 20px; }
+.batchRegisterHeading .sectionLabel, .learningAccessHeading .sectionLabel { margin-bottom: 5px; }
 .batchRegister > .muted { padding: 20px; }
 .batchList { display: grid; }
 .batchRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; border-bottom: 1px solid var(--line); padding: 16px 20px; }
@@ -357,6 +377,9 @@ tbody tr:hover { background: var(--surface-muted); }
 .learningConnection span { display: block; color: var(--faint); font-size: .74rem; font-weight: 750; }
 .learningConnection h2 { margin: 5px 0 0; font-size: 1.14rem; }
 .learningConnection p { max-width: 720px; margin: 5px 0 0; color: var(--muted); font-size: .86rem; }
+.learningConnectionState { align-self: center; border: 1px solid var(--line); border-radius: 999px; padding: 7px 10px; font-size: .76rem; white-space: nowrap; }
+.learningConnectionState.is-ready { border-color: color-mix(in srgb, var(--positive) 60%, var(--line)); background: var(--positive-bg); color: var(--positive); }
+.learningConnectionState.is-blocked { border-color: color-mix(in srgb, var(--danger) 55%, var(--line)); background: var(--danger-bg); color: var(--danger); }
 .learningAccessMetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
 .learningAccessMetrics > div { min-height: 96px; border-right: 1px solid var(--line); padding: 15px 17px; }
 .learningAccessMetrics > div:last-child { border-right: 0; }
@@ -617,6 +640,43 @@ tbody tr:hover { background: var(--surface-muted); }
 .collectionEntry { border-top: 1px solid var(--line); padding-top: 12px; }
 .collectionEntry summary { color: var(--primary); font-weight: 750; }
 .collectionEntry form { display: grid; gap: 10px; margin-top: 12px; }
+.collectionsWorkspace { display: grid; gap: 16px; }
+.collectionsWorkspaceHeader { display: flex; align-items: end; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+.collectionsWorkspaceHeader h2, .initialPaymentPanel h3, .collectionScheduleHeading h3, .paymentHistoryPanel h3 { margin: 0; }
+.collectionsWorkspaceHeader p, .initialPaymentPanel p, .collectionScheduleHeading p, .paymentHistoryPanel p { margin: 8px 0 0; color: var(--muted); }
+.collectionsWorkspaceHeader > div { max-width: 620px; }
+.collectionsWorkspaceHeader > dl { display: grid; grid-template-columns: repeat(3, minmax(130px, 1fr)); margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-muted); }
+.collectionsWorkspaceHeader > dl > div { display: grid; gap: 5px; border-right: 1px solid var(--line); padding: 14px 16px; }
+.collectionsWorkspaceHeader > dl > div:last-child { border-right: 0; }
+.collectionsWorkspaceHeader dt, .initialPaymentPanel dt { color: var(--faint); font-size: .75rem; font-weight: 700; }
+.collectionsWorkspaceHeader dd, .initialPaymentPanel dd { margin: 0; color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }
+.initialPaymentPanel { display: grid; grid-template-columns: minmax(260px, .75fr) minmax(0, 1.25fr); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--positive-bg); color: var(--text); }
+.initialPaymentPanel > div { padding: 18px 20px; }
+.initialPaymentPanel > dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; background: var(--surface); }
+.initialPaymentPanel > dl > div { display: grid; align-content: start; gap: 5px; border-left: 1px solid var(--line); padding: 18px 16px; }
+.collectionScheduleHeading { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.collectionScheduleHeading > div { max-width: 660px; }
+.collectionPlanEditor { min-width: 210px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 12px; background: var(--surface-muted); }
+.collectionPlanEditor summary { color: var(--link); cursor: pointer; font-size: .82rem; font-weight: 750; }
+.collectionPlanEditor[open] { width: min(100%, 680px); }
+.collectionPlanEditor[open] .collectionPlanForm { margin-top: 14px; }
+.collectionScheduleTable { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.collectionScheduleTable table { min-width: 1080px; }
+.collectionScheduleTable th { background: var(--surface-muted); white-space: nowrap; }
+.collectionScheduleTable td { vertical-align: top; }
+.collectionScheduleTable td strong, .collectionScheduleTable td small, .paymentHistoryPanel td strong, .paymentHistoryPanel td small { display: block; }
+.collectionScheduleTable td small, .paymentHistoryPanel td small { margin-top: 4px; color: var(--muted); font-size: .76rem; line-height: 1.35; }
+.collectionScheduleTable td:nth-child(3), .collectionScheduleTable td:nth-child(4), .collectionScheduleTable td:nth-child(5), .paymentHistoryPanel td:nth-child(2) { font-variant-numeric: tabular-nums; }
+.collectionVariance { color: var(--warning) !important; }
+.collectionScheduleTable .collectionEntry { min-width: 190px; border-top: 0; padding-top: 0; }
+.collectionScheduleTable .collectionEntry summary { display: inline-flex; min-height: 34px; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 6px 10px; background: var(--surface); color: var(--link); font-size: .78rem; }
+.collectionScheduleTable .collectionEntry[open] { width: 300px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; background: var(--surface-muted); }
+.collectionScheduleTable .collectionEntry[open] summary { margin-bottom: 10px; }
+.collectionScheduleTable .collectionEntry form { margin-top: 0; }
+.paymentHistoryPanel { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); }
+.paymentHistoryPanel > header { padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+.paymentHistoryPanel table { min-width: 860px; }
+.paymentHistoryPanel th { background: var(--surface-muted); white-space: nowrap; }
 
 /* Analytics, alerts, historic imports and admin */
 .analyticsWorkspace, .importWorkspace, .learningAnalytics, .agentWorkbench { display: grid; gap: 18px; }
@@ -669,12 +729,48 @@ tbody tr:hover { background: var(--surface-muted); }
 .attentionReason strong { display: block; }
 .attentionReason p { overflow: hidden; margin: 4px 0 0; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .attentionAction { color: var(--primary); font-size: .86rem; font-weight: 700; text-align: right; white-space: nowrap; }
+.workspaceActionRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.inboxWorkspace, .attentionWorkspace { display: grid; gap: 16px; }
+.inboxCommandStrip, .attentionCommandStrip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(240px, 1.25fr); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.inboxCommandStrip > div, .attentionMetric { min-height: 104px; padding: 17px 20px; border-right: 1px solid var(--line); }
+.inboxCommandStrip span, .attentionMetric span { display: block; color: var(--muted); font-size: .78rem; font-weight: 650; }
+.inboxCommandStrip strong, .attentionMetric strong { display: block; margin-top: 5px; color: var(--text); font-size: 1.7rem; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.inboxCommandStrip small, .attentionMetric small { display: block; margin-top: 5px; color: var(--muted); font-size: .79rem; line-height: 1.35; }
+.inboxCommandStrip > a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 20px; background: var(--surface-muted); color: var(--link); font-size: .9rem; font-weight: 750; text-decoration: none; }
+.inboxCommandStrip > a:hover { background: var(--surface-strong); }
+.inboxPriorityPanel { border-color: color-mix(in srgb, var(--primary) 34%, var(--line)); }
+.inboxHistoryPanel { background: var(--surface); }
+.inboxTablePanel table { min-width: 900px; }
+.inboxTablePanel td { vertical-align: middle; }
+.inboxTablePanel td > span { display: block; }
+.inboxReceived strong, .inboxReceived small { display: block; }
+.inboxReceived strong { font-size: .82rem; font-variant-numeric: tabular-nums; }
+.inboxReceived small { margin-top: 3px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.inboxReason { width: fit-content; max-width: 250px; color: var(--muted); font-size: .84rem; line-height: 1.4; }
+.inboxLearnerLink { display: grid; gap: 3px; color: var(--link); text-decoration: none; }
+.inboxLearnerLink:hover strong { text-decoration: underline; }
+.inboxLearnerLink span { color: var(--muted); font-family: var(--font-mono), monospace; font-size: .75rem; }
+.inboxUnavailable { color: var(--faint); }
+.rowAction { display: inline-flex; align-items: center; gap: 7px; color: var(--link); font-size: .82rem; font-weight: 750; white-space: nowrap; text-decoration: none; }
+.rowAction:hover { text-decoration: underline; }
+.attentionCommandStrip { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(270px, 1.35fr); }
+.attentionMetric-urgent { box-shadow: inset 3px 0 0 var(--danger); }
+.attentionMetric-review { box-shadow: inset 3px 0 0 var(--warning); }
+.attentionGuide { display: grid; align-content: center; gap: 5px; padding: 17px 20px; background: var(--surface-muted); }
+.attentionGuide strong { color: var(--text); font-size: .9rem; }
+.attentionGuide span { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.attentionRow { grid-template-columns: 34px auto minmax(150px, .72fr) minmax(260px, 1.5fr) auto; gap: 14px; min-height: 88px; }
+.attentionRank { color: var(--faint); font-family: var(--font-mono), monospace; font-size: .75rem; font-weight: 700; }
+.attentionRow .statusBadge { justify-self: start; }
+.attentionEmpty .button { margin-top: 6px; }
 .historicDataPage { display: grid; gap: 18px; }
 .historicDataPage .workspaceTitlebar { margin-bottom: 0; }
 .historicGuidance { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
 .historicGuidance > div { min-height: 76px; padding: 14px 18px; border-right: 1px solid var(--line); }
 .historicGuidance > div:last-child { border-right: 0; }
 .historicGuidance span { color: var(--text); font-size: .82rem; font-weight: 700; }
+.historicCommandStrip > div { position: relative; }
+.historicCommandStrip strong { display: block; margin-top: 7px; color: var(--primary); font-family: var(--font-mono), monospace; font-size: 1.15rem; letter-spacing: -.04em; }
 .historicGuidance p { margin: 5px 0 0; color: var(--muted); font-size: .86rem; }
 .historicReviewWorkspace { gap: 16px; }
 .historicReviewHero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
@@ -1128,10 +1224,15 @@ tbody tr:hover { background: var(--surface-muted); }
   .operationsHome .roleActionGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .saleIntakeLayout { grid-template-columns: 1fr; }
   .saleHandoverSummary { position: static; border-top: 1px solid var(--line); border-left: 0; }
+  .saleEmiFields { grid-template-columns: 1fr; }
   .batchPlannerGrid { grid-template-columns: 1fr; }
   .attendanceAudit { grid-template-columns: 1fr; gap: 16px; }
   .attentionRow { grid-template-columns: 80px minmax(150px, .8fr) minmax(220px, 1.2fr); }
   .attentionAction { grid-column: 2 / -1; text-align: left; }
+  .inboxCommandStrip, .attentionCommandStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .inboxCommandStrip > a, .attentionGuide { grid-column: 1 / -1; }
+  .attentionRow { grid-template-columns: 34px auto minmax(150px, .8fr) minmax(220px, 1.2fr); }
+  .attentionAction { grid-column: 3 / -1; }
   .importUpload { grid-template-columns: 1fr 1fr; }
   .importUpload > p { grid-column: 1 / -1; }
   .teamAccessGrid { grid-template-columns: 1fr; }
@@ -1178,8 +1279,13 @@ tbody tr:hover { background: var(--surface-muted); }
   .operationsHome .roleActionGrid { grid-template-columns: 1fr; }
   .salesIntakeHeader { gap: 14px; }
   .saleFormSection, .saleHandoverSummary { padding: 16px; }
+  .saleIntakeProgress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .saleIntakeProgress span:nth-child(2) { border-right: 0; }
+  .saleIntakeProgress span:nth-child(-n + 2) { border-bottom: 1px solid var(--line); }
   .saleFormGrid { grid-template-columns: 1fr; }
   .saleFormWide { grid-column: auto; }
+  .salePlanChoice { grid-template-columns: 1fr; }
+  .saleEmiFields { grid-column: auto; }
   .saleSubmitBar { display: grid; grid-template-columns: 1fr; padding: 15px 16px; }
   .saleSubmitBar button { width: 100%; }
   .batchMetricStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1200,6 +1306,7 @@ tbody tr:hover { background: var(--surface-muted); }
   .attendanceImportForm button { width: 100%; }
   .workspaceTitlebar { display: grid; grid-template-columns: 1fr; gap: 14px; }
   .workspaceTitlebar .button { width: fit-content; }
+  .workspaceActionRow { justify-content: flex-start; }
   .inboxMetricStrip, .attentionMetricStrip { grid-template-columns: 1fr; }
   .inboxMetricStrip > div, .attentionMetricStrip > div { min-height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .inboxMetricStrip > div:last-child, .attentionMetricStrip > div:last-child { border-bottom: 0; }
@@ -1210,6 +1317,15 @@ tbody tr:hover { background: var(--surface-muted); }
   .attentionReason { grid-column: 1 / -1; }
   .attentionReason p { white-space: normal; }
   .attentionAction { grid-column: 1 / -1; text-align: left; }
+  .inboxCommandStrip, .attentionCommandStrip { grid-template-columns: 1fr; }
+  .inboxCommandStrip > div, .attentionMetric { min-height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .inboxCommandStrip > a, .attentionGuide { grid-column: auto; }
+  .inboxCommandStrip > a { min-height: 56px; }
+  .attentionGuide { border-bottom: 0; }
+  .attentionRow { grid-template-columns: 30px auto minmax(0, 1fr); }
+  .attentionLearner { grid-column: 3; }
+  .attentionReason { grid-column: 1 / -1; }
+  .attentionAction { grid-column: 1 / -1; }
   .historicGuidance, .historicReviewMetrics { grid-template-columns: 1fr; }
   .historicGuidance > div, .historicReviewMetrics > div { min-height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .historicGuidance > div:last-child, .historicReviewMetrics > div:last-child { border-bottom: 0; }
@@ -1252,6 +1368,9 @@ tbody tr:hover { background: var(--surface-muted); }
   .learnerCommandScorecard article:nth-child(3) { border-right: 0; }
   .learnerCommandScorecard article:nth-child(-n + 3) { border-bottom: 1px solid var(--line); }
   .learnerCommandGrid { grid-template-columns: 1fr; }
+  .collectionsWorkspaceHeader { display: grid; grid-template-columns: 1fr; align-items: start; }
+  .initialPaymentPanel { grid-template-columns: 1fr; }
+  .initialPaymentPanel > dl > div:first-child { border-left: 0; }
 }
 
 @media (max-width: 760px) {
@@ -1285,4 +1404,12 @@ tbody tr:hover { background: var(--surface-muted); }
   .learnerCommandJourney > div:last-child { border-bottom: 0; }
   .learnerActionList li { grid-template-columns: 1fr; align-items: start; }
   .learnerActionList .button { justify-self: start; }
+  .collectionsWorkspaceHeader > dl,
+  .initialPaymentPanel > dl { grid-template-columns: 1fr; }
+  .collectionsWorkspaceHeader > dl > div,
+  .initialPaymentPanel > dl > div { border-right: 0; border-left: 0; border-bottom: 1px solid var(--line); }
+  .collectionsWorkspaceHeader > dl > div:last-child,
+  .initialPaymentPanel > dl > div:last-child { border-bottom: 0; }
+  .collectionScheduleHeading { display: grid; grid-template-columns: 1fr; }
+  .collectionPlanEditor { min-width: 0; width: 100%; }
 }

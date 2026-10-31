@@ -1,13 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildCollectionSchedule, dateOnly, validateRevisedEmiPlan } from "../src/lib/ticket-collections.ts";
+import { buildCollectionSchedule, dateOnly, includeTicketInitialPayment, validateRevisedEmiPlan } from "../src/lib/ticket-collections.ts";
 import type { Ticket } from "../src/lib/tickets.ts";
 
 const ticket = { id: "WW-1", createdAt: "2026-04-01T00:00:00.000Z", agreedPricePaise: 65_000_00, initialPaymentPaise: 5_000_00, paymentPlan: { kind: "emi", monthlyInstallmentPaise: 10_000_00, tenureMonths: 6, startsOn: "2026-04-01" } } as Ticket;
 
 test("Collections preserves Neon DATE values instead of rendering invalid dates", () => {
   assert.equal(dateOnly(new Date("2026-06-05T00:00:00.000Z")), "2026-06-05");
+});
+
+test("a confirmed sales initial payment appears once when legacy ledger history is incomplete", () => {
+  const effectiveLedger = includeTicketInitialPayment(ticket, [{ amount: 10_000_00, paidOn: "2026-04-05", installmentKey: "emi-1", note: "EMI receipt" }]);
+  const schedule = buildCollectionSchedule(ticket, { monthlyAmount: 10_000_00, tenure: 6, startsOn: "2026-04-01", scheduledTotal: 60_000_00 }, effectiveLedger);
+  assert.equal(schedule.find((item) => item.key === "initial")?.receivedPaise, 5_000_00);
+  assert.equal(effectiveLedger.filter((entry) => entry.installmentKey === "initial").length, 1);
+
+  const existingInitial = includeTicketInitialPayment(ticket, [{ amount: 5_000_00, paidOn: "2026-04-01", installmentKey: "initial", note: "Recorded at sales" }]);
+  assert.equal(existingInitial.length, 1);
 });
 
 test("EMI payments stay against their agreed month without changing later EMIs", () => {

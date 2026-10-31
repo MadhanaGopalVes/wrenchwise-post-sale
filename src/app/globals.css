@@ -926,6 +926,59 @@ tbody tr:hover { background: var(--surface-muted); }
 .collectionsCommand .button:disabled { cursor: not-allowed; opacity: .55; }
 .collectionsEmpty { padding: 28px 20px; }
 
+/* Learner intelligence keeps operational health distinct from finance reporting. */
+.learnerCommand { display: grid; gap: 16px; }
+.learnerCommandHeader { display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+.learnerCommandHeader h2, .learnerActionPanel h3, .learnerHealthPanel h3, .learnerCommandReports h3, .learnerCommandEmpty h3 { margin: 0; }
+.learnerCommandHeader p, .learnerActionPanel header p, .learnerHealthPanel > p, .learnerCommandReports header p, .learnerCommandEmpty p { margin: 8px 0 0; color: var(--muted); }
+.learnerCommandScope { display: grid; min-width: 170px; border-left: 2px solid var(--primary); padding-left: 16px; }
+.learnerCommandScope strong { color: var(--text); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.learnerCommandScope span { margin-top: 4px; color: var(--muted); font-size: .78rem; }
+.learnerCommandScorecard { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); }
+.learnerCommandScorecard article { display: grid; align-content: start; min-height: 124px; border-right: 1px solid var(--line); padding: 16px; }
+.learnerCommandScorecard article:last-child { border-right: 0; }
+.learnerCommandScorecard span { color: var(--faint); font-size: .78rem; font-weight: 750; }
+.learnerCommandScorecard strong { margin-top: 8px; color: var(--text); font-size: 1.65rem; font-variant-numeric: tabular-nums; line-height: 1; }
+.learnerCommandScorecard small { margin-top: 8px; color: var(--muted); font-size: .78rem; line-height: 1.35; }
+.learnerCommandScorecard .is-attention strong { color: var(--warning); }
+.learnerCommandScorecard .is-positive strong { color: var(--positive); }
+.learnerCommandJourney { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-muted); }
+.learnerCommandJourney > div { display: grid; gap: 4px; border-right: 1px solid var(--line); padding: 16px; }
+.learnerCommandJourney > div:last-child { border-right: 0; }
+.learnerCommandJourney span { color: var(--muted); font-size: .78rem; }
+.learnerCommandJourney strong { color: var(--text); font-size: 1.22rem; font-variant-numeric: tabular-nums; }
+.learnerCommandGrid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr); gap: 16px; }
+.learnerActionPanel, .learnerHealthPanel, .learnerCommandReports > article { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); }
+.learnerActionPanel { overflow: hidden; }
+.learnerActionPanel > header { padding: 20px 20px 12px; }
+.learnerActionFilters { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 16px; background: var(--surface-muted); }
+.learnerActionFilters button { min-height: 30px; border: 1px solid transparent; border-radius: var(--radius-sm); padding: 4px 8px; background: transparent; color: var(--muted); font-size: .75rem; font-weight: 700; }
+.learnerActionFilters button:hover, .learnerActionFilters button.is-active { border-color: var(--line-strong); background: var(--surface); color: var(--text); transform: none; }
+.learnerActionFilters button.is-active { border-color: var(--primary); color: var(--link); }
+.learnerActionFilters button:active { background: var(--surface-strong); }
+.learnerActionFilters button:focus-visible, .learnerActionList a:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 52%, transparent); outline-offset: 2px; }
+.learnerActionList { display: grid; margin: 0; padding: 0; list-style: none; }
+.learnerActionList li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); padding: 16px 20px; }
+.learnerActionList li:last-child { border-bottom: 0; }
+.learnerActionList strong, .learnerActionList span { display: block; }
+.learnerActionList strong { color: var(--text); font-size: .9rem; }
+.learnerActionList span { margin-top: 4px; color: var(--faint); font-size: .75rem; }
+.learnerActionList p { margin: 8px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.35; }
+.learnerActionList .button { min-height: 34px; padding: 6px 10px; font-size: .78rem; }
+.learnerHealthPanel { display: grid; align-content: start; gap: 16px; padding: 20px; }
+.learnerHealthPanel dl { display: grid; gap: 0; margin: 0; border-top: 1px solid var(--line); }
+.learnerHealthPanel dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; border-bottom: 1px solid var(--line); padding: 12px 0; }
+.learnerHealthPanel dt { color: var(--muted); font-size: .8rem; }
+.learnerHealthPanel dd { margin: 0; color: var(--text); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.learnerHealthPanel small { grid-column: 1 / -1; color: var(--faint); font-size: .75rem; }
+.learnerHealthPanel > p { font-size: .8rem; line-height: 1.45; }
+.learnerCommandReports { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.learnerCommandReports > article { overflow: hidden; }
+.learnerCommandReports header { padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.learnerCommandReports table { min-width: 590px; }
+.learnerCommandReports th { background: transparent; white-space: nowrap; }
+.learnerCommandEmpty { padding: 24px 20px; }
+
 /* Drawers must remain readable and fit the viewport */
 .commandDrawerScrim { position: fixed; z-index: 40; inset: 0; border: 0; border-radius: 0; padding: 0; background: var(--scrim) !important; box-shadow: none; color: transparent; }
 .commandDrawer, .analyticsDrawer { position: fixed; z-index: 41; top: 16px; right: 16px; bottom: 16px; display: flex; width: min(620px, calc(100vw - 32px)); flex-direction: column; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-float); }
@@ -1195,6 +1248,10 @@ tbody tr:hover { background: var(--surface-muted); }
   .collectionsScorecard article:nth-child(3) { border-right: 0; }
   .collectionsScorecard article:nth-child(-n + 3) { border-bottom: 1px solid var(--line); }
   .collectionsCommandGrid { grid-template-columns: 1fr; }
+  .learnerCommandScorecard { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .learnerCommandScorecard article:nth-child(3) { border-right: 0; }
+  .learnerCommandScorecard article:nth-child(-n + 3) { border-bottom: 1px solid var(--line); }
+  .learnerCommandGrid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 760px) {
@@ -1216,4 +1273,16 @@ tbody tr:hover { background: var(--surface-muted); }
   .collectionsBreakdown > div:last-child,
   .collectionsExceptions > div:last-child { border-bottom: 0; }
   .collectionsExceptions a { justify-self: start; }
+  .learnerCommandHeader { display: grid; grid-template-columns: 1fr; align-items: start; }
+  .learnerCommandScope { min-width: 0; }
+  .learnerCommandScorecard,
+  .learnerCommandJourney,
+  .learnerCommandReports { grid-template-columns: 1fr; }
+  .learnerCommandScorecard article,
+  .learnerCommandScorecard article:nth-child(3),
+  .learnerCommandJourney > div { min-height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .learnerCommandScorecard article:last-child,
+  .learnerCommandJourney > div:last-child { border-bottom: 0; }
+  .learnerActionList li { grid-template-columns: 1fr; align-items: start; }
+  .learnerActionList .button { justify-self: start; }
 }

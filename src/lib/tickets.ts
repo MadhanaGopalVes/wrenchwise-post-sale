@@ -68,6 +68,15 @@ export type Ticket = {
   revision?: number;
 };
 
+/** The initial payment is an immutable sale-time ledger payment, not an EMI. */
+export function initialPaymentLedgerDetails() {
+  return {
+    paymentMethod: "Sales intake",
+    entryType: "payment",
+    note: "Initial amount recorded at sale.",
+  } as const;
+}
+
 function normaliseTicket(ticket: Ticket) {
   const programKey = resolveProgramKey(ticket.programKey, ticket.program);
   const program = getProgram(programKey) ?? programs.find((item) => item.name === ticket.program);
@@ -363,7 +372,10 @@ export async function createTicket(input: Record<string, unknown>, createdBy: st
     await sql.transaction((tx) => {
       const queries = [tx`INSERT INTO tickets (id, student_id, status, created_at, email, phone, sales_owner_email, ops_owner_email, payment_id, payload) VALUES (${ticket.id}, ${ticket.studentId}, ${ticket.status}, ${ticket.createdAt}, ${ticket.email}, ${ticket.phone}, ${ticket.salesOwnerEmail}, ${ticket.opsOwnerEmail || null}, ${ticket.paymentId || null}, ${JSON.stringify(ticket)}::jsonb)`];
       if (ticket.paymentPlan?.kind === "emi") queries.push(tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, scheduled_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 1, ${ticket.agreedPricePaise}, ${ticket.paymentPlan.scheduledTotalPaise!}, ${ticket.paymentPlan.monthlyInstallmentPaise!}, ${ticket.paymentPlan.tenureMonths!}, ${ticket.paymentPlan.startsOn!}, 'sales_initial', 'Plan captured at sale as the agreed contractual schedule.', ${createdBy})`);
-      if (ticket.initialPaymentPaise > 0) queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 'initial', ${ticket.initialPaymentPaise}, ${ticket.createdAt.slice(0, 10)}, ${ticket.paymentId || null}, 'Sale intake', 'Initial amount recorded at sale.', 'payment', ${createdBy})`);
+      if (ticket.initialPaymentPaise > 0) {
+        const ledger = initialPaymentLedgerDetails();
+        queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 'initial', ${ticket.initialPaymentPaise}, ${ticket.createdAt.slice(0, 10)}, ${ticket.paymentId || null}, ${ledger.paymentMethod}, ${ledger.entryType}, ${ledger.note}, ${createdBy})`);
+      }
       return queries;
     });
     await notifyTicketCreated(ticket);

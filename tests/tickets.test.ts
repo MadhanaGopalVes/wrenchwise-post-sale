@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { deriveOnboardingStatus, parseSale } from "../src/lib/tickets.ts";
+import { deriveOnboardingStatus, initialPaymentLedgerDetails, parseSale } from "../src/lib/tickets.ts";
 
 test("sales intake stores rupee amounts as paise", () => {
   const sale = parseSale({
@@ -13,6 +13,14 @@ test("sales intake stores rupee amounts as paise", () => {
   assert.equal(sale.initialPaymentPaise, 500_000);
   assert.equal(sale.programFeePaise, 15_000_000);
   assert.equal(sale.discountPaise, 12_500_000);
+});
+
+test("initial payment ledger records use the permitted payment entry type", () => {
+  assert.deepEqual(initialPaymentLedgerDetails(), {
+    paymentMethod: "Sales intake",
+    entryType: "payment",
+    note: "Initial amount recorded at sale.",
+  });
 });
 
 test("sales intake accepts the approved AIML and Generative AI bundle as one learner entitlement", () => {

@@ -20,6 +20,17 @@ await sql`CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`;
+await sql`CREATE TABLE IF NOT EXISTS onboarding_queue (
+  id TEXT PRIMARY KEY,
+  status TEXT NOT NULL CHECK (status IN ('draft','ready','in_progress','converted','withdrawn','unreachable')),
+  assigned_ops_email TEXT REFERENCES users(email),
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  created_by TEXT NOT NULL REFERENCES users(email),
+  payload JSONB NOT NULL,
+  ticket_id TEXT
+)`;
+await sql`CREATE INDEX IF NOT EXISTS onboarding_queue_owner_status ON onboarding_queue(assigned_ops_email, status, created_at DESC)`;
 await sql`ALTER TABLE users ALTER COLUMN salt DROP NOT NULL`;
 await sql`ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`;
 await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_token_hash TEXT`;

@@ -30,6 +30,7 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
   const links = [
     { href: "/dashboard", title: workspaceName, icon: "dashboard", show: true, group: "Work" },
     { href: "/sales", title: "New enrolment", icon: "sales", show: canSubmitSales(user.role), group: "Work" },
+    { href: "/onboarding-queue", title: "Onboarding queue", icon: "tickets", show: canAccessOperations(user.role), group: "Work" },
     { href: "/tickets", title: "Learner queue", icon: "tickets", show: true, group: "Work" },
     { href: "/tickets/inbox", title: "Learner inbox", icon: "inbox", show: canAccessOperations(user.role), group: "Work" },
     { href: "/operations/alerts", title: "Attention centre", icon: "alerts", show: canAccessOperations(user.role), group: "Work" },

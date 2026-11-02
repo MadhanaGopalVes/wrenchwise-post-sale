@@ -114,7 +114,7 @@ export function deduplicateCommunications(communications: TicketCommunication[])
   });
 }
 
-async function readTickets(): Promise<Ticket[]> {
+export async function readTickets(): Promise<Ticket[]> {
   const sql = database();
   if (sql) {
     const rows = await sql`SELECT payload, revision FROM tickets ORDER BY created_at DESC`;
@@ -342,21 +342,21 @@ export function selectOperationsOwner(tickets: Ticket[], associates: Pick<LocalU
   return candidates.sort((left, right) => left.liveWork - right.liveWork || left.totalWork - right.totalWork || left.email.localeCompare(right.email))[0];
 }
 
-export async function createTicket(input: Record<string, unknown>, createdBy: string) {
+export async function createTicket(input: Record<string, unknown>, createdBy: string, assignedOpsEmail?: string, readinessSnapshot?: Record<string, string | string[]>) {
   const sale = parseSale(input);
   if (sale.agreedPricePaise >= sale.programFeePaise) throw new Error("Agreed fee must be lower than the program fee.");
   const tickets = await readTickets();
   if (sale.paymentId && tickets.some((ticket) => ticket.paymentId === sale.paymentId)) {
     throw new Error("That payment ID is already recorded.");
   }
-  const opsOwnerEmail = selectOperationsOwner(tickets, (await listUsers()).filter((user) => user.role === "ops_associate"))?.email;
+  const opsOwnerEmail = assignedOpsEmail ?? selectOperationsOwner(tickets, (await listUsers()).filter((user) => user.role === "ops_associate"))?.email;
   const date = new Date().toISOString();
   const id = `WW-${date.slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
   const reference = `WW-${date.slice(2, 10).replaceAll("-", "")}-${randomBytes(2).toString("hex").toUpperCase()}`;
   const studentId = `WW-STU-${date.slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
   const activity: TicketActivity[] = [{ id: randomBytes(5).toString("hex"), type: "submitted", body: "Sale submitted", createdAt: date, actor: createdBy }];
   if (opsOwnerEmail) activity.push({ id: randomBytes(5).toString("hex"), type: "assignment", body: `Assigned to Operations Associate ${opsOwnerEmail}`, createdAt: date, actor: createdBy });
-  const ticket: Ticket = { ...sale, id, reference, studentId, status: "new", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", comments: [], activity, communications: [], workItems: [], onboarding: { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" }, trainerCentral: { status: "not_enrolled", batchId: "", courseId: "" } };
+  const ticket: Ticket = { ...sale, id, reference, studentId, status: "new", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", specialInstructions: `${sale.specialInstructions}${readinessSnapshot ? `\n\nSales readiness snapshot: ${JSON.stringify(readinessSnapshot)}` : ""}`, comments: [], activity, communications: [], workItems: [], onboarding: { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" }, trainerCentral: { status: "not_enrolled", batchId: "", courseId: "" } };
   const sql = database();
   if (sql) {
     await sql.transaction((tx) => {

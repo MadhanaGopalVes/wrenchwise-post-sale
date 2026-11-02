@@ -8,17 +8,17 @@ import { createTicket, parseSale, readTickets, selectOperationsOwner, type Ticke
 export type OnboardingQueueStatus = "draft" | "ready" | "in_progress" | "converted" | "withdrawn" | "unreachable";
 export type OnboardingCallStatus = "not_started" | "pending" | "completed" | "unreachable";
 export type OnboardingChecks = { learnerConfirmed: boolean; agreementConfirmed: boolean; readinessConfirmed: boolean; deliveryConfirmed: boolean };
-export type OnboardingCall = { status: OnboardingCallStatus; calledAt?: string; notes: string; followUpOn?: string; checks: OnboardingChecks };
+export type OnboardingCall = { status: OnboardingCallStatus; calledAt?: string; notes: string; followUpOn?: string; checks: OnboardingChecks; activities: Array<{ id: string; status: OnboardingCallStatus; attemptedAt: string; actor: string; notes: string; followUpOn?: string }> };
 export type OnboardingQueueRecord = { id: string; status: OnboardingQueueStatus; assignedOpsEmail?: string; createdAt: string; updatedAt: string; createdBy: string; sale: ReturnType<typeof parseSale>; questionnaire: Record<string, string | string[]>; onboarding: OnboardingCall; ticketId?: string };
 
 const file = `${process.cwd()}/.data/onboarding-queue.json`;
-const blankCall = (): OnboardingCall => ({ status: "not_started", notes: "", checks: { learnerConfirmed: false, agreementConfirmed: false, readinessConfirmed: false, deliveryConfirmed: false } });
+const blankCall = (): OnboardingCall => ({ status: "not_started", notes: "", checks: { learnerConfirmed: false, agreementConfirmed: false, readinessConfirmed: false, deliveryConfirmed: false }, activities: [] });
 
 async function readLocal(): Promise<OnboardingQueueRecord[]> { try { return JSON.parse(await readFile(file, "utf8")); } catch { return []; } }
 async function writeLocal(rows: OnboardingQueueRecord[]) { await mkdir(`${process.cwd()}/.data`, { recursive: true }); await writeFile(file, JSON.stringify(rows, null, 2), { mode: 0o600 }); }
 function decode(row: { id: unknown; status: unknown; assigned_ops_email: unknown; created_at: unknown; updated_at: unknown; created_by: unknown; payload: unknown; ticket_id: unknown }): OnboardingQueueRecord {
   const payload = (typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload) as Omit<OnboardingQueueRecord, "id" | "status" | "assignedOpsEmail" | "createdAt" | "updatedAt" | "createdBy" | "ticketId">;
-  return { id: String(row.id), status: row.status as OnboardingQueueStatus, assignedOpsEmail: row.assigned_ops_email ? String(row.assigned_ops_email) : undefined, createdAt: String(row.created_at), updatedAt: String(row.updated_at), createdBy: String(row.created_by), ticketId: row.ticket_id ? String(row.ticket_id) : undefined, ...payload, onboarding: payload.onboarding ?? blankCall() };
+  return { id: String(row.id), status: row.status as OnboardingQueueStatus, assignedOpsEmail: row.assigned_ops_email ? String(row.assigned_ops_email) : undefined, createdAt: String(row.created_at), updatedAt: String(row.updated_at), createdBy: String(row.created_by), ticketId: row.ticket_id ? String(row.ticket_id) : undefined, ...payload, onboarding: { ...blankCall(), ...(payload.onboarding ?? {}), activities: payload.onboarding?.activities ?? [] } };
 }
 
 export function canCreateOnboardingTicket(record: Pick<OnboardingQueueRecord, "status" | "onboarding" | "ticketId">) {
@@ -46,7 +46,8 @@ export async function saveOnboardingCall(id: string, onboarding: OnboardingCall,
   if (onboarding.status === "pending" && !onboarding.followUpOn) throw new Error("Set a follow-up date when the onboarding call is pending.");
   if (onboarding.status === "completed" && !onboarding.notes.trim()) throw new Error("Record call notes before marking onboarding complete.");
   const status: OnboardingQueueStatus = onboarding.status === "unreachable" ? "unreachable" : "in_progress";
-  const updated = { ...record, status, onboarding, updatedAt: new Date().toISOString() };
+  const activity = onboarding.status === "not_started" ? [] : [{ id: randomBytes(5).toString("hex"), status: onboarding.status, attemptedAt: onboarding.calledAt || new Date().toISOString(), actor: actor.email, notes: onboarding.notes, followUpOn: onboarding.followUpOn }];
+  const updated = { ...record, status, onboarding: { ...onboarding, activities: [...record.onboarding.activities, ...activity] }, updatedAt: new Date().toISOString() };
   const sql = database(); if (sql) await sql`UPDATE onboarding_queue SET status=${updated.status}, updated_at=${updated.updatedAt}, payload=${JSON.stringify({ sale: updated.sale, questionnaire: updated.questionnaire, onboarding: updated.onboarding })}::jsonb WHERE id=${id}`; else await writeLocal(rows.map((item) => item.id === id ? updated : item));
   return updated;
 }

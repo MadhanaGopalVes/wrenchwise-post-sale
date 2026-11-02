@@ -1,5 +1,19 @@
 "use server";
-import { cookies } from "next/headers"; import { redirect } from "next/navigation"; import { readSession } from "@/lib/auth"; import { convertOnboardingRecord, updateQueueStatus } from "@/lib/onboarding-queue"; import { canAccessOperations } from "@/lib/roles";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { readSession } from "@/lib/auth";
+import { convertOnboardingRecord, saveOnboardingCall, type OnboardingCallStatus } from "@/lib/onboarding-queue";
+import { canAccessOperations } from "@/lib/roles";
+
 async function user() { const value = await readSession((await cookies()).get("ww_session")?.value); if (!value || !canAccessOperations(value.role)) redirect("/login"); return value; }
-export async function startOnboardingQueue(formData: FormData) { const actor = await user(); await updateQueueStatus(String(formData.get("id")), "in_progress", actor); redirect("/onboarding-queue"); }
-export async function convertQueueTicket(formData: FormData) { const actor = await user(); const ticket = await convertOnboardingRecord(String(formData.get("id")), actor); redirect(`/tickets/${ticket.id}?created=1`); }
+const value = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
+
+export async function saveOnboardingCallAction(formData: FormData) {
+  const actor = await user(); const id = value(formData, "id");
+  await saveOnboardingCall(id, { status: value(formData, "callStatus") as OnboardingCallStatus, calledAt: value(formData, "calledAt") || undefined, followUpOn: value(formData, "followUpOn") || undefined, notes: value(formData, "notes"), checks: { learnerConfirmed: formData.get("learnerConfirmed") === "on", agreementConfirmed: formData.get("agreementConfirmed") === "on", readinessConfirmed: formData.get("readinessConfirmed") === "on", deliveryConfirmed: formData.get("deliveryConfirmed") === "on" } }, actor);
+  redirect(`/onboarding-queue?updated=${id}`);
+}
+
+export async function convertQueueTicket(formData: FormData) { const actor = await user(); const ticket = await convertOnboardingRecord(value(formData, "id"), actor); redirect(`/tickets/${ticket.id}?created=1`); }

@@ -279,7 +279,7 @@ tbody tr:hover { background: var(--surface-muted); }
 .salesKicker { margin: 0 0 4px; color: var(--faint); font-size: .76rem; font-weight: 750; }
 .salesIntakeShell { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
 .saleIntakeForm { display: grid; gap: 0; }
-.saleIntakeProgress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border-bottom: 1px solid var(--line); background: var(--surface-muted); }
+.saleIntakeProgress { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden; border-bottom: 1px solid var(--line); background: var(--surface-muted); }
 .saleIntakeProgress span { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-right: 1px solid var(--line); color: var(--muted); font-size: .78rem; font-weight: 700; }
 .saleIntakeProgress span:last-child { border-right: 0; }
 .saleIntakeProgress b { color: var(--faint); font-family: var(--font-mono), monospace; font-size: .7rem; }
@@ -308,6 +308,25 @@ tbody tr:hover { background: var(--surface-muted); }
 .salePlanChoice input { width: auto; min-height: auto; accent-color: var(--primary); }
 .saleEmiFields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 13px; }
 .saleEmiFields label { display: grid; gap: 5px; }
+.saleCheckboxGroup { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-muted); }
+.saleCheckboxGroup legend { width: 100%; padding: 0 2px; color: var(--text); font-size: .84rem; font-weight: 700; }
+.saleCheckboxGroup label { display: inline-flex; align-items: center; width: auto; gap: 6px; min-height: 34px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-size: .8rem; font-weight: 600; }
+.saleCheckboxGroup input { width: auto; min-height: auto; accent-color: var(--primary); }
+.queueReadiness { margin-top: 8px; color: var(--muted); font-size: .78rem; }
+.queueReadiness summary { cursor: pointer; color: var(--primary); font-weight: 700; }
+.queueReadiness ul { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 17px; }
+.queueReadiness li { line-height: 1.35; }
+.onboardingModal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; overflow: auto; background: var(--scrim); }
+.onboardingDialog { position: relative; width: min(1120px, 100%); max-height: calc(100svh - 48px); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 26px; background: var(--surface); box-shadow: var(--shadow-float); }
+.onboardingDialog header { padding-right: 40px; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+.onboardingDialog header h2 { margin: 4px 0; }
+.onboardingClose { position: absolute; top: 16px; right: 16px; width: 36px; min-height: 36px; padding: 0; border-radius: 50%; }
+.onboardingDialogGrid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(320px, 1.1fr); gap: 24px; padding-top: 22px; }
+.onboardingFacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 12px 0 22px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.onboardingFacts div { padding: 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.onboardingFacts dt { color: var(--faint); font-size: .72rem; font-weight: 750; text-transform: uppercase; }.onboardingFacts dd { margin: 5px 0 0; font-weight: 650; }
+.onboardingAnswers { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }.onboardingAnswers li { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }.onboardingAnswers span { color: var(--muted); }
+.onboardingCallForm { display: grid; gap: 13px; }.onboardingCallForm label { display: grid; gap: 6px; color: var(--text); font-size: .84rem; font-weight: 700; }.onboardingCallForm fieldset { display: grid; gap: 9px; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); }.onboardingCallForm fieldset label { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; }.onboardingCallForm fieldset input { width: auto; min-height: auto; margin-top: 2px; accent-color: var(--primary); }
 .saleHandoverSummary { position: sticky; top: 82px; align-self: start; border-left: 1px solid var(--line); padding: 20px; background: var(--surface-muted); }
 .saleHandoverSummary > div > span { display: block; color: var(--faint); font-size: .74rem; font-weight: 750; }
 .saleHandoverSummary h2 { margin: 5px 0 0; font-size: 1.12rem; }
@@ -1280,8 +1299,8 @@ tbody tr:hover { background: var(--surface-muted); }
   .salesIntakeHeader { gap: 14px; }
   .saleFormSection, .saleHandoverSummary { padding: 16px; }
   .saleIntakeProgress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .saleIntakeProgress span:nth-child(2) { border-right: 0; }
-  .saleIntakeProgress span:nth-child(-n + 2) { border-bottom: 1px solid var(--line); }
+  .saleIntakeProgress span:nth-child(even) { border-right: 0; }
+  .saleIntakeProgress span:nth-child(-n + 4) { border-bottom: 1px solid var(--line); }
   .saleFormGrid { grid-template-columns: 1fr; }
   .saleFormWide { grid-column: auto; }
   .salePlanChoice { grid-template-columns: 1fr; }

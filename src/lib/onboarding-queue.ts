@@ -4,6 +4,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { listUsers, type LocalUser } from "@/lib/auth";
 import { database } from "@/lib/database";
 import { createTicket, parseSale, readTickets, selectOperationsOwner, type Ticket } from "@/lib/tickets";
+import { canCreateOnboardingTicket } from "@/lib/onboarding-queue-rules";
+
+export { canCreateOnboardingTicket } from "@/lib/onboarding-queue-rules";
 
 export type OnboardingQueueStatus = "draft" | "ready" | "in_progress" | "converted" | "withdrawn" | "unreachable";
 export type OnboardingCallStatus = "not_started" | "pending" | "completed" | "unreachable";
@@ -19,11 +22,6 @@ async function writeLocal(rows: OnboardingQueueRecord[]) { await mkdir(`${proces
 function decode(row: { id: unknown; status: unknown; assigned_ops_email: unknown; created_at: unknown; updated_at: unknown; created_by: unknown; payload: unknown; ticket_id: unknown }): OnboardingQueueRecord {
   const payload = (typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload) as Omit<OnboardingQueueRecord, "id" | "status" | "assignedOpsEmail" | "createdAt" | "updatedAt" | "createdBy" | "ticketId">;
   return { id: String(row.id), status: row.status as OnboardingQueueStatus, assignedOpsEmail: row.assigned_ops_email ? String(row.assigned_ops_email) : undefined, createdAt: String(row.created_at), updatedAt: String(row.updated_at), createdBy: String(row.created_by), ticketId: row.ticket_id ? String(row.ticket_id) : undefined, ...payload, onboarding: { ...blankCall(), ...(payload.onboarding ?? {}), activities: payload.onboarding?.activities ?? [] } };
-}
-
-export function canCreateOnboardingTicket(record: Pick<OnboardingQueueRecord, "status" | "onboarding" | "ticketId">) {
-  const { onboarding } = record;
-  return !record.ticketId && record.status === "in_progress" && onboarding.status === "completed" && Object.values(onboarding.checks).every(Boolean);
 }
 
 function assertAgentAccess(record: OnboardingQueueRecord, actor: LocalUser) {
@@ -44,7 +42,6 @@ function questionnaire(input: Record<string, unknown>) { const result: Record<st
 export async function saveOnboardingCall(id: string, onboarding: OnboardingCall, actor: LocalUser) {
   const rows = await listOnboardingQueue(); const record = rows.find((item) => item.id === id); if (!record) throw new Error("Onboarding record not found."); assertAgentAccess(record, actor);
   if (onboarding.status === "pending" && !onboarding.followUpOn) throw new Error("Set a follow-up date when the onboarding call is pending.");
-  if (onboarding.status === "completed" && !onboarding.notes.trim()) throw new Error("Record call notes before marking onboarding complete.");
   const status: OnboardingQueueStatus = onboarding.status === "unreachable" ? "unreachable" : "in_progress";
   const activity = onboarding.status === "not_started" ? [] : [{ id: randomBytes(5).toString("hex"), status: onboarding.status, attemptedAt: onboarding.calledAt || new Date().toISOString(), actor: actor.email, notes: onboarding.notes, followUpOn: onboarding.followUpOn }];
   const updated = { ...record, status, onboarding: { ...onboarding, activities: [...record.onboarding.activities, ...activity] }, updatedAt: new Date().toISOString() };

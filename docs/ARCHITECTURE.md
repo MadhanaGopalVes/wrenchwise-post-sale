@@ -21,6 +21,7 @@ Browser
 
 ## Responsibilities
 
+- Header notifications show a bell and unread count. The alert list opens only when the user clicks the bell; page loads and incoming alerts never automatically open a popup over the workspace. Learner links and dismissal remain available inside the list.
 - PostgreSQL stores the operational truth and enforces uniqueness and financial integrity.
 - Sales Intake creates the single learner handover record: learner identity, programme or approved bundle, agreed fee, Sales Initial Payment, any remaining contractual EMI plan, and delivery context. Its handover preview is a browser-only reflection of form inputs; server validation remains the source of truth before the Operations ticket is created.
 - Sales Intake now persists an Onboarding Queue record before ticket creation. It captures all five selected-programme readiness questions (ten for the approved AIML + Generative AI bundle) as non-blocking context, assigns the least-loaded active Operations Associate, and lets that Agent start onboarding then convert the record into one live learner ticket. Sales selects only Initial Payment, EMI tenure, and first EMI month; the server calculates the contractual monthly EMI from the remaining agreement, with the final installment absorbing paise rounding. Conversion preserves the assigned Agent as sole Operations owner and copies the readable readiness snapshot into the ticket's Sales handover notes.

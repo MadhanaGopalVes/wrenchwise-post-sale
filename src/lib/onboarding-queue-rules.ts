@@ -11,3 +11,13 @@ export function canCreateOnboardingTicket(record: OnboardingTicketEligibility) {
     && record.onboarding.status === "completed"
     && Object.values(record.onboarding.checks).every(Boolean);
 }
+
+/** Converted records are history, never active work in the pre-ticket queue. */
+export function isActiveOnboardingHandover(record: Pick<OnboardingTicketEligibility, "status">) {
+  return record.status !== "converted";
+}
+
+/** A saved ticket link takes priority over another conversion attempt. */
+export function shouldResolveOnboardingTicket(record: OnboardingTicketEligibility) {
+  return Boolean(record.ticketId) || canCreateOnboardingTicket(record);
+}

@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 
 import { readSession } from "@/lib/auth";
-import { createHistoricReviewTicket, createManualHistoricReviewRecord, discardHistoricReviewRecord, listHistoricReviewRecords, saveHistoricReviewRecord, stageHistoricWorkbook, updateCreatedHistoricLearner, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
+import { createHistoricReviewTicket, createManualHistoricReviewRecord, createReadyHistoricReviewTickets, discardHistoricReviewRecord, listHistoricReviewRecords, saveHistoricReviewRecord, stageHistoricWorkbook, updateCreatedHistoricLearner, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
+import { archiveApprovedTestTickets } from "@/lib/tickets";
 
 export const runtime = "nodejs";
 const permitted = ["admin", "ops_manager"];
@@ -36,7 +37,11 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
   try {
-    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; updateCreated?: boolean };
+    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; createReady?: boolean; updateCreated?: boolean };
+    if (body.createReady) {
+      const result = await createReadyHistoricReviewTickets(user.email);
+      return Response.json({ ...result, records: await listHistoricReviewRecords() });
+    }
     if (body.create && body.id && body.draft) {
       await saveHistoricReviewRecord(body.id, body.draft, "ready", user.email);
       return Response.json({ ticketId: await createHistoricReviewTicket(body.id, user.email), records: await listHistoricReviewRecords() });
@@ -51,7 +56,8 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
   try {
-    const body = await request.json() as { id?: string };
+    const body = await request.json() as { id?: string; archiveApprovedTests?: boolean };
+    if (body.archiveApprovedTests) return Response.json({ archivedTicketIds: await archiveApprovedTestTickets(user), records: await listHistoricReviewRecords() });
     if (!body.id) return Response.json({ error: "Choose the staged learner record to delete." }, { status: 400 });
     await discardHistoricReviewRecord(body.id, user.email);
     return Response.json({ records: await listHistoricReviewRecords() });

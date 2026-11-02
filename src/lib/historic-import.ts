@@ -229,12 +229,13 @@ function findRow<T>(items: T[], item: T) { return items.indexOf(item); }
 
 type HistoricSalesOwnerResolution = { currentSalesOwnerEmail: string; historicSalesOwner?: NonNullable<Ticket["historicSalesOwner"]> } | { error: string };
 
-export function resolveHistoricSalesOwner(salesAgentEmail: string, users: Pick<LocalUser, "email" | "fullName" | "role" | "active">[], formerStaff: FormerStaffMember[]): HistoricSalesOwnerResolution {
+export function resolveHistoricSalesOwner(salesAgentEmail: string, users: Pick<LocalUser, "email" | "fullName" | "role" | "active">[], formerStaff: FormerStaffMember[], recoveryOwnerEmail?: string): HistoricSalesOwnerResolution {
   const email = salesAgentEmail.trim().toLowerCase();
   const activeSalesOwner = users.find((user) => user.email.toLowerCase() === email && user.active && ["sales_manager", "sales_associate", "sales"].includes(user.role));
   if (activeSalesOwner) return { currentSalesOwnerEmail: activeSalesOwner.email };
   const formerSalesOwner = formerStaff.find((person) => person.email.toLowerCase() === email);
-  const salesRecoveryOwner = users.find((user) => user.active && user.role === "sales_manager");
+  const salesRecoveryOwner = users.find((user) => user.active && user.role === "sales_manager")
+    ?? users.find((user) => user.active && user.email.toLowerCase() === recoveryOwnerEmail?.toLowerCase());
   if (formerSalesOwner && salesRecoveryOwner) return { currentSalesOwnerEmail: salesRecoveryOwner.email, historicSalesOwner: { fullName: formerSalesOwner.fullName, email: formerSalesOwner.email, role: "former_sales" as const, departedAt: formerSalesOwner.departedAt } };
   if (formerSalesOwner) return { error: "An active Sales Manager is required as the recovery owner for a former Sales member." };
   if (salesRecoveryOwner) return { currentSalesOwnerEmail: salesRecoveryOwner.email, historicSalesOwner: { fullName: "Historic Sales owner", email, role: "historic_sales" as const } };
@@ -274,7 +275,7 @@ export async function importHistoricData(parsed: HistoricImport, filename: strin
       const programKey = historicProgramKey(learner.programme);
       const program = getProgram(programKey);
       const batch = batchByKey.get(`${programKey}|${learner.batchName.toLowerCase()}`) as Batch;
-      const salesOwner = resolveHistoricSalesOwner(learner.salesAgentEmail, users, formerStaff);
+      const salesOwner = resolveHistoricSalesOwner(learner.salesAgentEmail, users, formerStaff, actorEmail);
       if ("error" in salesOwner) throw new Error(`Cannot import ${learner.studentId}: ${salesOwner.error}`);
       const ticket: Ticket = {
         id, reference: `WW-HIST-${learner.studentId}`, studentId: learner.studentId, status: ticketStatusFor(learner), createdAt: `${learner.saleDate}T00:00:00.000Z`, createdBy: actorEmail,

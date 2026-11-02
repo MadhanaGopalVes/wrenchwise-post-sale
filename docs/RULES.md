@@ -39,12 +39,19 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 9. Ticket status edits are limited to Administrators and the Operations Manager for all tickets, and the Operations Associate for assigned tickets.
 10. Team email identities are immutable. Removing access deactivates login while preserving ticket and activity ownership.
 11. Managers with active direct reports cannot be removed or moved to another role until the reports are reassigned.
-12. Removing an Operations Associate reassigns owned tickets to another active Operations Associate; removal is blocked when no replacement exists.
+12. Removing an Operations Associate reassigns owned tickets to another active Operations Associate. When none exists, the tickets are explicitly left unassigned for Operations Manager allocation and the change is recorded.
+13. Approved development test learner records are retired from all portal queues, search, reports, and collections views. Their protected audit rows are retained rather than physically deleted.
+
+## Historic learner release
+
+1. A ready Historic Review record creates a permanent learner ticket directly; it never enters the Onboarding Queue.
+2. Historic tickets are created unassigned when no Operations Associates are active.
+3. Removing Sales access preserves the staff member as former Sales context. If no Sales Manager is active, the Administrator or Operations Manager performing the import is used only as the technical recovery owner; the original Sales identity remains recorded as historic context.
 
 ## Batches
 
 1. Administrators and Operations Managers create, edit, map, synchronize courses, or archive batches. Operations Associates can view batches but cannot modify the catalogue.
-2. Every batch belongs to one approved program and has Online/Offline and Morning/Evening classifications.
+2. Every batch belongs to one approved program or programme bundle and has Live/Pre-recorded, Online/Offline, and Morning/Evening classifications.
 3. Operations can assign only an active batch belonging to the ticket's program.
 4. Archived batches remain visible on historical onboarding records but cannot receive new learners.
 5. A batch stores its dates, trainer, college, delivery classification, and TrainerCentral course mapping. Its student list is derived from assigned tickets so learner ownership is not duplicated.

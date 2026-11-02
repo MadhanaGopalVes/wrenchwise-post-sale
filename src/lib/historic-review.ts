@@ -233,7 +233,9 @@ export async function createHistoricReviewTicket(id: string, actor: string) {
   const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
   const rows = await sql`SELECT id, source_filename, source_row, state, draft, created_at, updated_at, final_ticket_id FROM historic_review_records WHERE id = ${id}`;
   const record = rows[0] ? decode(rows[0] as Parameters<typeof decode>[0]) : undefined; if (!record) throw new Error("Review record not found."); if (record.finalTicketId) return record.finalTicketId;
-  const d = normalizeHistoricReviewDraft(record.draft); if (![d.studentId, d.learnerName, d.email, d.programme, d.batchName, d.saleDate, d.agreedFee, d.originalSalesEmail].every((value) => value.trim())) throw new Error("Complete the learner profile before creating the permanent record.");
+  // Historic records are released directly as permanent learner tickets. There is no
+  // active Operations Associate to own them, so a source workbook owner is never copied.
+  const d = { ...normalizeHistoricReviewDraft(record.draft), operationsOwnerEmail: "" }; if (![d.studentId, d.learnerName, d.email, d.programme, d.batchName, d.saleDate, d.agreedFee, d.originalSalesEmail].every((value) => value.trim())) throw new Error("Complete the learner profile before creating the permanent record.");
   const toPaise = (value: string) => Math.round(Number(value.replace(/[₹,\s]/g, "")) * 100);
   if (!Number.isFinite(toPaise(d.agreedFee)) || toPaise(d.agreedFee) <= 0) throw new Error("Enter a valid agreed fee.");
   const initial = normalizePayment(d.initialPayment, "Initial payment");
@@ -252,4 +254,15 @@ export async function createHistoricReviewTicket(id: string, actor: string) {
   const result = await importHistoricData({ learners: [learner], collections, issues: [] } as HistoricImport, "review-" + record.sourceFilename, actor);
   const ticketId = result.ticketIds[d.studentId]; await sql`UPDATE historic_review_records SET state = 'created', final_ticket_id = ${ticketId}, updated_at = now() WHERE id = ${id}`;
   return ticketId;
+}
+
+/** Creates a bounded batch so the browser can safely resume all reviewed historic learners. */
+export async function createReadyHistoricReviewTickets(actor: string, limit = 20) {
+  const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
+  const safeLimit = Math.max(1, Math.min(25, Math.floor(limit)));
+  const rows = await sql`SELECT id FROM historic_review_records WHERE state = 'ready' AND final_ticket_id IS NULL ORDER BY source_filename, source_row, created_at LIMIT ${safeLimit}`;
+  const ticketIds: string[] = [];
+  for (const row of rows) ticketIds.push(await createHistoricReviewTicket(String(row.id), actor));
+  const remaining = await sql`SELECT count(*)::int AS count FROM historic_review_records WHERE state = 'ready' AND final_ticket_id IS NULL`;
+  return { created: ticketIds.length, ticketIds, remaining: Number(remaining[0]?.count ?? 0) };
 }

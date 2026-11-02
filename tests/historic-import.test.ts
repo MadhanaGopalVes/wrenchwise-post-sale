@@ -39,6 +39,16 @@ test("historic former Sales ownership is retained while current work routes to t
   assert.equal(resolved.historicSalesOwner?.role, "former_sales");
 });
 
+test("historic release can use the active Operations Manager as a technical recovery owner after Sales access is removed", () => {
+  const users = [{ email: "ops-manager@wrench-wise.com", fullName: "Operations Manager", role: "ops_manager" as const, active: true }];
+  const formerStaff = [{ id: "FORMER-1", fullName: "Former Sales", email: "former@example.com", role: "sales" as const, createdAt: "2026-01-01T00:00:00.000Z" }];
+  const resolved = resolveHistoricSalesOwner("former@example.com", users, formerStaff, "ops-manager@wrench-wise.com");
+  assert.ok(!("error" in resolved));
+  if ("error" in resolved) return;
+  assert.equal(resolved.currentSalesOwnerEmail, "ops-manager@wrench-wise.com");
+  assert.equal(resolved.historicSalesOwner?.email, "former@example.com");
+});
+
 test("historic review separates the initial sale payment and normalizes Indian date values", () => {
   const draft = normalizeHistoricReviewDraft({
     saleDate: "02-09-2026", emiStartsOn: "01-Oct-2026",

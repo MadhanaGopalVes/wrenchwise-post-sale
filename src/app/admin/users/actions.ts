@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createInvitation, createUser, deactivateUserAccess, listUsers, readSession, updateUserAccess } from "@/lib/auth";
+import { addFormerSalesStaff } from "@/lib/former-staff";
 import { sendZohoEmail } from "@/lib/zoho";
 import { canManageOperationsMember, isRole } from "@/lib/roles";
 import { reassignOpsTicketsForRemoval } from "@/lib/tickets";
@@ -79,11 +80,14 @@ export async function removeUser(formData: FormData) {
   if (!actor || !["admin", "ops_manager"].includes(actor.role)) redirect("/dashboard");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   try {
+    const member = (await listUsers({ includeInactive: true })).find((user) => user.email === email && user.active);
+    if (!member) throw new Error("This team member no longer has portal access.");
     if (actor.role === "ops_manager") {
       const member = (await listUsers()).find((user) => user.email === email && canManageOperationsMember(actor, user));
       if (!member) throw new Error("You can remove access only for your active Operations Associates.");
     }
     await reassignOpsTicketsForRemoval(email, actor.email);
+    if (["sales_manager", "sales_associate", "sales"].includes(member.role)) await addFormerSalesStaff({ fullName: member.fullName, email: member.email, departedAt: new Date().toISOString().slice(0, 10) });
     await deactivateUserAccess(email);
   } catch (error) {
     redirect(`/admin/users?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to remove access.")}`);

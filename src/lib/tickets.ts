@@ -66,7 +66,18 @@ export type Ticket = {
   communications: TicketCommunication[];
   workItems?: TicketWorkItem[];
   revision?: number;
+  /** Test-only records are removed from every operational projection but retained for append-only audit safety. */
+  archivedAt?: string;
+  archivedReason?: "test_data";
 };
+
+export const approvedTestTicketIds = [
+  "WW-20261016-895B24",
+  "WW-20261102-2A24BD",
+  "WW-20261021-9356F5",
+  "WW-20261021-E46310",
+  "WW-20260923-6D8DBC",
+] as const;
 
 /** The initial payment is an immutable sale-time ledger payment, not an EMI. */
 export function initialPaymentLedgerDetails() {
@@ -123,14 +134,16 @@ export function deduplicateCommunications(communications: TicketCommunication[])
   });
 }
 
-export async function readTickets(): Promise<Ticket[]> {
+export async function readTickets(options?: { includeArchived?: boolean }): Promise<Ticket[]> {
   const sql = database();
   if (sql) {
     const rows = await sql`SELECT payload, revision FROM tickets ORDER BY created_at DESC`;
-    return rows.map((row) => normaliseTicket({ ...(typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload as Ticket), revision: Number(row.revision ?? 0) }));
+    const tickets = rows.map((row) => normaliseTicket({ ...(typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload as Ticket), revision: Number(row.revision ?? 0) }));
+    return options?.includeArchived ? tickets : tickets.filter((ticket) => !ticket.archivedAt);
   }
   try {
-    return (JSON.parse(await readFile(ticketsFile, "utf8")) as Ticket[]).map(normaliseTicket);
+    const tickets = (JSON.parse(await readFile(ticketsFile, "utf8")) as Ticket[]).map(normaliseTicket);
+    return options?.includeArchived ? tickets : tickets.filter((ticket) => !ticket.archivedAt);
   } catch {
     return [];
   }
@@ -147,7 +160,7 @@ export async function saveTicket(ticket: Ticket) {
     await persistOperationsRecords(ticket);
     return;
   }
-  const tickets = await readTickets();
+  const tickets = await readTickets({ includeArchived: true });
   await writeFile(ticketsFile, JSON.stringify(tickets.map((item) => item.id === ticket.id ? ticket : item), null, 2), { mode: 0o600 });
 }
 
@@ -428,6 +441,24 @@ export async function getTicket(id: string) {
   return (await readTickets()).find((item) => item.id === id) ?? null;
 }
 
+/** Retires only the approved development test records from all portal queues and reports. */
+export async function archiveApprovedTestTickets(actor: LocalUser) {
+  if (!['admin', 'ops_manager'].includes(actor.role)) throw new Error("Only the Administrator or Operations Manager can remove approved test records.");
+  const allowed = new Set<string>(approvedTestTicketIds);
+  const tickets = await readTickets({ includeArchived: true });
+  const archived: string[] = [];
+  for (const ticket of tickets) {
+    if (!allowed.has(ticket.id) || ticket.archivedAt) continue;
+    ticket.archivedAt = new Date().toISOString();
+    ticket.archivedReason = "test_data";
+    ticket.opsOwnerEmail = undefined;
+    ticket.activity.push({ id: `test-retired-${randomBytes(5).toString("hex")}`, type: "status", body: "Development test learner retired from all operational queues and reports.", createdAt: ticket.archivedAt, actor: actor.email });
+    await saveTicket(ticket);
+    archived.push(ticket.id);
+  }
+  return archived;
+}
+
 /** A learner is waiting when their latest recorded ticket email has not received an Operations reply. */
 export function isCustomerWaiting(ticket: Ticket) {
   const latest = [...ticket.communications].sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
@@ -440,7 +471,14 @@ export async function reassignOpsTicketsForRemoval(email: string, actor: string)
   const assigned = tickets.filter((ticket) => ticket.opsOwnerEmail === from);
   if (!assigned.length) return;
   const replacement = selectOperationsOwner(tickets.filter((ticket) => ticket.opsOwnerEmail !== from), (await listUsers()).filter((user) => user.role === "ops_associate" && user.email !== from));
-  if (!replacement) throw new Error("Create another Operations Associate before removing this user because tickets are assigned to them.");
+  if (!replacement) {
+    for (const ticket of assigned) {
+      ticket.opsOwnerEmail = undefined;
+      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "assignment", body: "Operations owner access removed; learner left unassigned for Operations Manager allocation.", createdAt: new Date().toISOString(), actor });
+      await saveTicket(ticket);
+    }
+    return;
+  }
   for (const ticket of assigned) {
     ticket.opsOwnerEmail = replacement.email;
     ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "assignment", body: `Reassigned to Operations Associate ${replacement.email}`, createdAt: new Date().toISOString(), actor });

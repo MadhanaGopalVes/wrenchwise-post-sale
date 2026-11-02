@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { canAccessAnalytics, canAccessOperations, canManageOperationsTeam, canSubmitSales, labelForRole, type Role } from "@/lib/roles";
+import { canAccessAnalytics, canAccessCollections, canAccessOperations, canManageOperationsTeam, canSubmitSales, labelForRole, type Role } from "@/lib/roles";
 
 export function PortalIcon({ name }: { name: string }) {
   const paths: Record<string, string> = {
@@ -33,6 +33,7 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
     { href: "/onboarding-queue", title: "Onboarding queue", icon: "tickets", show: canAccessOperations(user.role), group: "Work" },
     { href: "/tickets", title: "Learner queue", icon: "tickets", show: true, group: "Work" },
     { href: "/tickets/inbox", title: "Learner inbox", icon: "inbox", show: canAccessOperations(user.role), group: "Work" },
+    { href: "/collections", title: "Collections worklist", icon: "analytics", show: canAccessCollections(user.role), group: "Work" },
     { href: "/operations/alerts", title: "Attention centre", icon: "alerts", show: canAccessOperations(user.role), group: "Work" },
     { href: "/search", title: "Learner search", icon: "search", show: true, group: "Work" },
     { href: "/analytics", title: "Performance", icon: "analytics", show: canAccessAnalytics(user.role), group: "Work" },

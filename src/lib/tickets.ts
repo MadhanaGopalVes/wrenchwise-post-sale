@@ -304,7 +304,7 @@ export function parseSale(input: Record<string, unknown>) {
   const initialPaymentPaise = rupeesToPaise(input.initialPayment, "Initial payment", false);
   const paymentPlanType = text(input.paymentPlanType, "Payment plan");
   const paymentPlan = paymentPlanType === "emi"
-    ? { kind: "emi" as const, monthlyInstallmentPaise: rupeesToPaise(input.monthlyEmi, "Monthly EMI"), tenureMonths: Number(text(input.emiTenure, "EMI tenure")), startsOn: text(input.emiStartsOn, "EMI start month"), scheduledTotalPaise: 0 }
+    ? { kind: "emi" as const, monthlyInstallmentPaise: 0, tenureMonths: Number(text(input.emiTenure, "EMI tenure")), startsOn: text(input.emiStartsOn, "EMI start month"), scheduledTotalPaise: 0 }
     : paymentPlanType === "full_payment" ? { kind: "full_payment" as const } : undefined;
   if (!paymentPlan) throw new Error("Select Full payment or EMI.");
   if (paymentPlan.kind === "emi") {
@@ -312,7 +312,7 @@ export function parseSale(input: Record<string, unknown>) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentPlan.startsOn)) throw new Error("Select the first EMI month.");
     const remainingPaise = agreedPricePaise - initialPaymentPaise;
     if (remainingPaise <= 0) throw new Error("An EMI plan needs a remaining balance after the initial payment.");
-    if (paymentPlan.monthlyInstallmentPaise * (paymentPlan.tenureMonths - 1) >= remainingPaise) throw new Error("Monthly EMI is too high for the selected tenure. Leave enough for the final EMI.");
+    paymentPlan.monthlyInstallmentPaise = Math.floor(remainingPaise / paymentPlan.tenureMonths);
     paymentPlan.scheduledTotalPaise = remainingPaise;
   } else if (initialPaymentPaise > agreedPricePaise) throw new Error("Initial payment cannot exceed the agreed fee.");
   return {
@@ -356,7 +356,8 @@ export async function createTicket(input: Record<string, unknown>, createdBy: st
   const studentId = `WW-STU-${date.slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
   const activity: TicketActivity[] = [{ id: randomBytes(5).toString("hex"), type: "submitted", body: "Sale submitted", createdAt: date, actor: createdBy }];
   if (opsOwnerEmail) activity.push({ id: randomBytes(5).toString("hex"), type: "assignment", body: `Assigned to Operations Associate ${opsOwnerEmail}`, createdAt: date, actor: createdBy });
-  const ticket: Ticket = { ...sale, id, reference, studentId, status: "new", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", specialInstructions: `${sale.specialInstructions}${readinessSnapshot ? `\n\nSales readiness snapshot: ${JSON.stringify(readinessSnapshot)}` : ""}`, comments: [], activity, communications: [], workItems: [], onboarding: { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" }, trainerCentral: { status: "not_enrolled", batchId: "", courseId: "" } };
+  const readinessNote = readinessSnapshot && Object.keys(readinessSnapshot).length ? Object.entries(readinessSnapshot).map(([question, answer]) => `${question.replace(/^readiness_/, "").replaceAll("_", " ")}: ${Array.isArray(answer) ? answer.join(", ") : answer}`).join("; ") : "";
+  const ticket: Ticket = { ...sale, id, reference, studentId, status: "new", createdAt: date, createdBy, salesOwnerEmail: createdBy, opsOwnerEmail, nextAction: "Validate sale details", specialInstructions: [sale.specialInstructions, readinessNote ? `Sales readiness snapshot: ${readinessNote}` : ""].filter(Boolean).join("\n\n"), comments: [], activity, communications: [], workItems: [], onboarding: { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" }, trainerCentral: { status: "not_enrolled", batchId: "", courseId: "" } };
   const sql = database();
   if (sql) {
     await sql.transaction((tx) => {

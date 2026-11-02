@@ -47,6 +47,7 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 1. A ready Historic Review record creates a permanent learner ticket directly; it never enters the Onboarding Queue.
 2. Historic tickets are created unassigned when no Operations Associates are active.
 3. Removing Sales access preserves the staff member as former Sales context. If no Sales Manager is active, the Administrator or Operations Manager performing the import is used only as the technical recovery owner; the original Sales identity remains recorded as historic context.
+4. Bulk validation promotes only complete Draft historic records to Ready. Invalid records stay Draft with their validation reason and cannot be converted by the bulk release action.
 
 ## Batches
 

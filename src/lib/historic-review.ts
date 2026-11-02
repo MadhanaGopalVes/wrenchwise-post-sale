@@ -5,6 +5,9 @@ import { listBatches } from "./batches.ts";
 import { database } from "./database.ts";
 import { importHistoricData, type HistoricCollection, type HistoricImport, type HistoricLearner } from "./historic-import.ts";
 import { getProgram, resolveProgramKey } from "./programs.ts";
+import { listUsers } from "./auth.ts";
+import { listFormerStaff } from "./former-staff.ts";
+import { resolveHistoricSalesOwner } from "./historic-import.ts";
 import { getTicket, saveTicket } from "./tickets.ts";
 
 export type ReviewPayment = { label: string; dueAmount: string; receivedAmount: string; status: "pending" | "paid" | "part_paid"; paidOn: string; collectionMonth?: string; paymentReference: string; note: string };
@@ -42,6 +45,28 @@ export function normalizeHistoricReviewDraft(value: Partial<ReviewDraft> & { pay
     initialPayment: normalizePayment(value.initialPayment || legacyInitial, "Initial payment"),
     payments: legacyPayments.filter((payment) => payment !== legacyInitial).map((payment) => normalizePayment(payment, "EMI installment")),
   };
+}
+
+/** Shared validation used before a historic record can become a permanent learner ticket. */
+export function historicReviewDraftValidationError(value: ReviewDraft) {
+  const d = normalizeHistoricReviewDraft(value);
+  if (![d.studentId, d.learnerName, d.email, d.programme, d.batchName, d.saleDate, d.agreedFee, d.originalSalesEmail].every((field) => field.trim())) return "Complete the learner profile before creating the permanent record.";
+  if (!/^\S+@\S+\.\S+$/.test(d.email)) return "Enter a valid learner email address.";
+  const toPaise = (amount: string) => Math.round(Number(amount.replace(/[₹,\s]/g, "")) * 100);
+  const agreedFeePaise = toPaise(d.agreedFee);
+  if (!Number.isFinite(agreedFeePaise) || agreedFeePaise <= 0) return "Enter a valid agreed fee.";
+  const initial = normalizePayment(d.initialPayment, "Initial payment");
+  const payments = d.payments.filter((payment) => payment.receivedAmount.trim()).map((payment) => normalizePayment(payment, "EMI installment"));
+  if (initial.receivedAmount.trim() && (!initial.paidOn || !Number.isFinite(toPaise(initial.receivedAmount)) || toPaise(initial.receivedAmount) <= 0)) return "The initial payment needs a date and positive received amount.";
+  if (payments.some((payment) => !payment.paidOn || !Number.isFinite(toPaise(payment.receivedAmount)) || toPaise(payment.receivedAmount) <= 0)) return "Every recorded payment needs a date and positive received amount.";
+  const initialPaymentPaise = initial.receivedAmount.trim() ? toPaise(initial.receivedAmount) : 0;
+  if (initialPaymentPaise > agreedFeePaise || initialPaymentPaise + payments.reduce((total, payment) => total + toPaise(payment.receivedAmount), 0) > agreedFeePaise) return "Initial and historic EMI payments cannot exceed the agreed fee.";
+  if (d.paymentPlan === "EMI") {
+    const monthlyEmiPaise = toPaise(d.monthlyEmi); const tenure = Number(d.emiTenureMonths);
+    if (!Number.isFinite(monthlyEmiPaise) || monthlyEmiPaise <= 0 || !Number.isInteger(tenure) || tenure < 1 || tenure > 120 || !/^\d{4}-\d{2}-\d{2}$/.test(d.emiStartsOn) || monthlyEmiPaise * (tenure - 1) >= agreedFeePaise - initialPaymentPaise) return "Complete a valid EMI amount, tenure, and first EMI month.";
+  }
+  if (d.lifecycle === "Dropped off" && (!d.dropOffReason || !d.dropOffDate)) return "Add the drop-off reason and date for a dropped-off learner.";
+  return undefined;
 }
 function emiInstallmentKey(collectionMonth: string, startsOn: string, tenure: number) {
   const [collectionYear, collectionMonthNumber] = collectionMonth.slice(0, 7).split("-").map(Number);
@@ -236,6 +261,7 @@ export async function createHistoricReviewTicket(id: string, actor: string) {
   // Historic records are released directly as permanent learner tickets. There is no
   // active Operations Associate to own them, so a source workbook owner is never copied.
   const d = { ...normalizeHistoricReviewDraft(record.draft), operationsOwnerEmail: "" }; if (![d.studentId, d.learnerName, d.email, d.programme, d.batchName, d.saleDate, d.agreedFee, d.originalSalesEmail].every((value) => value.trim())) throw new Error("Complete the learner profile before creating the permanent record.");
+  const validationError = historicReviewDraftValidationError(d); if (validationError) throw new Error(validationError);
   const toPaise = (value: string) => Math.round(Number(value.replace(/[₹,\s]/g, "")) * 100);
   if (!Number.isFinite(toPaise(d.agreedFee)) || toPaise(d.agreedFee) <= 0) throw new Error("Enter a valid agreed fee.");
   const initial = normalizePayment(d.initialPayment, "Initial payment");
@@ -254,6 +280,32 @@ export async function createHistoricReviewTicket(id: string, actor: string) {
   const result = await importHistoricData({ learners: [learner], collections, issues: [] } as HistoricImport, "review-" + record.sourceFilename, actor);
   const ticketId = result.ticketIds[d.studentId]; await sql`UPDATE historic_review_records SET state = 'created', final_ticket_id = ${ticketId}, updated_at = now() WHERE id = ${id}`;
   return ticketId;
+}
+
+/** Validates Draft records in resumable batches; only valid records are promoted to Ready. */
+export async function validateDraftHistoricReviewRecords(actor: string, limit = 25) {
+  const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
+  const safeLimit = Math.max(1, Math.min(25, Math.floor(limit)));
+  const rows = await sql`SELECT id, source_filename, source_row, state, draft, created_at, updated_at, final_ticket_id FROM historic_review_records WHERE state = 'draft' AND final_ticket_id IS NULL ORDER BY source_filename, source_row, created_at LIMIT ${safeLimit}`;
+  const [batches, users, formerStaff] = await Promise.all([listBatches(undefined, true), listUsers(), listFormerStaff()]);
+  const issues: Array<{ id: string; learnerName: string; error: string }> = [];
+  let validated = 0;
+  for (const row of rows) {
+    const record = decode(row as Parameters<typeof decode>[0]);
+    const d = normalizeHistoricReviewDraft(record.draft);
+    const programKey = resolveProgramKey(undefined, d.programme);
+    const error = historicReviewDraftValidationError(d)
+      ?? (!getProgram(programKey) ? "Select a WrenchWise programme or bundle." : undefined)
+      ?? (!(batches.some((batch) => batch.programKey === programKey && batch.name.toLowerCase() === d.batchName.trim().toLowerCase())) ? "Select an existing batch that belongs to the selected programme or bundle." : undefined);
+    const salesOwner = error ? undefined : resolveHistoricSalesOwner(d.originalSalesEmail, users, formerStaff, actor);
+    const ownerError = salesOwner && "error" in salesOwner ? salesOwner.error : undefined;
+    if (error || ownerError) { issues.push({ id: record.id, learnerName: d.learnerName || record.id, error: error || ownerError! }); continue; }
+    await sql`UPDATE historic_review_records SET state = 'ready', updated_at = now() WHERE id = ${record.id} AND state = 'draft' AND final_ticket_id IS NULL`;
+    await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${record.id}, 'validated', 'Historic learner passed bulk validation and is ready for permanent ticket creation.', ${actor})`;
+    validated += 1;
+  }
+  const remaining = await sql`SELECT count(*)::int AS count FROM historic_review_records WHERE state = 'draft' AND final_ticket_id IS NULL`;
+  return { validated, issues, remaining: Number(remaining[0]?.count ?? 0) };
 }
 
 /** Creates a bounded batch so the browser can safely resume all reviewed historic learners. */

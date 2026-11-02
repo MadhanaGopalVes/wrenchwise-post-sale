@@ -4,7 +4,7 @@ import test from "node:test";
 import ExcelJS from "exceljs";
 
 import { collectionHeaders, learnerHeaders, parseHistoricWorkbook, resolveHistoricSalesOwner } from "../src/lib/historic-import.ts";
-import { duplicateHistoricRestorationIds, hasSameHistoricEmiPlan, historicPaymentLinks, matchesHistoricPaymentLink, normalizeHistoricReviewDraft } from "../src/lib/historic-review.ts";
+import { duplicateHistoricRestorationIds, hasSameHistoricEmiPlan, historicPaymentLinks, historicReviewDraftValidationError, matchesHistoricPaymentLink, normalizeHistoricReviewDraft } from "../src/lib/historic-review.ts";
 
 async function workbookBuffer() {
   const workbook = new ExcelJS.Workbook();
@@ -63,6 +63,10 @@ test("historic review separates the initial sale payment and normalizes Indian d
   assert.equal(draft.initialPayment.paidOn, "2026-09-02");
   assert.equal(draft.payments.length, 1);
   assert.equal(draft.payments[0].collectionMonth, "2026-10-01");
+});
+
+test("bulk historic validation keeps incomplete records in Draft", () => {
+  assert.match(historicReviewDraftValidationError(normalizeHistoricReviewDraft({ learnerName: "Aarav" })) ?? "", /Complete the learner profile/);
 });
 
 test("historic review links each recorded EMI to its exact monthly installment", () => {

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 
 import { readSession } from "@/lib/auth";
-import { createHistoricReviewTicket, createManualHistoricReviewRecord, createReadyHistoricReviewTickets, discardHistoricReviewRecord, listHistoricReviewRecords, saveHistoricReviewRecord, stageHistoricWorkbook, updateCreatedHistoricLearner, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
+import { createHistoricReviewTicket, createManualHistoricReviewRecord, createReadyHistoricReviewTickets, discardHistoricReviewRecord, listHistoricReviewRecords, saveHistoricReviewRecord, stageHistoricWorkbook, updateCreatedHistoricLearner, validateDraftHistoricReviewRecords, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
 import { archiveApprovedTestTickets } from "@/lib/tickets";
 
 export const runtime = "nodejs";
@@ -37,7 +37,11 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
   try {
-    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; createReady?: boolean; updateCreated?: boolean };
+    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; createReady?: boolean; validateDrafts?: boolean; updateCreated?: boolean };
+    if (body.validateDrafts) {
+      const result = await validateDraftHistoricReviewRecords(user.email);
+      return Response.json({ ...result, records: await listHistoricReviewRecords() });
+    }
     if (body.createReady) {
       const result = await createReadyHistoricReviewTickets(user.email);
       return Response.json({ ...result, records: await listHistoricReviewRecords() });

@@ -11,12 +11,12 @@ import { resolveHistoricSalesOwner } from "./historic-import.ts";
 import { getTicket, saveTicket } from "./tickets.ts";
 
 export type ReviewPayment = { label: string; dueAmount: string; receivedAmount: string; status: "pending" | "paid" | "part_paid"; paidOn: string; collectionMonth?: string; paymentReference: string; note: string };
-export type ReviewDraft = { studentId: string; learnerName: string; email: string; programme: string; batchName: string; saleDate: string; agreedFee: string; paymentPlan: "EMI" | "Full payment"; initialPayment: ReviewPayment; monthlyEmi: string; emiTenureMonths: string; emiStartsOn: string; onboardingStatus: "Not started" | "Pending" | "Onboarded"; onboardingCompletedDate: string; trainerCentralAccess: "Not granted" | "Invited" | "Granted"; lifecycle: "Active" | "Future onboarding" | "Dropped off"; dropOffReason: string; dropOffDate: string; originalSalesEmail: string; operationsOwnerEmail: string; notes: string; payments: ReviewPayment[] };
+export type ReviewDraft = { studentId: string; learnerName: string; email: string; programme: string; batchName: string; saleDate: string; agreedFee: string; paymentPlan: "EMI" | "Full payment"; initialPayment: ReviewPayment; monthlyEmi: string; emiTenureMonths: string; emiStartsOn: string; onboardingStatus: "Not started" | "Pending" | "Onboarded"; onboardingCompletedDate: string; trainerCentralAccess: "Not granted" | "Invited" | "Granted"; lifecycle: "Active" | "Future onboarding" | "Dropped off"; dropOffReason: string; dropOffDate: string; originalSalesEmail: string; operationsOwnerEmail: string; notes: string; payments: ReviewPayment[]; validationIssues: string[] };
 export type ReviewRecord = { id: string; sourceFilename: string; sourceRow: number; state: "draft" | "needs_clarification" | "ready" | "created" | "discarded"; draft: ReviewDraft; createdAt: string; updatedAt: string; finalTicketId?: string };
 
 const blankPayment = (label = "EMI installment"): ReviewPayment => ({ label, dueAmount: "", receivedAmount: "", status: "pending", paidOn: "", collectionMonth: "", paymentReference: "", note: "" });
 export function blankHistoricReviewDraft(): ReviewDraft {
-  return { studentId: "", learnerName: "", email: "", programme: "", batchName: "", saleDate: "", agreedFee: "", paymentPlan: "Full payment", initialPayment: blankPayment("Initial payment"), monthlyEmi: "", emiTenureMonths: "", emiStartsOn: "", onboardingStatus: "Not started", onboardingCompletedDate: "", trainerCentralAccess: "Not granted", lifecycle: "Active", dropOffReason: "", dropOffDate: "", originalSalesEmail: "", operationsOwnerEmail: "", notes: "", payments: [] };
+  return { studentId: "", learnerName: "", email: "", programme: "", batchName: "", saleDate: "", agreedFee: "", paymentPlan: "Full payment", initialPayment: blankPayment("Initial payment"), monthlyEmi: "", emiTenureMonths: "", emiStartsOn: "", onboardingStatus: "Not started", onboardingCompletedDate: "", trainerCentralAccess: "Not granted", lifecycle: "Active", dropOffReason: "", dropOffDate: "", originalSalesEmail: "", operationsOwnerEmail: "", notes: "", payments: [], validationIssues: [] };
 }
 const text = (value: ExcelJS.CellValue | undefined) => value === null || value === undefined ? "" : value instanceof Date ? value.toISOString().slice(0, 10) : typeof value === "object" && "text" in value ? String(value.text ?? "") : String(value).trim();
 const field = (row: ExcelJS.Row, headers: Map<string, number>, name: string) => text(row.getCell(headers.get(name.toLowerCase()) ?? 0).value);
@@ -44,6 +44,7 @@ export function normalizeHistoricReviewDraft(value: Partial<ReviewDraft> & { pay
     saleDate: normalizeHistoricDate(value.saleDate || ""), emiStartsOn: normalizeHistoricDate(value.emiStartsOn || ""), onboardingCompletedDate: normalizeHistoricDate(value.onboardingCompletedDate || ""), dropOffDate: normalizeHistoricDate(value.dropOffDate || ""),
     initialPayment: normalizePayment(value.initialPayment || legacyInitial, "Initial payment"),
     payments: legacyPayments.filter((payment) => payment !== legacyInitial).map((payment) => normalizePayment(payment, "EMI installment")),
+    validationIssues: Array.isArray(value.validationIssues) ? value.validationIssues.map(String).filter(Boolean) : [],
   };
 }
 
@@ -283,10 +284,10 @@ export async function createHistoricReviewTicket(id: string, actor: string) {
 }
 
 /** Validates Draft records in resumable batches; only valid records are promoted to Ready. */
-export async function validateDraftHistoricReviewRecords(actor: string, limit = 25) {
+export async function validateDraftHistoricReviewRecords(actor: string, limit = 25, target: "draft" | "needs_clarification" = "draft") {
   const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
   const safeLimit = Math.max(1, Math.min(25, Math.floor(limit)));
-  const rows = await sql`SELECT id, source_filename, source_row, state, draft, created_at, updated_at, final_ticket_id FROM historic_review_records WHERE state = 'draft' AND final_ticket_id IS NULL ORDER BY source_filename, source_row, created_at LIMIT ${safeLimit}`;
+  const rows = await sql`SELECT id, source_filename, source_row, state, draft, created_at, updated_at, final_ticket_id FROM historic_review_records WHERE state = ${target} AND final_ticket_id IS NULL ORDER BY source_filename, source_row, created_at LIMIT ${safeLimit}`;
   const [batches, users, formerStaff] = await Promise.all([listBatches(undefined, true), listUsers(), listFormerStaff()]);
   const issues: Array<{ id: string; learnerName: string; error: string }> = [];
   let validated = 0;
@@ -299,12 +300,18 @@ export async function validateDraftHistoricReviewRecords(actor: string, limit = 
       ?? (!(batches.some((batch) => batch.programKey === programKey && batch.name.toLowerCase() === d.batchName.trim().toLowerCase())) ? "Select an existing batch that belongs to the selected programme or bundle." : undefined);
     const salesOwner = error ? undefined : resolveHistoricSalesOwner(d.originalSalesEmail, users, formerStaff, actor);
     const ownerError = salesOwner && "error" in salesOwner ? salesOwner.error : undefined;
-    if (error || ownerError) { issues.push({ id: record.id, learnerName: d.learnerName || record.id, error: error || ownerError! }); continue; }
-    await sql`UPDATE historic_review_records SET state = 'ready', updated_at = now() WHERE id = ${record.id} AND state = 'draft' AND final_ticket_id IS NULL`;
+    if (error || ownerError) {
+      const issue = error || ownerError!;
+      issues.push({ id: record.id, learnerName: d.learnerName || record.id, error: issue });
+      await sql`UPDATE historic_review_records SET state = 'needs_clarification', draft = ${JSON.stringify({ ...d, validationIssues: [issue] })}::jsonb, updated_at = now() WHERE id = ${record.id} AND state = ${target} AND final_ticket_id IS NULL`;
+      await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${record.id}, 'validation_needs_clarification', ${`Bulk validation requires correction: ${issue}`}, ${actor})`;
+      continue;
+    }
+    await sql`UPDATE historic_review_records SET state = 'ready', draft = ${JSON.stringify({ ...d, validationIssues: [] })}::jsonb, updated_at = now() WHERE id = ${record.id} AND state = ${target} AND final_ticket_id IS NULL`;
     await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${record.id}, 'validated', 'Historic learner passed bulk validation and is ready for permanent ticket creation.', ${actor})`;
     validated += 1;
   }
-  const remaining = await sql`SELECT count(*)::int AS count FROM historic_review_records WHERE state = 'draft' AND final_ticket_id IS NULL`;
+  const remaining = await sql`SELECT count(*)::int AS count FROM historic_review_records WHERE state = ${target} AND final_ticket_id IS NULL`;
   return { validated, issues, remaining: Number(remaining[0]?.count ?? 0) };
 }
 

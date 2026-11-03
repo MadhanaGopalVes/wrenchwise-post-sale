@@ -69,6 +69,11 @@ test("bulk historic validation keeps incomplete records in Draft", () => {
   assert.match(historicReviewDraftValidationError(normalizeHistoricReviewDraft({ learnerName: "Aarav" })) ?? "", /Complete the learner profile/);
 });
 
+test("historic review retains validation issues for the correction list", () => {
+  const draft = normalizeHistoricReviewDraft({ validationIssues: ["Select an existing batch that belongs to the selected programme or bundle."] });
+  assert.deepEqual(draft.validationIssues, ["Select an existing batch that belongs to the selected programme or bundle."]);
+});
+
 test("historic review links each recorded EMI to its exact monthly installment", () => {
   const draft = normalizeHistoricReviewDraft({ paymentPlan: "EMI", emiStartsOn: "2026-06-01", payments: [
     { label: "Installment", dueAmount: "", receivedAmount: "10000", status: "paid", paidOn: "05-06-2026", collectionMonth: "2026-06-01", paymentReference: "EMI-1", note: "" },

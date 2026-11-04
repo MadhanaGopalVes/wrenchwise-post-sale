@@ -102,6 +102,8 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 5. Incorrect entries are reversed or adjusted with a reason, not deleted.
 6. Refunds, discounts, and reversals use explicit entry types.
 7. Overpayments remain visible.
+8. A historic Pay After Placement (PAP) learner records exactly the confirmed ₹1,000 initial payment while placement is in progress. It has no EMI schedule, current-month target, overdue amount, or collections-worklist entry until a new payment agreement is explicitly recorded.
+9. A historic learner marked Dropped off retains only confirmed initial-payment history. It is excluded from live queues and collection calculations; later financial entries are not imported as part of the historic migration.
 
 Calculations for month `M`:
 

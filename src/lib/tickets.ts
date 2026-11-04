@@ -27,7 +27,7 @@ export function isWorkItemTeamMember(type: TicketWorkItem["type"], role: LocalUs
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string };
-export type TicketPaymentPlan = { kind: "full_payment" | "emi"; monthlyInstallmentPaise?: number; tenureMonths?: number; startsOn?: string; scheduledTotalPaise?: number };
+export type TicketPaymentPlan = { kind: "full_payment" | "emi" | "pay_after_placement"; monthlyInstallmentPaise?: number; tenureMonths?: number; startsOn?: string; scheduledTotalPaise?: number };
 export type SharedInboxItem = { id: string; messageId: string; fromAddress: string; toAddress: string; subject: string; bodyHtml: string; receivedAt: string; hasAttachment: boolean; ticketId?: string; assignedTo?: string; matchStatus: "matched" | "needs_matching" | "ignored"; matchReason: string };
 
 export type Ticket = {
@@ -659,6 +659,8 @@ export function canViewTicket(ticket: Ticket, user: LocalUser) {
 
 /** A learner record is never closed. Queue membership is derived from the next operational action. */
 export function ticketQueue(ticket: Ticket): TicketQueue {
+  // Historic drop-offs remain a permanent audit record, but never create live work.
+  if (ticket.status === "dropped_off") return "monitoring";
   if (isCustomerWaiting(ticket)) return "live";
   if (!ticket.opsOwnerEmail || ticket.status === "new" || ticket.status === "pending_clarity") return "live";
   if (ticket.status === "onboarded" && ticket.trainerCentral.status !== "enrolled") return "live";

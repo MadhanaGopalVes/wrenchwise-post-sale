@@ -56,6 +56,10 @@ function planFromTicket(ticket: Ticket): PlanRow | undefined {
   return { monthlyAmount: plan.monthlyInstallmentPaise!, tenure: plan.tenureMonths!, startsOn: plan.startsOn, scheduledTotal: plan.scheduledTotalPaise ?? ticket.agreedPricePaise - ticket.initialPaymentPaise };
 }
 
+function collectionIsDeferred(ticket: Ticket) {
+  return ticket.status === "dropped_off" || ticket.paymentPlan?.kind === "pay_after_placement";
+}
+
 function isInitialEntry(entry: LedgerRow) {
   return entry.installmentKey === "initial" || (!entry.installmentKey && /initial/i.test(entry.note));
 }
@@ -81,6 +85,7 @@ export function buildCollectionSchedule(ticket: Ticket, plan: PlanRow | undefine
     paymentReferences: entries.filter(isInitialEntry).map((entry) => entry.reference).filter(Boolean) as string[],
     paidOn: entries.filter(isInitialEntry).sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]?.paidOn,
   };
+  if (collectionIsDeferred(ticket)) return initial.amountPaise > 0 ? [initial] : [];
   if (!plan) {
     const remainingAmount = Math.max(0, ticket.agreedPricePaise - ticket.initialPaymentPaise);
     const remainingEntries = entries.filter((entry) => entry.installmentKey === "full-balance" || (!entry.installmentKey && !/initial/i.test(entry.note)));
@@ -107,7 +112,7 @@ export async function getTicketCollections(ticket: Ticket): Promise<TicketCollec
   const sql = database();
   if (!sql) {
     const ledger = includeTicketInitialPayment(ticket, []);
-    return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise: ledger.reduce((total, entry) => total + entry.amount, 0), pendingPaise: Math.max(0, ticket.agreedPricePaise - ledger.reduce((total, entry) => total + entry.amount, 0)), installments: buildCollectionSchedule(ticket, planFromTicket(ticket), ledger), paymentHistory: ledger.map((entry) => ({ installmentKey: entry.installmentKey ?? "", label: paymentLabel(entry), amountPaise: entry.amount, paidOn: entry.paidOn, paymentReference: entry.reference, note: entry.note, source: "sales" as const })), planAvailable: Boolean(planFromTicket(ticket)) };
+    return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise: ledger.reduce((total, entry) => total + entry.amount, 0), pendingPaise: collectionIsDeferred(ticket) ? 0 : Math.max(0, ticket.agreedPricePaise - ledger.reduce((total, entry) => total + entry.amount, 0)), installments: buildCollectionSchedule(ticket, planFromTicket(ticket), ledger), paymentHistory: ledger.map((entry) => ({ installmentKey: entry.installmentKey ?? "", label: paymentLabel(entry), amountPaise: entry.amount, paidOn: entry.paidOn, paymentReference: entry.reference, note: entry.note, source: "sales" as const })), planAvailable: Boolean(planFromTicket(ticket)) };
   }
   const [plans, entries] = await Promise.all([
     sql`SELECT monthly_installment_paise, tenure_months, starts_on, scheduled_total_paise FROM payment_plans WHERE ticket_id = ${ticket.id} AND superseded_at IS NULL ORDER BY version DESC LIMIT 1`,
@@ -116,12 +121,13 @@ export async function getTicketCollections(ticket: Ticket): Promise<TicketCollec
   const plan = plans[0] ? { monthlyAmount: Number(plans[0].monthly_installment_paise), tenure: Number(plans[0].tenure_months), startsOn: plans[0].starts_on ? dateOnly(plans[0].starts_on) : undefined, scheduledTotal: Number(plans[0].scheduled_total_paise ?? Number(plans[0].monthly_installment_paise) * Number(plans[0].tenure_months)) } : planFromTicket(ticket);
   const ledger = includeTicketInitialPayment(ticket, entries.map((entry) => ({ amount: Number(entry.amount_paise), paidOn: dateOnly(entry.paid_on), reference: entry.payment_reference ? String(entry.payment_reference) : undefined, installmentKey: entry.installment_key ? String(entry.installment_key) : undefined, note: String(entry.note ?? "") })));
   const collectedPaise = ledger.reduce((total, entry) => total + entry.amount, 0);
-  return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise, pendingPaise: Math.max(0, ticket.agreedPricePaise - collectedPaise), installments: buildCollectionSchedule(ticket, plan, ledger), paymentHistory: ledger.map((entry) => ({ installmentKey: entry.installmentKey ?? "", label: paymentLabel(entry), amountPaise: entry.amount, paidOn: entry.paidOn, paymentReference: entry.reference, note: entry.note, source: (entry.note === "Confirmed at sale." ? "sales" : "ledger") as "sales" | "ledger" })).sort((left, right) => right.paidOn.localeCompare(left.paidOn)), planAvailable: Boolean(plan) };
+  return { agreedTotalPaise: ticket.agreedPricePaise, collectedPaise, pendingPaise: collectionIsDeferred(ticket) ? 0 : Math.max(0, ticket.agreedPricePaise - collectedPaise), installments: buildCollectionSchedule(ticket, plan, ledger), paymentHistory: ledger.map((entry) => ({ installmentKey: entry.installmentKey ?? "", label: paymentLabel(entry), amountPaise: entry.amount, paidOn: entry.paidOn, paymentReference: entry.reference, note: entry.note, source: (entry.note === "Confirmed at sale." ? "sales" : "ledger") as "sales" | "ledger" })).sort((left, right) => right.paidOn.localeCompare(left.paidOn)), planAvailable: Boolean(plan) };
 }
 
 export async function recordManualCollection(input: { ticket: Ticket; installmentKey: string; amountPaise: number; paidOn: string; paymentReference?: string; paymentMethod?: string; note?: string }, user: LocalUser) {
   if (!["admin", "ops_manager", "ops_associate", "operations"].includes(user.role)) throw new Error("Only Operations can record collections.");
   if (user.role === "ops_associate" && input.ticket.opsOwnerEmail?.toLowerCase() !== user.email.toLowerCase()) throw new Error("You can only record collections for learners assigned to you.");
+  if (collectionIsDeferred(input.ticket)) throw new Error("This learner has no active collection schedule. Record a new agreement only after the payment model changes.");
   const sql = database();
   if (!sql) throw new Error("Manual collections require the Neon database connection.");
   const snapshot = await getTicketCollections(input.ticket);
@@ -145,6 +151,7 @@ export function validateRevisedEmiPlan(input: { monthlyAmountPaise: number; tenu
 export async function reviseEmiPlan(input: { ticket: Ticket; monthlyAmountPaise: number; tenureMonths: number; startsOn: string; note: string }, user: LocalUser) {
   if (!["admin", "ops_manager", "ops_associate", "operations"].includes(user.role)) throw new Error("Only Operations can revise an EMI plan.");
   if (user.role === "ops_associate" && input.ticket.opsOwnerEmail?.toLowerCase() !== user.email.toLowerCase()) throw new Error("You can only revise the EMI plan for learners assigned to you.");
+  if (collectionIsDeferred(input.ticket)) throw new Error("This learner has no active EMI schedule to revise.");
   if (!input.note.trim()) throw new Error("Add a reason for the revised EMI plan.");
   const sql = database();
   if (!sql) throw new Error("EMI plan revision requires the Neon database connection.");

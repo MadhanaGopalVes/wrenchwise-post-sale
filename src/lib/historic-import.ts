@@ -19,7 +19,7 @@ export const collectionHeaders = ["Student ID", "Collection month", "Paid on", "
 export type ImportIssue = { sheet: "Learners" | "Collections"; row: number; field: string; message: string };
 export type HistoricLearner = {
   studentId: string; learnerName: string; email: string; programme: string; batchName: string; salesAgentEmail: string; operationsOwnerEmail: string;
-  saleDate: string; agreedFeePaise: number; paymentPlan: "EMI" | "Full payment"; initialAmountPaise: number; initialPaymentDate?: string; initialPaymentReference?: string; initialPaymentNote?: string; monthlyEmiPaise: number; emiTenureMonths: number; emiStartsOn?: string;
+  saleDate: string; agreedFeePaise: number; paymentPlan: "EMI" | "Full payment" | "Pay after placement"; initialAmountPaise: number; initialPaymentDate?: string; initialPaymentReference?: string; initialPaymentNote?: string; monthlyEmiPaise: number; emiTenureMonths: number; emiStartsOn?: string;
   onboardingStatus: "Not started" | "Pending" | "Onboarded"; onboardingCompletedDate?: string; trainerCentralAccess: "Not granted" | "Invited" | "Granted";
   lifecycle: "Active" | "Future onboarding" | "Dropped off"; dropOffReason?: DropOffReason; dropOffDate?: string; notes: string;
 };
@@ -144,7 +144,7 @@ export async function parseHistoricWorkbook(buffer: Buffer): Promise<HistoricImp
     const saleDate = dateOnly(value(row, learnerColumns, "Sale date"), "Learners", number, "Sale date", issues, true) ?? "";
     const agreedFeePaise = money(value(row, learnerColumns, "Agreed course fee (INR)"), "Learners", number, "Agreed course fee (INR)", issues, true) ?? 0;
     const paymentPlan = value(row, learnerColumns, "Payment plan") as HistoricLearner["paymentPlan"];
-    if (paymentPlan !== "EMI" && paymentPlan !== "Full payment") issues.push({ sheet: "Learners", row: number, field: "Payment plan", message: "Use EMI or Full payment." });
+    if (paymentPlan !== "EMI" && paymentPlan !== "Full payment" && paymentPlan !== "Pay after placement") issues.push({ sheet: "Learners", row: number, field: "Payment plan", message: "Use EMI, Full payment, or Pay after placement." });
     const initialAmountPaise = money(value(row, learnerColumns, "Initial amount paid (INR)"), "Learners", number, "Initial amount paid (INR)", issues, true) ?? 0;
     const monthlyEmiPaise = money(value(row, learnerColumns, "Monthly EMI (INR)"), "Learners", number, "Monthly EMI (INR)", issues, paymentPlan === "EMI") ?? 0;
     const tenureText = value(row, learnerColumns, "EMI tenure (months)");
@@ -164,6 +164,7 @@ export async function parseHistoricWorkbook(buffer: Buffer): Promise<HistoricImp
     if (lifecycle === "Dropped off" && !dropOffReasons.includes(dropOffReason as DropOffReason)) issues.push({ sheet: "Learners", row: number, field: "Drop-off reason", message: "Use an approved drop-off reason from the template." });
     if (lifecycle !== "Dropped off" && (dropOffReason || dropOffDate)) issues.push({ sheet: "Learners", row: number, field: "Drop-off details", message: "Drop-off details are allowed only for Dropped off learners." });
     if (initialAmountPaise > agreedFeePaise) issues.push({ sheet: "Learners", row: number, field: "Initial amount paid (INR)", message: "Initial amount cannot exceed the agreed course fee." });
+    if (paymentPlan === "Pay after placement" && initialAmountPaise !== 100_000) issues.push({ sheet: "Learners", row: number, field: "Initial amount paid (INR)", message: "Pay after placement learners must record the current ₹1,000 initial payment only." });
     learners.push({ studentId, learnerName, email, programme, batchName, salesAgentEmail, operationsOwnerEmail, saleDate, agreedFeePaise, paymentPlan, initialAmountPaise, monthlyEmiPaise, emiTenureMonths, emiStartsOn, onboardingStatus, onboardingCompletedDate, trainerCentralAccess, lifecycle, dropOffReason: dropOffReason || undefined, dropOffDate, notes: value(row, learnerColumns, "Notes") });
   }
 
@@ -218,7 +219,7 @@ export async function validateHistoricImport(buffer: Buffer): Promise<{ parsed: 
     if (collection.amountPaise) paidByStudent.set(collection.studentId, (paidByStudent.get(collection.studentId) ?? 0) + collection.amountPaise);
   }
   for (const learner of parsed.learners) {
-    const paid = learner.initialAmountPaise + (paidByStudent.get(learner.studentId) ?? 0);
+    const paid = learner.initialAmountPaise + (learner.paymentPlan === "Pay after placement" || learner.lifecycle === "Dropped off" ? 0 : (paidByStudent.get(learner.studentId) ?? 0));
     if (paid > learner.agreedFeePaise) issues.push({ sheet: "Learners", row: findRow(parsed.learners, learner) + 4, field: "Collections", message: "Initial amount plus paid collections cannot exceed the agreed course fee." });
   }
   const preview = { valid: issues.length === 0, learnerCount: parsed.learners.length, collectionCount: parsed.collections.length, paidCollectionCount: parsed.collections.filter((collection) => collection.amountPaise).length, pendingCollectionCount: parsed.collections.filter((collection) => collection.status === "Pending").length, issues };
@@ -281,7 +282,7 @@ export async function importHistoricData(parsed: HistoricImport, filename: strin
         id, reference: `WW-HIST-${learner.studentId}`, studentId: learner.studentId, status: ticketStatusFor(learner), createdAt: `${learner.saleDate}T00:00:00.000Z`, createdBy: actorEmail,
         salesOwnerEmail: salesOwner.currentSalesOwnerEmail, historicSalesOwner: salesOwner.historicSalesOwner, opsOwnerEmail: learner.operationsOwnerEmail || undefined, studentName: learner.learnerName, email: learner.email, phone: "Not imported", program: program?.name ?? learner.programme, programKey,
         programFeePaise: program?.feePaise ?? learner.agreedFeePaise, discountPaise: Math.max(0, (program?.feePaise ?? learner.agreedFeePaise) - learner.agreedFeePaise), agreedPricePaise: learner.agreedFeePaise, initialPaymentPaise: learner.initialAmountPaise,
-        paymentId: "", paymentCommitment: learner.paymentPlan === "EMI" ? `EMI ₹${(learner.monthlyEmiPaise / 100).toLocaleString("en-IN")} × ${learner.emiTenureMonths}` : "Full payment", specialInstructions: learner.notes, trainerExpectations: "", batchTiming: "Historic import", prerequisiteConfirmation: "Historic import", nextAction: learner.onboardingStatus === "Onboarded" ? "Historic record imported" : "Continue onboarding",
+        paymentId: "", paymentPlan: learner.paymentPlan === "EMI" ? { kind: "emi", monthlyInstallmentPaise: learner.monthlyEmiPaise, tenureMonths: learner.emiTenureMonths, startsOn: learner.emiStartsOn, scheduledTotalPaise: Math.max(0, learner.agreedFeePaise - learner.initialAmountPaise) } : learner.paymentPlan === "Pay after placement" ? { kind: "pay_after_placement" } : { kind: "full_payment" }, paymentCommitment: learner.lifecycle === "Dropped off" ? "Dropped off · only confirmed initial payment retained" : learner.paymentPlan === "EMI" ? `EMI ₹${(learner.monthlyEmiPaise / 100).toLocaleString("en-IN")} × ${learner.emiTenureMonths}` : learner.paymentPlan === "Pay after placement" ? "Pay after placement · ₹1,000 initial payment recorded; no EMI is due while in progress" : "Full payment", specialInstructions: learner.notes, trainerExpectations: "", batchTiming: "Historic import", prerequisiteConfirmation: "Historic import", nextAction: learner.lifecycle === "Dropped off" ? "Historic drop-off retained" : learner.onboardingStatus === "Onboarded" ? "Historic record imported" : "Continue onboarding",
         onboarding: { callCompleted: learner.onboardingStatus === "Onboarded", callOutcome: "Historic import", followUpAttempts: 0, batchId: batch.id, batchAssignment: batch.name, futureBatch: learner.lifecycle === "Future onboarding", clarityRequired: false, notes: learner.notes, updatedAt: learner.onboardingCompletedDate, updatedBy: actorEmail },
         trainerCentral: { status: learner.trainerCentralAccess === "Granted" ? "enrolled" : learner.trainerCentralAccess === "Invited" ? "invited" : "not_enrolled", batchId: batch.id, courseId: batch.trainerCentralCourseId },
         comments: [], communications: [], activity: [{ id: `import-${importId}`, type: "submitted", body: `Historic learner imported from ${filename}.${salesOwner.historicSalesOwner ? ` Original Sales owner: ${salesOwner.historicSalesOwner.fullName} (former staff); current Sales recovery owner: ${salesOwner.currentSalesOwnerEmail}.` : ""}`, createdAt: importedAt, actor: actorEmail }],
@@ -292,8 +293,12 @@ export async function importHistoricData(parsed: HistoricImport, filename: strin
       if (learner.paymentPlan === "EMI") queries.push(tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, scheduled_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${id}, 1, ${learner.agreedFeePaise}, ${Math.max(0, learner.agreedFeePaise - learner.initialAmountPaise)}, ${learner.monthlyEmiPaise}, ${learner.emiTenureMonths}, ${learner.emiStartsOn || null}, 'historic_import', ${learner.notes}, ${actorEmail})`);
       if (learner.initialAmountPaise > 0) queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${id}, 'initial', ${learner.initialAmountPaise}, ${learner.initialPaymentDate || learner.saleDate}, ${learner.initialPaymentReference || `INITIAL-${learner.studentId}`}, 'Historic import', 'historic_import', ${learner.initialPaymentNote || 'Initial amount imported from historic data.'}, ${actorEmail})`);
     }
+    const learnerByStudentId = new Map(parsed.learners.map((learner) => [learner.studentId, learner]));
     for (const collection of parsed.collections) {
       if (!collection.amountPaise || !collection.paidOn) continue;
+      const learner = learnerByStudentId.get(collection.studentId);
+      // PAP is deferred until placement; a dropped-off learner has only the confirmed initial payment.
+      if (learner?.paymentPlan === "Pay after placement" || learner?.lifecycle === "Dropped off") continue;
       const ticketId = ticketByStudentId.get(collection.studentId);
       if (!ticketId) continue;
       queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticketId}, ${collection.installmentKey || null}, ${collection.amountPaise}, ${collection.paidOn}, ${collection.paymentReference || null}, 'Historic import', 'historic_import', ${collection.notes || `Collection month ${collection.collectionMonth}`}, ${actorEmail})`);

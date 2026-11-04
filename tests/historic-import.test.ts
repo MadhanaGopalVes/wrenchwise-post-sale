@@ -69,6 +69,16 @@ test("bulk historic validation keeps incomplete records in Draft", () => {
   assert.match(historicReviewDraftValidationError(normalizeHistoricReviewDraft({ learnerName: "Aarav" })) ?? "", /Complete the learner profile/);
 });
 
+test("Pay after placement requires only the current ₹1,000 initial payment and no historic EMI rows", () => {
+  const base = {
+    studentId: "WW-2026-PAP", learnerName: "PAP Learner", email: "pap@example.test", programme: "Artificial Intelligence & Machine Learning", batchName: "AIML OCT", saleDate: "2026-09-02", agreedFee: "85000", originalSalesEmail: "sales@example.test", paymentPlan: "Pay after placement" as const,
+    initialPayment: { label: "Initial payment", dueAmount: "", receivedAmount: "1000", status: "paid" as const, paidOn: "2026-09-02", paymentReference: "PAP-1", note: "" },
+  };
+  assert.equal(historicReviewDraftValidationError(normalizeHistoricReviewDraft(base)), undefined);
+  assert.match(historicReviewDraftValidationError(normalizeHistoricReviewDraft({ ...base, initialPayment: { ...base.initialPayment, receivedAmount: "500" } })) ?? "", /₹1,000/);
+  assert.match(historicReviewDraftValidationError(normalizeHistoricReviewDraft({ ...base, payments: [{ label: "EMI installment", dueAmount: "", receivedAmount: "1000", status: "paid", paidOn: "2026-10-05", paymentReference: "", note: "" }] })) ?? "", /retain only the initial payment/);
+});
+
 test("historic review retains validation issues for the correction list", () => {
   const draft = normalizeHistoricReviewDraft({ validationIssues: ["Select an existing batch that belongs to the selected programme or bundle."] });
   assert.deepEqual(draft.validationIssues, ["Select an existing batch that belongs to the selected programme or bundle."]);

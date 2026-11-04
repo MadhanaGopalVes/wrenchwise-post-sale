@@ -47,3 +47,10 @@ test("the final EMI absorbs paise rounding for custom month counts", () => {
   assert.equal(schedule.at(-1)?.baseAmountPaise, 8_571_42);
   assert.equal(schedule.filter((item) => item.key.startsWith("emi-")).reduce((sum, item) => sum + item.baseAmountPaise, 0), 60_000_00);
 });
+
+test("PAP and dropped-off learners do not create collection schedules", () => {
+  const pap = { ...ticket, paymentPlan: { kind: "pay_after_placement" as const } } as Ticket;
+  assert.deepEqual(buildCollectionSchedule(pap, undefined, [] ).map((item) => item.key), ["initial"]);
+  const droppedOff = { ...ticket, status: "dropped_off" as const } as Ticket;
+  assert.deepEqual(buildCollectionSchedule(droppedOff, undefined, []).map((item) => item.key), ["initial"]);
+});

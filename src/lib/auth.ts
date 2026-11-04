@@ -7,6 +7,8 @@ import { database } from "./database.ts";
 const scrypt = promisify(nodeScrypt);
 const authFile = `${process.cwd()}/.data/auth.json`;
 const cookieName = "ww_session";
+export const sessionMaxAgeSeconds = 24 * 60 * 60;
+export const minimumPasswordLength = 12;
 
 export type LocalUser = { email: string; fullName: string; role: "admin" | "sales_manager" | "sales_associate" | "ops_manager" | "ops_associate" | "sales" | "operations" | "management"; managerEmail?: string; zohoConnectedAt?: string; active: boolean };
 type StoredUser = LocalUser & { salt?: string; passwordHash?: string; inviteTokenHash?: string; inviteExpiresAt?: string };
@@ -43,7 +45,7 @@ export async function isConfigured() { return Boolean(await readAuth()); }
 
 export async function setupUser(email: string, password: string) {
   if (await readAuth()) throw new Error("Admin setup is already complete.");
-  if (!isWrenchWiseEmail(email) || password.length < 8) throw new Error("Use a WrenchWise company email and a password of at least 8 characters.");
+  if (!isWrenchWiseEmail(email) || password.length < minimumPasswordLength) throw new Error(`Use a WrenchWise company email and a password of at least ${minimumPasswordLength} characters.`);
   const salt = randomBytes(16);
   const passwordHash = (await scrypt(password, salt, 64)) as Buffer;
   const auth: StoredAuth = {
@@ -72,12 +74,12 @@ export async function verifyCredentials(email: string, password: string) {
 }
 
 export function createSession(auth: { email: string; sessionSecret: string }) {
-  const expires = Math.floor(Date.now() / 1000) + 7 * 86400;
+  const expires = Math.floor(Date.now() / 1000) + sessionMaxAgeSeconds;
   const payload = `${auth.email}|${expires}`;
   return `${payload}|${createHmac("sha256", auth.sessionSecret).update(payload).digest("hex")}`;
 }
 
-type PasswordSetupSession = { email: string; token: string };
+type PasswordSetupSession = { email: string; tokenHash: string };
 
 function signPasswordSetup(payload: string, sessionSecret: string) {
   return createHmac("sha256", sessionSecret).update(payload).digest("hex");
@@ -91,7 +93,9 @@ export async function createPasswordSetupSession(emailInput: string, token: stri
   const tokenHash = createHash("sha256").update(token).digest("hex");
   if (!auth || !user || user.active === false || !user.inviteTokenHash || user.inviteTokenHash !== tokenHash || !user.inviteExpiresAt || new Date(user.inviteExpiresAt) < new Date()) throw new Error("This invitation is invalid or expired.");
   const expires = Math.floor(Date.now() / 1000) + 10 * 60;
-  const payload = `${email}|${token}|${expires}`;
+  // The raw invitation secret is accepted only on the one-time redirect. The
+  // short-lived HttpOnly cookie contains its digest, never the URL secret.
+  const payload = `${email}|${tokenHash}|${expires}`;
   return Buffer.from(`${payload}|${signPasswordSetup(payload, auth.sessionSecret)}`).toString("base64url");
 }
 
@@ -99,15 +103,16 @@ export async function readPasswordSetupSession(value: string | undefined): Promi
   if (!value) return null;
   let decoded: string;
   try { decoded = Buffer.from(value, "base64url").toString("utf8"); } catch { return null; }
-  const [email, token, expiresText, signature] = decoded.split("|");
+  const [email, tokenHash, expiresText, signature] = decoded.split("|");
   const expires = Number(expiresText);
   const auth = await readAuth();
-  if (!auth || !email || !token || !signature || !Number.isFinite(expires) || expires < Date.now() / 1000) return null;
-  const payload = `${email}|${token}|${expires}`;
+  if (!auth || !email || !tokenHash || !signature || !Number.isFinite(expires) || expires < Date.now() / 1000) return null;
+  const payload = `${email}|${tokenHash}|${expires}`;
   const expected = signPasswordSetup(payload, auth.sessionSecret);
   if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
-  try { await createPasswordSetupSession(email, token); } catch { return null; }
-  return { email, token };
+  const user = auth.users.find((candidate) => candidate.email === email);
+  if (!user?.inviteTokenHash || user.inviteTokenHash !== tokenHash || !user.inviteExpiresAt || new Date(user.inviteExpiresAt) < new Date()) return null;
+  return { email, tokenHash };
 }
 
 export async function readSession(value: string | undefined): Promise<LocalUser | null> {
@@ -170,13 +175,12 @@ export async function createUser(input: { email: string; fullName: string; role:
   return { inviteToken, restored: false };
 }
 
-export async function completeInvitation(email: string, token: string, password: string) {
-  if (password.length < 8) throw new Error("Password must be at least 8 characters.");
+export async function completeInvitation(email: string, tokenHash: string, password: string) {
+  if (password.length < minimumPasswordLength) throw new Error(`Password must be at least ${minimumPasswordLength} characters.`);
   if (!isWrenchWiseEmail(email)) throw new Error("This password setup link is valid only for a WrenchWise company email.");
   const auth = await readAuth();
   if (!auth) throw new Error("Complete administrator setup first.");
   const user = auth.users.find((candidate) => candidate.email === email.trim().toLowerCase());
-  const tokenHash = createHash("sha256").update(token).digest("hex");
   if (!user || user.active === false || !user.inviteTokenHash || user.inviteTokenHash !== tokenHash || !user.inviteExpiresAt || new Date(user.inviteExpiresAt) < new Date()) throw new Error("This invitation is invalid or expired.");
   const salt = randomBytes(16);
   const passwordHash = (await scrypt(password, salt, 64)) as Buffer;

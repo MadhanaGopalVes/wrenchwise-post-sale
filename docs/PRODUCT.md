@@ -79,7 +79,7 @@ Provide common partial-match search by student name, email, phone number, Studen
 
 Sales Manager workspace contains Sales intake, queue view, Collections, and Common Search. Sales Associate has Sales intake, queue view, and Common Search. Operations Manager has all Operations modules except Team Access. Operations Associate has Operations, Onboarding, TrainerCentral, and Common Search, without Team Access or Collections. Administrator retains full access.
 
-All authenticated team roles can view tickets and search customers by ticket reference, email, phone, name, or Student ID. Ticket status edits are restricted to Administrators and the Operations Manager for any ticket, and the Operations Associate for tickets assigned to that associate.
+Administrators and managers can view tickets and search customers within their documented workspace scope. Sales and Operations Associates can view and search only learner records assigned to them; the server denies guessed record URLs. Ticket status edits are restricted to Administrators and the Operations Manager for any ticket, and the Operations Associate for tickets assigned to that associate.
 
 ### Analytics
 

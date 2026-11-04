@@ -1,6 +1,8 @@
 import ExcelJS from "exceljs";
+import { cookies } from "next/headers";
 
 import { collectionHeaders, learnerHeaders } from "@/lib/historic-import";
+import { readSession } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -13,6 +15,8 @@ const samples = [
 ];
 
 export async function GET() {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  if (!user || !["admin", "ops_manager"].includes(user.role)) return Response.json({ error: "Operations Manager access is required." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "WrenchWise";
   const readMe = workbook.addWorksheet("Read me", { views: [{ showGridLines: false }] });

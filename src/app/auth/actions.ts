@@ -3,8 +3,8 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { completeInvitation, cookieName, createSession, isConfigured, readPasswordSetupSession, setupUser, verifyCredentials } from "@/lib/auth";
-import { assertLoginAllowed, loginRateLimitKeys, LoginRateLimitError, recordLoginFailure } from "@/lib/login-rate-limit";
+import { completeInvitation, cookieName, createSession, isConfigured, readPasswordSetupSession, sessionMaxAgeSeconds, setupUser, verifyCredentials } from "@/lib/auth";
+import { assertLoginAllowed, clearLoginFailures, loginRateLimitKeys, LoginRateLimitError, recordLoginFailure } from "@/lib/login-rate-limit";
 
 export async function login(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
@@ -17,7 +17,8 @@ export async function login(formData: FormData) {
   catch (error) { redirect(`/login?error=${error instanceof LoginRateLimitError ? "throttled" : "invalid"}`); }
   const auth = await verifyCredentials(email, password);
   if (!auth) { await recordLoginFailure(keys); redirect("/login?error=invalid"); }
-  (await cookies()).set(cookieName, createSession({ ...auth.user, sessionSecret: auth.sessionSecret }), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 7 * 86400 });
+  await clearLoginFailures(keys);
+  (await cookies()).set(cookieName, createSession({ ...auth.user, sessionSecret: auth.sessionSecret }), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: sessionMaxAgeSeconds, priority: "high" });
   redirect("/dashboard");
 }
 
@@ -33,7 +34,7 @@ export async function setPassword(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   if (!invitation) redirect("/set-password?error=This%20setup%20session%20has%20expired.%20Ask%20an%20administrator%20for%20a%20new%20link.");
   if (password !== String(formData.get("confirmPassword") ?? "")) redirect("/set-password?error=Passwords%20do%20not%20match");
-  try { await completeInvitation(invitation.email, invitation.token, password); }
+  try { await completeInvitation(invitation.email, invitation.tokenHash, password); }
   catch (error) { redirect(`/set-password?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to set password.")}`); }
   (await cookies()).delete("ww_password_setup");
   redirect(`/login?success=password&email=${encodeURIComponent(invitation.email)}`);

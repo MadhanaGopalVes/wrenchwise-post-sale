@@ -35,7 +35,7 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 6. Operations Associates have Operations, Program Batches, TrainerCentral, Onboarding, and Common Search access, but no Team Access or Collections access. They view batches and assign/enrol only learners on their assigned tickets.
 7. Management access is read-only by product policy; write actions must be enforced when management features are added.
 
-8. All authenticated team roles may view tickets and use Common Search by ticket reference, email, phone number, name, or Student ID.
+8. Administrators, managers, and legacy Operations users may view tickets and use Common Search by ticket reference, email, phone number, name, or Student ID. Associates may access only records assigned to them; a guessed ticket URL must not reveal another learner's data.
 9. Ticket status edits are limited to Administrators and the Operations Manager for all tickets, and the Operations Associate for assigned tickets.
 10. Team email identities are immutable. Removing access deactivates login while preserving ticket and activity ownership.
 11. Managers with active direct reports cannot be removed or moved to another role until the reports are reassigned.

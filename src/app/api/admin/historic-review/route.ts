@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { readSession } from "@/lib/auth";
 import { createHistoricReviewTicket, createManualHistoricReviewRecord, createReadyHistoricReviewTickets, discardHistoricReviewRecord, listHistoricReviewRecords, saveHistoricReviewRecord, stageHistoricWorkbook, updateCreatedHistoricLearner, validateDraftHistoricReviewRecords, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
 import { archiveApprovedTestTickets } from "@/lib/tickets";
+import { rejectUntrustedMutation } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const permitted = ["admin", "ops_manager"];
@@ -19,6 +20,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const rejected = rejectUntrustedMutation(request); if (rejected) return rejected;
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
   try {
     if (request.headers.get("content-type")?.includes("application/json")) {
@@ -35,6 +37,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const rejected = rejectUntrustedMutation(request); if (rejected) return rejected;
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
   try {
     const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; createReady?: boolean; validateDrafts?: boolean; revalidateNeeds?: boolean; updateCreated?: boolean };
@@ -62,6 +65,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const rejected = rejectUntrustedMutation(request); if (rejected) return rejected;
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
   try {
     const body = await request.json() as { id?: string; archiveApprovedTests?: boolean };

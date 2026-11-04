@@ -1,5 +1,7 @@
 # Changelog
 
+- Hardened portal security boundaries: Operations Associates now receive only their assigned learner records even through direct URLs; historic and attendance templates enforce server-side role checks; cookie-authenticated API mutations reject foreign origins; sessions are reduced to one day; new passwords require twelve characters; invitation setup cookies retain only a signed token digest; authenticated portal responses are non-cacheable; production CSP no longer permits `unsafe-eval`; and the free dependency/secret gate now runs for direct `main` deployments as well as pull requests.
+
 - Collections now preserves the agreed amount for every initial payment and EMI month. A short payment or excess receipt is shown only against the month it was recorded; later EMI cards never change automatically. Any future schedule change requires an explicit, auditable revision.
 
 - Corrected Historic Review drawer sizing: it now uses an explicit viewport-fitting header, independently scrolling learner form, and fixed action footer. Opening a learner resets the form to its first field, so review content no longer disappears into an oversized blank drawer.

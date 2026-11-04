@@ -650,8 +650,9 @@ export async function enrollTicketInTrainerCentral(id: string, user: LocalUser) 
 
 export function canViewTicket(ticket: Ticket, user: LocalUser) {
   if (["admin", "sales_manager", "ops_manager", "operations", "management"].includes(user.role)) return true;
-  // Operations Associates can investigate any learner record, but mutations stay owner-only below.
-  if (user.role === "ops_associate") return true;
+  // Associates work only on learner records assigned to them. This prevents a
+  // guessed ticket URL from exposing another learner's contact and payment data.
+  if (user.role === "ops_associate") return ticket.opsOwnerEmail?.toLowerCase() === user.email.toLowerCase();
   if (user.role === "sales_associate" || user.role === "sales") return ticket.salesOwnerEmail.toLowerCase() === user.email.toLowerCase();
   return false;
 }

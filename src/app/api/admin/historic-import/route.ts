@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 
 import { importHistoricData, validateHistoricImport } from "@/lib/historic-import";
 import { readSession } from "@/lib/auth";
+import { rejectUntrustedMutation } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -11,6 +12,7 @@ const maxWorkbookBytes = 5 * 1024 * 1024;
 function message(error: unknown) { return error instanceof Error ? error.message : "Unable to process this workbook."; }
 
 export async function POST(request: Request) {
+  const rejected = rejectUntrustedMutation(request); if (rejected) return rejected;
   const user = await readSession((await cookies()).get("ww_session")?.value);
   if (!user || !["admin", "ops_manager"].includes(user.role)) return Response.json({ error: "Administrator or Operations Manager access is required." }, { status: 403 });
   try {

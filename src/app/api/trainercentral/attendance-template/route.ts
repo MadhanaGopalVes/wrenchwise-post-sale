@@ -1,8 +1,13 @@
 import ExcelJS from "exceljs";
+import { cookies } from "next/headers";
+
+import { readSession } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
 export async function GET() {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  if (!user || !["admin", "ops_manager", "operations"].includes(user.role)) return Response.json({ error: "Operations Manager access is required." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   const workbook = new ExcelJS.Workbook(); workbook.creator = "WrenchWise";
   const readme = workbook.addWorksheet("Read me");
   readme.addRows([["WrenchWise TrainerCentral attendance import"], [], ["Use one row per learner session. Attendance is not estimated by the portal."], ["Student ID must already exist on a learner ticket."], ["Attendance status: Present, Late, Absent, or Excused. Excused sessions do not lower the percentage."], ["Session date must use YYYY-MM-DD. Duplicate learner/course/session rows are rejected to protect the audit history."]]);

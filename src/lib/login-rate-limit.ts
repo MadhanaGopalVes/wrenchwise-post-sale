@@ -49,6 +49,16 @@ export async function recordLoginFailure(keys: string[], now = Date.now()) {
   for (const keyHash of keys) localFailures.set(keyHash, [...recent(localFailures.get(keyHash) ?? [], now), now]);
 }
 
+/** A successful sign-in clears old failures so an attacker cannot leave a user locked out. */
+export async function clearLoginFailures(keys: string[]) {
+  const sql = database();
+  if (sql) {
+    for (const keyHash of keys) await sql`DELETE FROM login_rate_limit_events WHERE key_hash = ${keyHash}`;
+    return;
+  }
+  for (const keyHash of keys) localFailures.delete(keyHash);
+}
+
 export function resetLocalLoginRateLimitsForTest() {
   localFailures.clear();
 }

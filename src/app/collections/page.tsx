@@ -13,39 +13,72 @@ function varianceLabel(paise: number) {
   return paise < 0 ? `${money(Math.abs(paise))} short` : `${money(paise)} extra`;
 }
 
-export default async function CollectionsPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+type CollectionsSearch = {
+  month?: string;
+  query?: string;
+  programme?: string;
+  status?: string;
+  owner?: string;
+};
+
+function statusLabel(status: string) {
+  return status.replaceAll("_", " ");
+}
+
+export default async function CollectionsPage({ searchParams }: { searchParams: Promise<CollectionsSearch> }) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   if (!user || !canAccessCollections(user.role)) redirect("/dashboard");
 
-  const month = (await searchParams).month ?? new Date().toISOString().slice(0, 7);
+  const filters = await searchParams;
+  const month = filters.month ?? new Date().toISOString().slice(0, 7);
   const tickets = await readTickets();
   const owned = user.role === "ops_associate" ? tickets.filter((ticket) => ticket.opsOwnerEmail?.toLowerCase() === user.email.toLowerCase()) : tickets;
   const snapshots = await Promise.all(owned.map(async (ticket) => ({ ticket, collections: await getTicketCollections(ticket) })));
-  const rows = snapshots.flatMap(({ ticket, collections }) => collections.installments
+  const monthRows = snapshots.flatMap(({ ticket, collections }) => collections.installments
     .filter((installment) => installment.key.startsWith("emi-") && installment.dueOn.startsWith(month))
     .map((installment) => ({ ticket, installment, collections })))
     .sort((a, b) => a.installment.status.localeCompare(b.installment.status) || a.ticket.studentName.localeCompare(b.ticket.studentName));
-  const agreed = rows.reduce((total, row) => total + row.installment.amountPaise, 0);
-  const actual = rows.reduce((total, row) => total + row.installment.receivedPaise, 0);
+  const normalisedQuery = filters.query?.trim().toLowerCase() ?? "";
+  const rows = monthRows.filter(({ ticket, installment }) => {
+    const matchesQuery = !normalisedQuery || [ticket.studentName, ticket.email, ticket.phone, ticket.reference].some((value) => value.toLowerCase().includes(normalisedQuery));
+    return matchesQuery
+      && (!filters.programme || ticket.program === filters.programme)
+      && (!filters.status || installment.status === filters.status)
+      && (!filters.owner || (ticket.opsOwnerEmail ?? "Unassigned") === filters.owner);
+  });
+  const agreed = monthRows.reduce((total, row) => total + row.installment.amountPaise, 0);
+  const actual = monthRows.reduce((total, row) => total + row.installment.receivedPaise, 0);
   const variance = actual - agreed;
   const remainingThisMonth = Math.max(0, agreed - actual);
+  const programmes = [...new Set(monthRows.map(({ ticket }) => ticket.program))].sort();
+  const statuses = [...new Set(monthRows.map(({ installment }) => installment.status))].sort();
+  const owners = [...new Set(monthRows.map(({ ticket }) => ticket.opsOwnerEmail ?? "Unassigned"))].sort();
 
   return <main className="shell queueWorkspace collectionsWorklist">
     <header className="workspaceTitlebar collectionsWorklistHeader">
-      <div><span className="workspaceOverline">Collections worklist</span><h1>EMIs to collect</h1><p>See the contractual target, cash received, and learners who still need a collection action this month.</p></div>
-      <form className="collectionsMonthControl"><label>Collection month<input type="month" name="month" defaultValue={month} /></label><button type="submit">View worklist</button></form>
+      <div><span className="workspaceOverline">Collections worklist</span><h1>EMIs to collect</h1><p>Compare each learner&apos;s fixed EMI with actual receipts, then take the next collection action.</p></div>
+      <form className="collectionsMonthControl"><label>Month<input type="month" name="month" defaultValue={month} /></label><button type="submit">View</button></form>
     </header>
     <section className="collectionsWorklistSummary" aria-label={`Collections summary for ${month}`}>
-      <article className="collectionsMetric"><span>EMI target</span><strong>{money(agreed)}</strong><small>{rows.length} contractual EMI{rows.length === 1 ? "" : "s"} due this month</small></article>
-      <article className="collectionsMetric"><span>Actual received</span><strong className={actual ? "positive" : ""}>{money(actual)}</strong><small>Confirmed receipts recorded this month</small></article>
-      <article className={`collectionsMetric ${variance < 0 ? "collectionsMetricAttention" : ""}`}><span>{variance < 0 ? "Still to collect" : "Monthly result"}</span><strong className={variance < 0 ? "warningText" : "positive"}>{variance < 0 ? money(remainingThisMonth) : varianceLabel(variance)}</strong><small>{variance < 0 ? "Short against the agreed EMI target" : "Actual collection versus agreed EMI target"}</small></article>
+      <article className="collectionsMetric"><span>Agreed this month</span><strong>{money(agreed)}</strong><small>{monthRows.length} contractual EMI{monthRows.length === 1 ? "" : "s"} due</small></article>
+      <article className="collectionsMetric"><span>Actual collected</span><strong className={actual ? "positive" : ""}>{money(actual)}</strong><small>Confirmed ledger receipts this month</small></article>
+      <article className={`collectionsMetric ${variance < 0 ? "collectionsMetricAttention" : ""}`}><span>Monthly difference</span><strong className={variance < 0 ? "warningText" : "positive"}>{variance < 0 ? `${money(remainingThisMonth)} short` : varianceLabel(variance)}</strong><small>Actual collection versus agreed EMI</small></article>
     </section>
     <section className="tablePanel">
-      <div className="tableHeading"><div><span className="sectionLabel">{month}</span><h2>{user.role === "ops_associate" ? "My assigned learner collections" : "Monthly learner collections"}</h2></div><span className="tableCount">{rows.length}</span></div>
-      <div className="tableScroll"><table><thead><tr><th>Learner</th><th>Contact</th><th>Programme / batch</th><th>Agreed EMI</th><th>Actual received</th><th>Difference</th><th>Total EMI balance</th><th>Status</th><th /></tr></thead><tbody>{rows.map(({ ticket, installment, collections }) => {
+      <div className="tableHeading collectionsTableHeading"><div><span className="sectionLabel">{month}</span><h2>{user.role === "ops_associate" ? "My assigned learner collections" : "Monthly learner collections"}</h2><p>Filters change only this worklist; the monthly financial totals above remain contractual.</p></div><span className="tableCount">{rows.length} shown</span></div>
+      <form className="collectionsFilters" role="search">
+        <input type="hidden" name="month" value={month} />
+        <label className="collectionsSearch"><span className="srOnly">Search learner</span><input name="query" type="search" defaultValue={filters.query} placeholder="Search learner, email, phone, or reference" /></label>
+        <label>Programme<select name="programme" defaultValue={filters.programme ?? ""}><option value="">All programmes</option>{programmes.map((programme) => <option key={programme} value={programme}>{programme}</option>)}</select></label>
+        <label>Collection status<select name="status" defaultValue={filters.status ?? ""}><option value="">All statuses</option>{statuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}</select></label>
+        <label>Assigned owner<select name="owner" defaultValue={filters.owner ?? ""}><option value="">All owners</option>{owners.map((owner) => <option key={owner} value={owner}>{owner}</option>)}</select></label>
+        <button type="submit">Apply filters</button>
+      </form>
+      <div className="tableScroll"><table><thead><tr><th>Learner</th><th>Programme &amp; batch</th><th>Assigned owner</th><th>Agreed EMI</th><th>Received this month</th><th>Remaining total balance</th><th>Collection status</th><th>Next action</th></tr></thead><tbody>{rows.map(({ ticket, installment, collections }) => {
         const rowVariance = installment.receivedPaise - installment.amountPaise;
-        return <tr key={`${ticket.id}-${installment.key}`}><td><strong>{ticket.studentName}</strong><small>{ticket.reference}</small></td><td>{ticket.email}<small>{ticket.phone}</small></td><td>{ticket.program}<small>{ticket.onboarding.batchAssignment || "Batch not assigned"}</small></td><td>{money(installment.amountPaise)}</td><td className={installment.receivedPaise ? "positive" : ""}>{money(installment.receivedPaise)}</td><td className={rowVariance ? "collectionVariance" : ""}>{varianceLabel(rowVariance)}</td><td>{money(collections.emiBalancePaise)}</td><td><span className={`statusBadge status-${installment.status}`}>{installment.status}</span></td><td><a className="button secondary" href={`/tickets/${ticket.id}#collections`}>Open collection</a></td></tr>;
-      })}</tbody></table>{!rows.length && <p className="analyticsEmpty">No contractual EMI is due for this month in your assigned learner records.</p>}</div>
+        const action = installment.status === "paid" ? "View collection" : installment.receivedPaise > 0 ? "Continue collection" : "Collect EMI";
+        return <tr key={`${ticket.id}-${installment.key}`}><td><strong>{ticket.studentName}</strong><small>{ticket.email}</small><small>{ticket.reference}</small></td><td><strong>{ticket.program}</strong><small>{ticket.onboarding.batchAssignment || "Batch not assigned"}</small></td><td>{ticket.opsOwnerEmail ?? "Unassigned"}</td><td>{money(installment.amountPaise)}</td><td className={installment.receivedPaise ? "positive" : ""}>{money(installment.receivedPaise)}{rowVariance !== 0 && <small className="collectionVariance">{varianceLabel(rowVariance)}</small>}</td><td>{money(collections.emiBalancePaise)}</td><td><span className={`statusBadge status-${installment.status}`}>{statusLabel(installment.status)}</span></td><td><a className="button secondary" href={`/tickets/${ticket.id}#collections`}>{action}</a></td></tr>;
+      })}</tbody></table>{!rows.length && <p className="analyticsEmpty">No learner matches the selected month and filters.</p>}</div>
     </section>
   </main>;
 }

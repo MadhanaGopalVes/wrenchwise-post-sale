@@ -1,5 +1,9 @@
 # Changelog
 
+- Added a leadership-only Executive Briefing inside Performance. It separates contractual EMI due from recorded receipts, shows the resulting follow-up balance, lists explainable collection, ownership, onboarding, and learning-access exceptions, and exports the current priority learner view. It is read-only and never predicts cash collection or changes any learner/payment record.
+
+- Reworked the Collections Worklist into a clear month-first operations view: non-overlapping contractual/actual/difference KPIs, searchable and filterable learner rows, owner and programme context, total EMI balance, and a direct collection action. Filters change the visible worklist only; contractual monthly totals and the append-only payment ledger remain unchanged.
+
 - Added controlled Razorpay Payment Links for scheduled EMIs. Authorized Operations staff can request the exact outstanding EMI or a documented different amount within the learner’s contractual pending balance, open or cancel an active link, and continue to use the manual ledger. The agreed EMI schedule is never changed by a gateway request or receipt. Only a raw-body HMAC-verified captured-payment webhook can append the idempotent Razorpay receipt to the ledger; browser redirects are not accepted as payment proof.
 
 - Active Razorpay EMI links can now send a learner-specific payment request or reminder through the authorised Operations sender's connected Zoho mailbox. The standard template includes only the learner name, exact requested amount, and hosted link; every send is retained in the existing communication timeline.
@@ -79,6 +83,8 @@
 - Kept agent replies on their own connected Zoho mailbox; no global Zoho Reply-To setting is changed.
 
 ## Unreleased
+
+- Reworked the Administrator Connections page into an Integration Centre. It now presents stored Razorpay, Zoho, TrainerCentral, team-mailbox, and database readiness plus controlled recovery work, without exposing credentials, raw provider error payloads, or triggering provider requests on page load.
 
 - Made EMI tenures genuinely custom across Sales Intake and the learner Collections workspace. Operations can now choose any approved tenure from 1–120 months; the regular EMI is applied through the schedule and the final EMI reconciles the exact remaining paise without changing payment history.
 

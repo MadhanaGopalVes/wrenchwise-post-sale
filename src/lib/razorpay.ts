@@ -17,6 +17,8 @@ export function validateRazorpayLinkAmount(input: { agreedEmiPaise: number; tota
   if (input.amountPaise !== input.agreedEmiPaise && !input.reason?.trim()) throw new Error("Add a reason when the requested Razorpay amount differs from the agreed EMI amount.");
 }
 function providerConfig() { const keyId = process.env.RAZORPAY_KEY_ID; const keySecret = process.env.RAZORPAY_KEY_SECRET; if (!keyId || !keySecret) throw new Error("Razorpay is not configured. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET on the server."); return { keyId, keySecret }; }
+/** Readiness only: this deliberately returns no credential material. */
+export function isRazorpayConfigured() { return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && process.env.RAZORPAY_WEBHOOK_SECRET && database()); }
 function escapeHtml(value: string) { return value.replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character] ?? character); }
 export function paymentLinkEmailTemplate(input: { learnerName: string; installmentKey: string; requestedAmountPaise: number; shortUrl: string; reminder: boolean }) {
   const emiLabel = input.installmentKey.replace("emi-", "EMI ");

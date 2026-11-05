@@ -343,7 +343,9 @@ export async function createHistoricReviewTicket(id: string, actor: string) {
 /** Validates the baseline facts required to release a permanent historic learner ticket. */
 export async function validateDraftHistoricReviewRecords(actor: string, limit = 25, target: "draft" | "needs_clarification" = "draft") {
   const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
-  const safeLimit = Math.max(1, Math.min(25, Math.floor(limit)));
+  // A recheck scans every held row in one bounded request. It must not keep
+  // selecting the same unresolved first page and leave later learners stale.
+  const safeLimit = Math.max(1, Math.min(250, Math.floor(limit)));
   const rows = await sql`SELECT id, source_filename, source_row, state, draft, created_at, updated_at, final_ticket_id FROM historic_review_records WHERE state = ${target} AND final_ticket_id IS NULL ORDER BY source_filename, source_row, created_at LIMIT ${safeLimit}`;
   const issues: Array<{ id: string; learnerName: string; error: string }> = [];
   let validated = 0;

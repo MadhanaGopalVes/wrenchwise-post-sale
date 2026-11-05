@@ -67,6 +67,13 @@ export function HistoricReviewDesk() {
     if (!confirm(`${target === "draft" ? "Validate" : "Revalidate"} all ${targetCount} ${target === "draft" ? "awaiting validation" : "needs correction"} historic records? Valid records become Ready to create tickets; records with errors move to Needs correction.`)) return;
     setBusy(true); setMessage(""); let validated = 0; let remaining = targetCount; const issues: string[] = [];
     try {
+      if (target === "needs") {
+        const response = await fetch("/api/admin/historic-review", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ revalidateNeeds: true, validationLimit: 250 }) });
+        const body = await response.json(); if (!response.ok) throw new Error(body.error || "Unable to recheck historic records.");
+        validated = Number(body.validated ?? 0); remaining = Number(body.remaining ?? 0); issues.push(...(body.issues ?? []).map((issue: { learnerName: string; error: string }) => `${issue.learnerName}: ${issue.error}`)); setRecords(body.records);
+        setMessage(remaining ? `${validated} learners are now ready to create. ${remaining} still need one of the baseline facts; the correction list below explains each one.` : `${validated} learners are now ready to create baseline tickets.`);
+        return;
+      }
       while (remaining > 0) {
         const response = await fetch("/api/admin/historic-review", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(target === "draft" ? { validateDrafts: true } : { revalidateNeeds: true }) });
         const body = await response.json(); if (!response.ok) throw new Error(body.error || "Unable to validate historic records.");

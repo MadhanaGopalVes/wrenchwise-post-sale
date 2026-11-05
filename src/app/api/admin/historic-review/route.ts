@@ -40,13 +40,13 @@ export async function PATCH(request: Request) {
   const rejected = rejectUntrustedMutation(request); if (rejected) return rejected;
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
   try {
-    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; createReady?: boolean; validateDrafts?: boolean; revalidateNeeds?: boolean; updateCreated?: boolean };
+    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; createReady?: boolean; validateDrafts?: boolean; revalidateNeeds?: boolean; validationLimit?: number; updateCreated?: boolean };
     if (body.validateDrafts) {
       const result = await validateDraftHistoricReviewRecords(user.email);
       return Response.json({ ...result, records: await listHistoricReviewRecords() });
     }
     if (body.revalidateNeeds) {
-      const result = await validateDraftHistoricReviewRecords(user.email, 25, "needs_clarification");
+      const result = await validateDraftHistoricReviewRecords(user.email, body.validationLimit ?? 250, "needs_clarification");
       return Response.json({ ...result, records: await listHistoricReviewRecords() });
     }
     if (body.createReady) {

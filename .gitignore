@@ -12,3 +12,5 @@ outputs/
 .codex/
 .graphify/
 supabase/
+
+.vercel

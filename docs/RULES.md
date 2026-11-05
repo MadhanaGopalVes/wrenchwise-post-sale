@@ -104,6 +104,8 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 7. Overpayments remain visible.
 8. A historic Pay After Placement (PAP) learner records exactly the confirmed ₹1,000 initial payment while placement is in progress. It has no EMI schedule, current-month target, overdue amount, or collections-worklist entry until a new payment agreement is explicitly recorded.
 9. A historic learner marked Dropped off retains only confirmed initial-payment history. It is excluded from live queues and collection calculations; later financial entries are not imported as part of the historic migration.
+10. Razorpay may create a hosted Payment Link only for a named active EMI and only from a server-side Operations action. A link may request the exact EMI outstanding amount or a different amount within the learner's total contractual pending balance; the latter requires a reason and never changes the contractual schedule.
+11. A Razorpay browser redirect is not payment proof. Only a signature-verified captured-payment webhook may append a Razorpay receipt to the ledger. Provider payment IDs and the link/installment mapping make retries idempotent; any mismatched payment is held for Operations review.
 
 Calculations for month `M`:
 

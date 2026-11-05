@@ -1,5 +1,9 @@
 # Changelog
 
+- Added controlled Razorpay Payment Links for scheduled EMIs. Authorized Operations staff can request the exact outstanding EMI or a documented different amount within the learner’s contractual pending balance, open or cancel an active link, and continue to use the manual ledger. The agreed EMI schedule is never changed by a gateway request or receipt. Only a raw-body HMAC-verified captured-payment webhook can append the idempotent Razorpay receipt to the ledger; browser redirects are not accepted as payment proof.
+
+- Active Razorpay EMI links can now send a learner-specific payment request or reminder through the authorised Operations sender's connected Zoho mailbox. The standard template includes only the learner name, exact requested amount, and hosted link; every send is retained in the existing communication timeline.
+
 - Hardened portal security boundaries: Operations Associates now receive only their assigned learner records even through direct URLs; historic and attendance templates enforce server-side role checks; cookie-authenticated API mutations reject foreign origins; sessions are reduced to one day; new passwords require twelve characters; invitation setup cookies retain only a signed token digest; authenticated portal responses are non-cacheable; production CSP no longer permits `unsafe-eval`; and the free dependency/secret gate now runs for direct `main` deployments as well as pull requests.
 
 - Collections now preserves the agreed amount for every initial payment and EMI month. A short payment or excess receipt is shown only against the month it was recorded; later EMI cards never change automatically. Any future schedule change requires an explicit, auditable revision.

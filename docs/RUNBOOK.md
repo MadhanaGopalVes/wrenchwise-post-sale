@@ -51,13 +51,17 @@ Administrators use `/admin/users` to invite, edit, or remove access for the sing
 
 ## Program batches
 
-Administrators use `/admin/batches` to create or archive a batch under one of the five approved programs. Operations selects from active batches filtered to the ticket's program inside the onboarding workspace.
+Administrators use `/admin/batches` to create or archive a batch under an approved program or bundle, and explicitly mark it Live or Pre-recorded. Operations selects from active batches filtered to the learner's sold program or bundle inside the onboarding workspace.
 
 Create and publish the course in TrainerCentral first. In `/admin/batches`, click **Sync courses**, then select the published course from the dropdown. The portal copies the assigned TrainerCentral speaker as the batch trainer, or uses the academy default `ComputerScience Webinars` when no separate speaker is returned; manual course IDs and manually typed trainers are not accepted. Reusing a synchronized course across batches is supported. The batch student list is populated from tickets assigned during onboarding.
 
 The shared LMS OAuth grant belongs to the separate TrainerCentral administrator identity, not the Operations Zoho mailbox. Individual Operations users never receive or manage this refresh token.
 
 ## Historic learner data import
+
+The Historic Learner Review Desk also supports **Add one learner**. It opens the same staged review form used for spreadsheet rows: complete the learner, ownership, programme/bundle, batch, payment commitment, and confirmed payment fields, save as needed, then choose **Create learner ticket** only when the record is ready. Created records remain searchable in the desk and can receive later profile corrections; Student ID, sale date, agreed fee, and payment history remain protected so financial history is never overwritten.
+
+Before creation, a duplicate staged row can be removed with **Delete draft** after confirmation. The record disappears from the review list but is marked discarded with an audit event; permanent learner tickets cannot be deleted through this tool. Matching Student IDs or registered emails are flagged as possible duplicates before either record is created.
 
 Only an Administrator can open **Administration → Data import**. Download the approved Excel template from that page, preserve the two sheet names and headers, then replace its mock records. The Student ID is the only link from each Collections row to its Learners row. Put the joining amount once in Learners; put only monthly EMI collections in Collections. Use `DD-MMM-YYYY` for dates and `MMM YYYY` for collection months—times are not captured.
 
@@ -95,6 +99,15 @@ For local OAuth testing, register `http://localhost:3000/api/zoho/callback` on t
 ## Environment
 
 No authentication environment variables are required for local development. Never place a Zoho secret or TrainerCentral secret in a variable beginning with `NEXT_PUBLIC_`.
+
+## Razorpay Payment Links
+
+1. Add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and a long random `RAZORPAY_WEBHOOK_SECRET` as private Vercel environment variables. Never use `NEXT_PUBLIC_` names and never commit them.
+2. Run `npm run migrate:neon` once against production Neon before deploying the application release.
+3. In Razorpay Dashboard, create a webhook for `https://wrenchwise-post-sale.vercel.app/api/razorpay/webhook`, configure `payment_link.paid`, and use the same webhook secret stored in Vercel.
+4. Start in Razorpay test mode. A completed test payment must create exactly one ledger entry against the selected EMI. Re-send the same webhook and confirm no second entry is created before live-mode activation.
+5. An authorised Operations user may send the learner-specific payment-request email or reminder from the active EMI link. It uses the sender's connected Zoho mailbox, inserts the exact requested amount and hosted link, and is recorded in the learner communication timeline. Never send the link through an unconnected mailbox or paste a gateway secret into an email.
+
 
 TrainerCentral enrollment requires `TRAINERCENTRAL_DOMAIN`, `TRAINERCENTRAL_ORG_ID`, `TRAINERCENTRAL_CLIENT_ID`, and `TRAINERCENTRAL_CLIENT_SECRET` in server-side deployment settings. Register `https://wrenchwise-post-sale.vercel.app/api/trainercentral/callback` as the OAuth redirect, run the Neon migration, then use the Administrator's **Connect TrainerCentral** control. `TRAINERCENTRAL_REFRESH_TOKEN` remains an optional emergency fallback; the normal OAuth connection stores it server-side in Neon and never exposes it to the browser.
 

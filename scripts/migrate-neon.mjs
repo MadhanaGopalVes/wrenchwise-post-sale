@@ -204,6 +204,15 @@ await sql`CREATE TABLE IF NOT EXISTS payment_ledger_entries (
 await sql`ALTER TABLE payment_ledger_entries ADD COLUMN IF NOT EXISTS installment_key TEXT`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_payment_reference ON payment_ledger_entries(lower(payment_reference)) WHERE payment_reference IS NOT NULL AND payment_reference <> ''`;
 await sql`CREATE INDEX IF NOT EXISTS payment_ledger_ticket_date ON payment_ledger_entries(ticket_id, paid_on)`;
+await sql`CREATE TABLE IF NOT EXISTS razorpay_payment_links (
+  id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES tickets(id), installment_key TEXT NOT NULL,
+  requested_amount_paise BIGINT NOT NULL CHECK (requested_amount_paise > 0), razorpay_link_id TEXT NOT NULL UNIQUE, short_url TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('created', 'paid', 'partially_paid', 'expired', 'cancelled', 'requires_review', 'failed')),
+  razorpay_payment_id TEXT UNIQUE, paid_amount_paise BIGINT, expires_at TIMESTAMPTZ, paid_at TIMESTAMPTZ, reason TEXT,
+  created_by TEXT REFERENCES users(email), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_active_razorpay_link_per_installment ON razorpay_payment_links(ticket_id, installment_key) WHERE status IN ('created', 'partially_paid')`;
+await sql`CREATE INDEX IF NOT EXISTS razorpay_links_ticket_created ON razorpay_payment_links(ticket_id, created_at DESC)`;
 await sql`CREATE TABLE IF NOT EXISTS historic_imports (
   id TEXT PRIMARY KEY,
   source_filename TEXT NOT NULL,

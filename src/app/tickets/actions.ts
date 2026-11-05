@@ -1,11 +1,13 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { readSession } from "@/lib/auth";
 import { addComment, assignTicket, completeWorkItem, createWorkItem, enrollTicketInTrainerCentral, getTicket, sendCommunication, updateOnboarding, updateTicketStatus, type TicketStatus, type TicketWorkItem } from "@/lib/tickets";
 import { recordManualCollection, reviseEmiPlan } from "@/lib/ticket-collections";
+import { cancelRazorpayPaymentLink, createRazorpayPaymentLink, sendRazorpayPaymentLinkEmail } from "@/lib/razorpay";
 import { hasZohoConnection } from "@/lib/zoho";
 import { refreshLearningSnapshot } from "@/lib/trainercentral-learning";
 
@@ -68,6 +70,49 @@ export async function reviseEmiPlanAction(formData: FormData) {
     redirect(`/tickets/${ticketId}?collectionError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to revise EMI plan.")}`);
   }
   redirect(`/tickets/${ticketId}?collection=plan-revised`);
+}
+
+export async function createRazorpayPaymentLinkAction(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try {
+    const ticket = await getTicket(ticketId);
+    if (!ticket) throw new Error("Ticket not found.");
+    const amount = Number(formData.get("amount") ?? 0);
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter a valid payment-link amount.");
+    await createRazorpayPaymentLink({ ticket, installmentKey: String(formData.get("installmentKey") ?? ""), amountPaise: Math.round(amount * 100), reason: String(formData.get("reason") ?? "") }, user);
+  } catch (error) {
+    redirect(`/tickets/${ticketId}?tab=collections&collectionError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to create the Razorpay payment link.")}`);
+  }
+  redirect(`/tickets/${ticketId}?tab=collections&collection=razorpay-link-created`);
+}
+
+export async function cancelRazorpayPaymentLinkAction(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try {
+    const ticket = await getTicket(ticketId);
+    if (!ticket) throw new Error("Ticket not found.");
+    await cancelRazorpayPaymentLink({ ticket, linkId: String(formData.get("linkId") ?? "") }, user);
+  } catch (error) {
+    redirect(`/tickets/${ticketId}?tab=collections&collectionError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to cancel the Razorpay payment link.")}`);
+  }
+  redirect(`/tickets/${ticketId}?tab=collections&collection=razorpay-link-cancelled`);
+}
+
+export async function sendRazorpayPaymentLinkEmailAction(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try {
+    if (!(await hasZohoConnection(user.email))) throw new Error("Connect your Zoho mailbox before sending a payment-link email.");
+    await sendRazorpayPaymentLinkEmail({ ticketId, linkId: String(formData.get("linkId") ?? ""), reminder: formData.get("reminder") === "on", sendAttemptId: randomBytes(16).toString("hex") }, user);
+  } catch (error) {
+    redirect(`/tickets/${ticketId}?tab=collections&collectionError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to send the payment-link email.")}`);
+  }
+  redirect(`/tickets/${ticketId}?tab=collections&collection=razorpay-link-email-sent`);
 }
 
 export async function sendTicketEmail(formData: FormData) {

@@ -24,7 +24,7 @@ import { isTrainerCentralConfigured } from "@/lib/trainercentral";
 import { getLearningData, learningRisk } from "@/lib/trainercentral-learning";
 import { hasZohoConnection } from "@/lib/zoho";
 
-type TicketPageProps = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; error?: string; comment?: string; status?: string; onboarding?: string; onboardingError?: string; emailError?: string; emailSent?: string; assignment?: string; assignmentError?: string; trainerCentral?: string; trainerCentralError?: string; learning?: string; learningError?: string; collection?: string; collectionError?: string; workItem?: string; workItemError?: string }> };
+type TicketPageProps = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; error?: string; comment?: string; status?: string; historic?: string; historicError?: string; onboarding?: string; onboardingError?: string; emailError?: string; emailSent?: string; assignment?: string; assignmentError?: string; trainerCentral?: string; trainerCentralError?: string; learning?: string; learningError?: string; collection?: string; collectionError?: string; workItem?: string; workItemError?: string }> };
 const validTabs: TicketWorkspaceTab[] = ["overview", "communication", "onboarding", "collections", "trainercentral"];
 
 export default async function TicketPage({ params, searchParams }: TicketPageProps) {

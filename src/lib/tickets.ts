@@ -28,6 +28,7 @@ export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; fo
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string };
 export type TicketPaymentPlan = { kind: "full_payment" | "emi" | "pay_after_placement"; monthlyInstallmentPaise?: number; tenureMonths?: number; startsOn?: string; scheduledTotalPaise?: number };
+export type HistoricMigrationContext = { reviewId: string; sourceBatchName: string; paymentPlan: "EMI" | "Full payment" | "Pay after placement"; monthlyEmiPaise?: number; sourceSaleDate?: string };
 export type SharedInboxItem = { id: string; messageId: string; fromAddress: string; toAddress: string; subject: string; bodyHtml: string; receivedAt: string; hasAttachment: boolean; ticketId?: string; assignedTo?: string; matchStatus: "matched" | "needs_matching" | "ignored"; matchReason: string };
 
 export type Ticket = {
@@ -54,6 +55,8 @@ export type Ticket = {
   paymentId: string;
   paymentCommitment: string;
   paymentPlan?: TicketPaymentPlan;
+  /** Historic source facts are retained so Operations can complete a partial migration safely. */
+  historicMigration?: HistoricMigrationContext;
   specialInstructions: string;
   trainerExpectations: string;
   batchTiming: string;
@@ -586,6 +589,39 @@ export async function updateTicketStatus(id: string, status: TicketStatus, user:
   ticket.nextAction = nextAction[status];
   ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "status", body: `Status changed to ${statusLabels[status]}`, createdAt: now, actor: user.email });
   await saveTicket(ticket);
+}
+
+/** Historic releases may be completed by Operations after the ticket exists; each update is audited. */
+export async function updateHistoricLearnerContact(id: string, input: { studentName: string; email: string; phone: string }, user: LocalUser) {
+  if (!['admin', 'ops_manager', 'ops_associate', 'operations'].includes(user.role)) throw new Error('Only Operations can complete a historic learner record.');
+  const ticket = await getTicket(id);
+  if (!ticket?.historicMigration) throw new Error('This is not a historic learner record.');
+  if (user.role === 'ops_associate' && ticket.opsOwnerEmail?.toLowerCase() !== user.email.toLowerCase()) throw new Error('You can only complete records assigned to you.');
+  const studentName = input.studentName.trim();
+  const email = input.email.trim().toLowerCase();
+  const phone = input.phone.trim();
+  if (!studentName) throw new Error('Enter the learner name.');
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Enter a valid learner email address.');
+  if (phone.replace(/\D/g, '').length < 7) throw new Error('Phone number must contain at least 7 digits.');
+  const changed = ticket.studentName !== studentName || ticket.email !== email || ticket.phone !== phone;
+  if (!changed) return;
+  ticket.studentName = studentName;
+  ticket.email = email;
+  ticket.phone = phone;
+  ticket.activity.push({ id: randomBytes(5).toString('hex'), type: 'status', body: 'Historic learner contact details completed.', createdAt: new Date().toISOString(), actor: user.email });
+  await saveTicket(ticket);
+}
+
+export function historicCompletionNeeds(ticket: Ticket) {
+  const historic = ticket.historicMigration;
+  if (!historic) return [] as Array<{ label: string; action: string; href: string }>;
+  const needs: Array<{ label: string; action: string; href: string }> = [];
+  if (!ticket.phone || ticket.phone === 'Pending confirmation' || ticket.phone === 'Not imported') needs.push({ label: 'Confirm the learner phone number.', action: 'Update contact', href: '#historic-contact' });
+  if (!ticket.onboarding.batchId) needs.push({ label: `Map the historic batch “${historic.sourceBatchName || 'not recorded'}” to an active portal batch.`, action: 'Open onboarding', href: `?tab=onboarding` });
+  if (historic.paymentPlan === 'EMI' && ticket.paymentPlan?.kind !== 'emi') needs.push({ label: `Set the EMI tenure and first EMI month. Monthly EMI captured: ₹${((historic.monthlyEmiPaise ?? 0) / 100).toLocaleString('en-IN')}.`, action: 'Set EMI schedule', href: '?tab=collections' });
+  if (!ticket.onboarding.callCompleted) needs.push({ label: 'Record the onboarding and delivery outcome.', action: 'Open onboarding', href: '?tab=onboarding' });
+  if (ticket.onboarding.batchId && ticket.trainerCentral.status === 'not_enrolled') needs.push({ label: 'Confirm TrainerCentral access after the batch is mapped.', action: 'Open learning access', href: '?tab=trainercentral' });
+  return needs;
 }
 
 export function deriveOnboardingStatus(input: Pick<TicketOnboarding, "callCompleted" | "batchAssignment" | "futureBatch" | "clarityRequired">): TicketStatus {

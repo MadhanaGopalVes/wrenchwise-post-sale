@@ -104,7 +104,7 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 7. Overpayments remain visible.
 8. A historic Pay After Placement (PAP) learner records exactly the confirmed ₹1,000 initial payment while placement is in progress. It has no EMI schedule, current-month target, overdue amount, or collections-worklist entry until a new payment agreement is explicitly recorded.
 9. A historic learner marked Dropped off retains only confirmed initial-payment history. It is excluded from live queues and collection calculations; later financial entries are not imported as part of the historic migration.
-10. Razorpay may create a hosted Payment Link only for a named active EMI and only from a server-side Operations action. A link may request the exact EMI outstanding amount or a different amount within the learner's total contractual pending balance; the latter requires a reason and never changes the contractual schedule.
+10. Razorpay may create a hosted Payment Link only for a named active EMI and only from a server-side Operations action. A link may request the exact agreed EMI amount or a different amount within the learner's total contractual pending balance; the latter requires a reason and never changes the contractual schedule.
 11. A Razorpay browser redirect is not payment proof. Only a signature-verified captured-payment webhook may append a Razorpay receipt to the ledger. Provider payment IDs and the link/installment mapping make retries idempotent; any mismatched payment is held for Operations review.
 
 Calculations for month `M`:
@@ -114,7 +114,10 @@ opening_paid(M) = sum(valid ledger entries before M)
 current_paid(M) = sum(valid ledger entries during M)
 closing_paid(M) = opening_paid(M) + current_paid(M)
 outstanding = agreed_price - total_valid_payments
-monthly_variance(M) = current_paid(M) - expected_amount(M)
+monthly_variance(M) = actual_receipts_recorded_against_M - agreed_emi_amount(M)
+emi_collection_balance = total_agreed_emi_amount - total_emi_receipts
 ```
 
 Negative outstanding is displayed as overpayment rather than forced to zero.
+
+An EMI schedule is contractual. Lower or higher receipts are visible as actual collection and variance; they never roll into, rewrite, or increase a later agreed EMI amount.

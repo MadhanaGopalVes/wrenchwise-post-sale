@@ -4,14 +4,14 @@ import test from "node:test";
 
 import { paymentLinkEmailTemplate, validateRazorpayLinkAmount, verifyRazorpayWebhookSignature } from "../src/lib/razorpay.ts";
 
-test("an exact outstanding EMI can be requested without a reason", () => {
-  assert.doesNotThrow(() => validateRazorpayLinkAmount({ scheduledOutstandingPaise: 10_000_00, totalPendingPaise: 25_000_00, amountPaise: 10_000_00 }));
+test("an exact agreed EMI can be requested without a reason", () => {
+  assert.doesNotThrow(() => validateRazorpayLinkAmount({ agreedEmiPaise: 10_000_00, totalPendingPaise: 25_000_00, amountPaise: 10_000_00 }));
 });
 
 test("a different payment-link amount needs a reason and cannot exceed the contractual balance", () => {
-  assert.throws(() => validateRazorpayLinkAmount({ scheduledOutstandingPaise: 10_000_00, totalPendingPaise: 25_000_00, amountPaise: 5_000_00 }), /reason/i);
-  assert.doesNotThrow(() => validateRazorpayLinkAmount({ scheduledOutstandingPaise: 10_000_00, totalPendingPaise: 25_000_00, amountPaise: 5_000_00, reason: "Learner requested a split payment" }));
-  assert.throws(() => validateRazorpayLinkAmount({ scheduledOutstandingPaise: 10_000_00, totalPendingPaise: 25_000_00, amountPaise: 25_000_01, reason: "Invalid" }), /pending balance/i);
+  assert.throws(() => validateRazorpayLinkAmount({ agreedEmiPaise: 10_000_00, totalPendingPaise: 25_000_00, amountPaise: 5_000_00 }), /reason/i);
+  assert.doesNotThrow(() => validateRazorpayLinkAmount({ agreedEmiPaise: 10_000_00, totalPendingPaise: 25_000_00, amountPaise: 5_000_00, reason: "Learner requested a split payment" }));
+  assert.throws(() => validateRazorpayLinkAmount({ agreedEmiPaise: 10_000_00, totalPendingPaise: 25_000_00, amountPaise: 25_000_01, reason: "Invalid" }), /pending balance/i);
 });
 
 test("only the original raw webhook payload and secret verify", () => {

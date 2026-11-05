@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildCollectionSchedule, dateOnly, includeTicketInitialPayment, validateRevisedEmiPlan } from "../src/lib/ticket-collections.ts";
+import { activeEmiInstallmentKey, buildCollectionSchedule, calculateEmiCollectionPosition, dateOnly, includeTicketInitialPayment, validateRevisedEmiPlan } from "../src/lib/ticket-collections.ts";
 import type { Ticket } from "../src/lib/tickets.ts";
 
 const ticket = { id: "WW-1", createdAt: "2026-04-01T00:00:00.000Z", agreedPricePaise: 65_000_00, initialPaymentPaise: 5_000_00, paymentPlan: { kind: "emi", monthlyInstallmentPaise: 10_000_00, tenureMonths: 6, startsOn: "2026-04-01" } } as Ticket;
@@ -34,6 +34,24 @@ test("EMI payments stay against their agreed month without changing later EMIs",
   ]);
   assert.equal(prepaid.find((item) => item.key === "emi-2")?.variancePaise, 10_000_00);
   assert.equal(prepaid.find((item) => item.key === "emi-3")?.amountPaise, 10_000_00);
+});
+
+test("collection totals compare fixed agreed EMIs with actual receipts without revising the schedule", () => {
+  const schedule = buildCollectionSchedule(ticket, { monthlyAmount: 10_000_00, tenure: 6, startsOn: "2026-04-01", scheduledTotal: 60_000_00 }, [
+    { amount: 9_000_00, paidOn: "2026-04-03", installmentKey: "emi-1", note: "partial" },
+    { amount: 11_000_00, paidOn: "2026-05-03", installmentKey: "emi-2", note: "extra" },
+  ]);
+  const position = calculateEmiCollectionPosition(schedule);
+  assert.equal(schedule.find((item) => item.key === "emi-1")?.amountPaise, 10_000_00);
+  assert.equal(schedule.find((item) => item.key === "emi-2")?.amountPaise, 10_000_00);
+  assert.equal(position.emiAgreedTotalPaise, 60_000_00);
+  assert.equal(position.emiCollectedPaise, 20_000_00);
+  assert.equal(position.emiBalancePaise, 40_000_00);
+});
+
+test("new collection activity uses the current contractual EMI rather than an old shortfall", () => {
+  const schedule = buildCollectionSchedule(ticket, { monthlyAmount: 10_000_00, tenure: 6, startsOn: "2026-04-01", scheduledTotal: 60_000_00 }, []);
+  assert.equal(activeEmiInstallmentKey(schedule), "emi-6");
 });
 
 test("custom-tenure EMI plans calculate the final agreed installment from the plan balance", () => {

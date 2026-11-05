@@ -71,7 +71,7 @@ Only Operations can read email bodies, reply content, and attachment metadata. S
 
 ### Payments and commitments
 
-Record manual ledger entries with amount, date, payment ID, method, month, notes, and author. Compare committed and actual monthly amounts and calculate totals and balances from the ledger.
+Record manual ledger entries with amount, date, payment ID, method, month, notes, and author. The agreed EMI schedule remains contractual; Operations compares each fixed EMI and the learner's total agreed EMI amount with actual receipts, variance, and remaining balance from the ledger without rewriting a later EMI.
 
 ### Visibility
 

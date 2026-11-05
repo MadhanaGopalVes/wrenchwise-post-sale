@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import type { LocalUser } from "./auth.ts";
 import { database } from "./database.ts";
-import { getTicketCollections } from "./ticket-collections.ts";
+import { activeEmiInstallmentKey, getTicketCollections } from "./ticket-collections.ts";
 import { getTicket, saveTicket, sendCommunication, type Ticket } from "./tickets.ts";
 
 export type RazorpayLinkStatus = "created" | "paid" | "partially_paid" | "expired" | "cancelled" | "requires_review" | "failed";
@@ -11,10 +11,10 @@ type RazorpayPaymentLinkResponse = { id?: string; short_url?: string; expire_by?
 
 function same(left: string, right: string) { const a = Buffer.from(left); const b = Buffer.from(right); return a.length === b.length && timingSafeEqual(a, b); }
 export function verifyRazorpayWebhookSignature(secret: string, body: Buffer, signature: string | null) { return Boolean(signature) && same(createHmac("sha256", secret).update(body).digest("hex"), signature!); }
-export function validateRazorpayLinkAmount(input: { scheduledOutstandingPaise: number; totalPendingPaise: number; amountPaise: number; reason?: string }) {
+export function validateRazorpayLinkAmount(input: { agreedEmiPaise: number; totalPendingPaise: number; amountPaise: number; reason?: string }) {
   if (!Number.isSafeInteger(input.amountPaise) || input.amountPaise <= 0) throw new Error("Enter a valid payment-link amount.");
   if (input.amountPaise > input.totalPendingPaise) throw new Error("A payment link cannot exceed the learner's total contractual pending balance.");
-  if (input.amountPaise !== input.scheduledOutstandingPaise && !input.reason?.trim()) throw new Error("Add a reason when the requested Razorpay amount differs from this EMI outstanding amount.");
+  if (input.amountPaise !== input.agreedEmiPaise && !input.reason?.trim()) throw new Error("Add a reason when the requested Razorpay amount differs from the agreed EMI amount.");
 }
 function providerConfig() { const keyId = process.env.RAZORPAY_KEY_ID; const keySecret = process.env.RAZORPAY_KEY_SECRET; if (!keyId || !keySecret) throw new Error("Razorpay is not configured. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET on the server."); return { keyId, keySecret }; }
 function escapeHtml(value: string) { return value.replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character] ?? character); }
@@ -43,8 +43,8 @@ export async function createRazorpayPaymentLink(input: { ticket: Ticket; install
   const sql = database(); if (!sql) throw new Error("Razorpay Payment Links require the Neon database connection.");
   const collections = await getTicketCollections(input.ticket); const installment = collections.installments.find((item) => item.key === input.installmentKey);
   if (!installment) throw new Error("Select a valid scheduled EMI.");
-  const outstanding = Math.max(0, installment.amountPaise - installment.receivedPaise); if (!outstanding) throw new Error("This EMI is already fully received.");
-  validateRazorpayLinkAmount({ scheduledOutstandingPaise: outstanding, totalPendingPaise: collections.pendingPaise, amountPaise: input.amountPaise, reason: input.reason });
+  if (input.installmentKey !== activeEmiInstallmentKey(collections.installments)) throw new Error("Request a Razorpay link only for the current contractual EMI.");
+  validateRazorpayLinkAmount({ agreedEmiPaise: installment.amountPaise, totalPendingPaise: collections.pendingPaise, amountPaise: input.amountPaise, reason: input.reason });
   const existingRows = await sql`SELECT id, ticket_id, installment_key, requested_amount_paise, razorpay_link_id, short_url, status, razorpay_payment_id, paid_amount_paise, expires_at, created_by, created_at, reason FROM razorpay_payment_links WHERE ticket_id = ${input.ticket.id} AND installment_key = ${input.installmentKey} AND status IN ('created', 'partially_paid') ORDER BY created_at DESC LIMIT 1`;
   if (existingRows[0]) { const existing = fromRow(existingRows[0] as Record<string, unknown>); if (existing.requestedAmountPaise === input.amountPaise) return existing; throw new Error("An active Razorpay link already exists for this EMI. Cancel or complete it before requesting a different amount."); }
   const { keyId, keySecret } = providerConfig(); const referenceId = `${input.ticket.reference.slice(0, 22)}-${input.installmentKey}-${randomBytes(3).toString("hex")}`.slice(0, 40);

@@ -8,7 +8,7 @@ import { collectionAttention, dropOffInsights, operationsQuality, type Collectio
 import { getCommandBriefing, matchesCommandFocus, type AnalyticsCommandFocus } from "@/lib/analytics-command";
 import { LearningAnalytics } from "@/app/analytics/LearningAnalytics";
 import { CollectionsCommandCentre } from "@/app/analytics/CollectionsCommandCentre";
-import { ExecutiveBriefing } from "@/app/analytics/ExecutiveBriefing";
+import { OperationsReportingCentre } from "@/app/analytics/OperationsReportingCentre";
 import { LearnerOnboardingIntelligence } from "@/app/analytics/LearnerOnboardingIntelligence";
 
 type Filters = {
@@ -110,8 +110,8 @@ export default function AnalyticsWorkspace({ data }: { data: AnalyticsData }) {
   const selectFunnel = (key: string) => { if (key === "onboarded") update("onboarding", "onboarded"); if (key === "enrolled") update("trainerCentral", "enrolled"); if (key === "started") setFilters((current) => ({ ...current, onboarding: "" })); };
 
   return <div className="analyticsWorkspace">
-    <nav className="analyticsWorkspaceTabs" aria-label="Analytics workspace"><button type="button" className={workspace === "learner" ? "is-active" : ""} aria-pressed={workspace === "learner"} onClick={() => setWorkspace("learner")}>Learner and onboarding</button><button type="button" className={workspace === "collections" ? "is-active" : ""} aria-pressed={workspace === "collections"} onClick={() => setWorkspace("collections")}>Collections command</button><button type="button" className={workspace === "executive" ? "is-active" : ""} aria-pressed={workspace === "executive"} onClick={() => setWorkspace("executive")}>Executive briefing</button></nav>
-    {workspace === "collections" ? <CollectionsCommandCentre data={data.collections} /> : workspace === "executive" ? <ExecutiveBriefing data={data} /> : <>
+    <nav className="analyticsWorkspaceTabs" aria-label="Analytics workspace"><button type="button" className={workspace === "learner" ? "is-active" : ""} aria-pressed={workspace === "learner"} onClick={() => setWorkspace("learner")}>Learner and onboarding</button><button type="button" className={workspace === "collections" ? "is-active" : ""} aria-pressed={workspace === "collections"} onClick={() => setWorkspace("collections")}>Collections command</button><button type="button" className={workspace === "executive" ? "is-active" : ""} aria-pressed={workspace === "executive"} onClick={() => setWorkspace("executive")}>Operations reporting</button></nav>
+    {workspace === "collections" ? <CollectionsCommandCentre data={data.collections} /> : workspace === "executive" ? <OperationsReportingCentre data={data} /> : <>
     <section className="analyticsFilterPanel" aria-label="Report scope">
       <div className="analyticsFilterHeading"><div><h2>Report scope</h2><p>Choose the population first. Every figure and drill-down below uses this same view.</p></div><div className="analyticsFilterActions"><button type="button" className="secondary" onClick={clear}>Reset view</button><button type="button" onClick={() => downloadCsv(records)}>Export CSV</button></div></div>
       <div className="analyticsFilterPrimary">

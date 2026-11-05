@@ -84,6 +84,8 @@
 
 ## Unreleased
 
+- Added the Operations Reporting Centre inside Performance. Administrators and Operations Managers can select a reporting month, export the current priority learner list, compare fixed contractual EMI due with recorded collections over six months, and see onboarding, learning-access, and ownership gaps. It is read-only: it does not predict cash, assign work, send messages, or amend the payment ledger.
+
 - Reworked the Administrator Connections page into an Integration Centre. It now presents stored Razorpay, Zoho, TrainerCentral, team-mailbox, and database readiness plus controlled recovery work, without exposing credentials, raw provider error payloads, or triggering provider requests on page load.
 
 - Made EMI tenures genuinely custom across Sales Intake and the learner Collections workspace. Operations can now choose any approved tenure from 1–120 months; the regular EMI is applied through the schedule and the final EMI reconciles the exact remaining paise without changing payment history.

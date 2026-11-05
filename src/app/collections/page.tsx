@@ -28,16 +28,17 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
   const agreed = rows.reduce((total, row) => total + row.installment.amountPaise, 0);
   const actual = rows.reduce((total, row) => total + row.installment.receivedPaise, 0);
   const variance = actual - agreed;
+  const remainingThisMonth = Math.max(0, agreed - actual);
 
-  return <main className="shell queueWorkspace">
-    <header className="workspaceTitlebar">
-      <div><span className="workspaceOverline">Collections worklist</span><h1>EMIs to collect</h1><p>Agreed EMIs stay fixed. This worklist compares each learner’s agreed amount with actual collection and total remaining EMI balance.</p></div>
-      <form><label>Month<input type="month" name="month" defaultValue={month} /></label><button>View</button></form>
+  return <main className="shell queueWorkspace collectionsWorklist">
+    <header className="workspaceTitlebar collectionsWorklistHeader">
+      <div><span className="workspaceOverline">Collections worklist</span><h1>EMIs to collect</h1><p>See the contractual target, cash received, and learners who still need a collection action this month.</p></div>
+      <form className="collectionsMonthControl"><label>Collection month<input type="month" name="month" defaultValue={month} /></label><button type="submit">View worklist</button></form>
     </header>
-    <section className="queueSavedViews">
-      <div><span>Agreed this month</span><strong>{money(agreed)}</strong><small>{rows.length} contractual EMIs</small></div>
-      <div><span>Actual collected</span><strong>{money(actual)}</strong><small>Recorded against this month</small></div>
-      <div className={variance < 0 ? "active" : ""}><span>Monthly difference</span><strong>{varianceLabel(variance)}</strong><small>Actual collection versus agreed EMIs</small></div>
+    <section className="collectionsWorklistSummary" aria-label={`Collections summary for ${month}`}>
+      <article className="collectionsMetric"><span>EMI target</span><strong>{money(agreed)}</strong><small>{rows.length} contractual EMI{rows.length === 1 ? "" : "s"} due this month</small></article>
+      <article className="collectionsMetric"><span>Actual received</span><strong className={actual ? "positive" : ""}>{money(actual)}</strong><small>Confirmed receipts recorded this month</small></article>
+      <article className={`collectionsMetric ${variance < 0 ? "collectionsMetricAttention" : ""}`}><span>{variance < 0 ? "Still to collect" : "Monthly result"}</span><strong className={variance < 0 ? "warningText" : "positive"}>{variance < 0 ? money(remainingThisMonth) : varianceLabel(variance)}</strong><small>{variance < 0 ? "Short against the agreed EMI target" : "Actual collection versus agreed EMI target"}</small></article>
     </section>
     <section className="tablePanel">
       <div className="tableHeading"><div><span className="sectionLabel">{month}</span><h2>{user.role === "ops_associate" ? "My assigned learner collections" : "Monthly learner collections"}</h2></div><span className="tableCount">{rows.length}</span></div>

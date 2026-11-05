@@ -105,12 +105,12 @@ Payments use an append-only ledger in integer paise. Corrections are explicit ad
 - Students and program enrollments.
 - TrainerCentral integration.
 - Zoho communication.
-- Manual payments, commitments, and monthly calculations.
+- Manual and Razorpay Payment Link collections, commitments, and monthly calculations.
 - Dashboards, reports, exports, and audit history.
 
 ## Excluded scope
 
-- Razorpay or other payment-gateway integration.
+- Full payment-gateway checkout, subscriptions, accounting, invoicing, or taxation. Razorpay Payment Links are limited to controlled EMI collection requests and verified receipt posting.
 - AI parsing or paid AI services.
 - Lead generation or pre-sales CRM.
 - Marketing attribution and campaign automation.

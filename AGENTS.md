@@ -14,7 +14,6 @@ Build only the approved module and keep the application deployable after every s
 
 ## Non-negotiable boundaries
 
-- No Razorpay integration. Payments and payment IDs are entered manually.
 - No AI parsing and no paid AI service.
 - No pre-sales CRM, marketing automation, LMS replacement, accounting system, or generic workflow engine.
 - Use free-tier-compatible services during development and pilot operation.
@@ -46,7 +45,7 @@ Build only the approved module and keep the application deployable after every s
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -72,3 +71,13 @@ Rules:
 - For review impact on changed files, use `graphify review-delta --graph .graphify/graph.json` instead of generic traversal
 - Read `.graphify/GRAPH_REPORT.md` only for broad architecture review or when `query` / `path` / `explain` do not surface enough context
 - After modifying code files in this session, run `npx graphify hook-rebuild` to keep the graph current
+
+## Agent skills
+
+### Issue tracker
+
+Work is tracked in GitHub Issues for `MadhanaGopalVes/wrenchwise-post-sale`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+This is a single-context repository. Read `GLOSSARY.md` and relevant `docs/adr/` decisions before changing domain behavior. See `docs/agents/domain.md`.

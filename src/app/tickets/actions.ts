@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { readSession } from "@/lib/auth";
-import { addComment, assignTicket, completeWorkItem, createWorkItem, enrollTicketInTrainerCentral, getTicket, sendCommunication, updateOnboarding, updateTicketStatus, type TicketStatus, type TicketWorkItem } from "@/lib/tickets";
+import { addComment, assignTicket, completeWorkItem, createWorkItem, enrollTicketInTrainerCentral, getTicket, sendCommunication, updateHistoricLearnerContact, updateOnboarding, updateTicketStatus, type TicketStatus, type TicketWorkItem } from "@/lib/tickets";
 import { recordManualCollection, reviseEmiPlan } from "@/lib/ticket-collections";
 import { cancelRazorpayPaymentLink, createRazorpayPaymentLink, sendRazorpayPaymentLinkEmail } from "@/lib/razorpay";
 import { hasZohoConnection } from "@/lib/zoho";
@@ -150,6 +150,18 @@ export async function updateStatus(formData: FormData) {
     redirect(`/tickets/${ticketId}?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to update status.")}`);
   }
   redirect(`/tickets/${ticketId}?status=updated`);
+}
+
+export async function updateHistoricLearnerContactAction(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try {
+    await updateHistoricLearnerContact(ticketId, { studentName: String(formData.get("studentName") ?? ""), email: String(formData.get("email") ?? ""), phone: String(formData.get("phone") ?? "") }, user);
+  } catch (error) {
+    redirect(`/tickets/${ticketId}?historicError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to update historic learner details.")}`);
+  }
+  redirect(`/tickets/${ticketId}?historic=contact-updated`);
 }
 
 export async function updateOnboardingAction(formData: FormData) {

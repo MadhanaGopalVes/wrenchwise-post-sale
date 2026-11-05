@@ -4,7 +4,7 @@ import test from "node:test";
 import ExcelJS from "exceljs";
 
 import { collectionHeaders, learnerHeaders, parseHistoricWorkbook, resolveHistoricSalesOwner } from "../src/lib/historic-import.ts";
-import { duplicateHistoricRestorationIds, hasSameHistoricEmiPlan, historicPaymentLinks, historicReviewDraftValidationError, matchesHistoricPaymentLink, normalizeHistoricReviewDraft } from "../src/lib/historic-review.ts";
+import { duplicateHistoricRestorationIds, hasSameHistoricEmiPlan, historicPaymentLinks, historicReviewDraftValidationError, historicTicketReleaseError, matchesHistoricPaymentLink, normalizeHistoricReviewDraft } from "../src/lib/historic-review.ts";
 
 async function workbookBuffer() {
   const workbook = new ExcelJS.Workbook();
@@ -67,6 +67,17 @@ test("historic review separates the initial sale payment and normalizes Indian d
 
 test("bulk historic validation keeps incomplete records in Draft", () => {
   assert.match(historicReviewDraftValidationError(normalizeHistoricReviewDraft({ learnerName: "Aarav" })) ?? "", /Complete the learner profile/);
+});
+
+test("historic baseline release does not hold a learner for secondary delivery details", () => {
+  const draft = normalizeHistoricReviewDraft({ learnerName: "Aarav", email: "aarav@example.test", programme: "Artificial Intelligence & Machine Learning", batchName: "Legacy AIML", agreedFee: "60000", paymentPlan: "EMI", monthlyEmi: "10000" });
+  assert.equal(historicTicketReleaseError(draft), undefined);
+  assert.match(historicReviewDraftValidationError(draft) ?? "", /Complete the learner profile|EMI amount, tenure, and first EMI month/);
+});
+
+test("historic baseline release explains a missing core fact", () => {
+  const draft = normalizeHistoricReviewDraft({ learnerName: "Aarav", email: "aarav@example.test", programme: "Artificial Intelligence & Machine Learning", agreedFee: "60000", paymentPlan: "EMI", monthlyEmi: "10000" });
+  assert.match(historicTicketReleaseError(draft) ?? "", /historic batch/);
 });
 
 test("Pay after placement requires only the current ₹1,000 initial payment and no historic EMI rows", () => {

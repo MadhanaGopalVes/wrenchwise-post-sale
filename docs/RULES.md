@@ -44,10 +44,10 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 
 ## Historic learner release
 
-1. A ready Historic Review record creates a permanent learner ticket directly; it never enters the Onboarding Queue.
+1. A Historic Review record with the baseline release facts—learner name, valid email, programme, historic batch, agreed fee, and monthly EMI for EMI learners—creates a permanent learner ticket directly; it never enters the Onboarding Queue.
 2. Historic tickets are created unassigned when no Operations Associates are active.
 3. Removing Sales access preserves the staff member as former Sales context. If no Sales Manager is active, the Administrator or Operations Manager performing the import is used only as the technical recovery owner; the original Sales identity remains recorded as historic context.
-4. Bulk validation scans every unresolved historic record. Complete records move to Ready; invalid records move to Needs clarity with saved, learner-specific correction instructions and cannot be converted by the bulk release action.
+4. Bulk validation scans every unresolved historic record. Records missing a baseline fact move to Needs clarity with saved, learner-specific correction instructions. Secondary operational facts do not block release: they appear as the Historic completion strip on the created ticket and are edited only by the Operations Manager or the assigned Operations Associate.
 
 ## Batches
 

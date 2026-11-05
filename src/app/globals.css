@@ -887,6 +887,11 @@ tbody tr:hover { background: var(--surface-muted); }
 .importHero { align-items: center; }
 .importHero p { max-width: 720px; margin: 6px 0 0; color: var(--muted); }
 .historicReviewList { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.historicCompletionStrip { border-color: var(--accent-soft); }
+.historicCompletionList { display: grid; gap: 8px; margin: 16px 0; padding: 0; list-style: none; }
+.historicCompletionList li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-strong); }
+.historicContactForm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.historicContactForm label { display: grid; gap: 6px; }
 .historicReviewListHeader { padding: 16px 20px; border-bottom: 1px solid var(--line); }
 .historicReviewCount { margin: 3px 0 0; color: var(--muted); }
 .historicSearch { min-width: min(100%, 300px); }
@@ -1352,6 +1357,7 @@ tbody tr:hover { background: var(--surface-muted); }
   .historicReviewHero, .workbookImportHero { display: grid; grid-template-columns: 1fr; align-items: start; gap: 14px; }
   .historicReviewHero .buttonRow { display: grid; grid-template-columns: 1fr; }
   .historicReviewHero .buttonRow > * { width: 100%; }
+  .historicCompletionList li, .historicContactForm { display: grid; grid-template-columns: 1fr; }
   .historicReviewListHeader { display: grid; grid-template-columns: 1fr; }
   .historicSearch { min-width: 0; }
   .importUpload { grid-template-columns: 1fr; }

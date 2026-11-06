@@ -85,6 +85,7 @@
 ## Unreleased
 
 - Rebuilt the Journey Playground scene as an original 3D island journey with distinct stage landmarks and visible learner and Operations-guide characters. Added deterministic, optional browser narration with captions and voice controls; it is read-only and sends no learner data to an AI or speech service.
+- Reworked Journey Playground into guided-only Operations training: it no longer reads learner tickets, displays a persistent caption bar, advances only after each enabled narration finishes, and uses an original project-owned scenic backdrop with animated water, lights, trees, and a foreground learner/guide pair.
 
 - Rebuilt the role-aware, read-only Journey Playground as an original Three.js scene: a learner character moves through low-poly journey stations while an Operations guide explains the active stage. Guided mode is fictional; Live mode projects only recorded ticket, onboarding, training-access, and collections facts. Operations Associates see only their assigned learners; the scene does not create tickets, change learner data, call external services, or expose credentials.
 

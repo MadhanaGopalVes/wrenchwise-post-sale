@@ -13,7 +13,7 @@ test("journey shows training access after a confirmed batched call", () => asser
 test("journey shows collections only after training access and a real collection attention state", () => assert.equal(journeyForTicket(ticket({ onboarding: { callCompleted: true, callOutcome: "done", followUpAttempts: 0, batchId: "B-1", batchAssignment: "Morning", futureBatch: false, clarityRequired: false, notes: "" }, trainerCentral: { status: "enrolled", batchId: "B-1", courseId: "C-1" } }), true).stage, 5));
 test("guided narration explains the selected stage without using learner data", () => {
   const narration = narrationForJourney({ ticketId: "", learnerName: "Sample", reference: "Training", stage: 5, nextAction: "" }, true);
-  assert.match(narration.speech, /verified payments/i);
+  assert.match(narration.speech, /verified (payments|receipts)/i);
   assert.doesNotMatch(narration.speech, /Sample/);
 });
 test("live narration prioritises the authorised learner's recorded attention", () => {

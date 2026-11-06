@@ -1570,3 +1570,45 @@ tbody tr:hover { background: var(--surface-muted); }
   .collectionScheduleHeading { display: grid; grid-template-columns: 1fr; }
   .collectionPlanEditor { min-width: 0; width: 100%; }
 }
+/* Journey Playground: a projection of recorded status, never a workflow editor. */
+.journeyWorkspace { max-width: 1440px; }
+.journeyHeader, .journeyControls { display: flex; justify-content: space-between; gap: 1rem; align-items: end; }
+.journeyHeader { margin-bottom: 1.5rem; }
+.journeyHeader h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.25rem); letter-spacing: -.05em; }
+.journeyHeader p { max-width: 700px; margin: .5rem 0 0; color: var(--muted, #9eabc4); }
+.journeyRoleScope { padding: .55rem .8rem; border: 1px solid color-mix(in srgb, var(--p, #527cff) 55%, transparent); border-radius: 999px; font-size: .88rem; white-space: nowrap; }
+.journeyControls { padding: 1rem 1.2rem; border: 1px solid var(--border, #2d405e); background: color-mix(in srgb, var(--surface, #121c2d) 88%, #284a8f); border-radius: 16px 16px 0 0; }
+.journeyMode, .journeyPlayback { display: flex; gap: .55rem; align-items: center; flex-wrap: wrap; }
+.journeyMode button, .journeyPlayback button { padding: .62rem .95rem; border: 1px solid #3c5480; border-radius: 9px; background: transparent; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
+.journeyMode button.selected, .journeyPlayback button:first-child { border-color: #5c83ff; background: #315fd7; color: white; }
+.journeyControls label { display: grid; gap: .35rem; min-width: min(100%, 340px); font-size: .82rem; font-weight: 700; }
+.journeyControls select { min-height: 38px; padding: 0 .65rem; border: 1px solid #3c5480; border-radius: 8px; color: inherit; background: var(--surface, #121c2d); }
+.journeyExperience { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 350px); border: 1px solid var(--border, #2d405e); border-top: 0; background: var(--surface, #121c2d); }
+.journeyMap { position: relative; min-height: 490px; overflow: hidden; background: radial-gradient(circle at 75% 18%, rgba(95, 158, 255, .27), transparent 26%), linear-gradient(155deg, #142b55 0%, #0d1831 50%, #101b2c 100%); }
+.journeySky { position: absolute; inset: 0 0 42%; background: linear-gradient(180deg, rgba(110, 164, 255, .17), transparent); }
+.journeySun { position: absolute; top: 12%; right: 11%; width: 62px; aspect-ratio: 1; border-radius: 50%; background: #f8cc69; box-shadow: 0 0 55px 14px rgba(248, 204, 105, .25); }
+.journeyTrack { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(7, minmax(86px, 1fr)); gap: .25rem; align-items: end; height: 490px; margin: 0; padding: 5rem 1rem 3rem; list-style: none; }
+.journeyTrack::before { content: ""; position: absolute; right: 7%; bottom: 103px; left: 7%; height: 9px; border-radius: 999px; background: linear-gradient(90deg, #54cc7b 0 calc(var(--journey-progress, 35%)), #72819b calc(var(--journey-progress, 35%) + 1%), #354564 100%); box-shadow: 0 0 0 5px rgba(255,255,255,.035); }
+.journeyTrack li { position: relative; z-index: 1; }
+.journeyTrack button { display: grid; width: 100%; min-height: 180px; align-content: end; justify-items: center; gap: .55rem; padding: .8rem .4rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: center; }
+.journeyTrack button:not(:disabled) { cursor: pointer; }
+.journeyStationIcon { display: grid; width: 72px; aspect-ratio: 1; place-items: center; border: 2px solid #63728f; border-radius: 20px 20px 12px 12px; background: linear-gradient(145deg, #2a3b59, #17243c); color: #dce7ff; font-size: 1.8rem; box-shadow: 0 16px 24px rgba(0,0,0,.25); }
+.journeyTrack strong { min-height: 2.4em; font-size: .93rem; line-height: 1.15; }
+.journeyTrack small { min-height: 2.6em; color: #a8b6cf; font-size: .71rem; line-height: 1.25; }
+.journeyTrack li.done .journeyStationIcon { border-color: #45c979; background: linear-gradient(145deg, #24764c, #164634); color: #e1ffec; }
+.journeyTrack li.current .journeyStationIcon { border-color: #f4b840; background: linear-gradient(145deg, #a26112, #57370f); color: #fff5d9; transform: translateY(-13px); box-shadow: 0 0 0 7px rgba(244,184,64,.13), 0 18px 32px rgba(0,0,0,.32); }
+.journeyTrack li.future { opacity: .56; }
+.journeySignal { position: absolute; z-index: 2; bottom: 228px; left: clamp(4%, var(--signal-position), 88%); transform: translateX(-50%); padding: .45rem .65rem; border: 1px solid #f4b840; border-radius: 8px; background: #4c3715; color: #ffe5a3; font-size: .8rem; font-weight: 750; white-space: nowrap; box-shadow: 0 8px 18px rgba(0,0,0,.3); }
+.journeyInspector { display: grid; align-content: start; gap: .75rem; padding: 1.5rem; border-left: 1px solid var(--border, #2d405e); background: color-mix(in srgb, var(--surface, #121c2d) 93%, #050914); }
+.journeyInspector > p { margin: 0; color: #83a8ff; font-weight: 700; font-size: .84rem; }
+.journeyInspector h2 { margin: 0; font-size: 1.45rem; }
+.journeyInspector > span { color: var(--muted, #9eabc4); font-size: .86rem; }
+.journeyCurrentStage, .journeyNextAction { padding: 1rem; border: 1px solid #354969; border-radius: 12px; background: rgba(10, 21, 40, .58); }
+.journeyCurrentStage small, .journeyNextAction small { color: #98a9c5; font-weight: 700; }
+.journeyCurrentStage strong { display: block; margin-top: .4rem; font-size: 1.15rem; }
+.journeyCurrentStage p, .journeyNextAction p { margin: .4rem 0 0; line-height: 1.45; }
+.journeyLegend { display: flex; gap: 1.5rem; padding: 1rem 1.3rem; border: 1px solid var(--border, #2d405e); border-top: 0; border-radius: 0 0 16px 16px; color: #b6c4dd; font-size: .87rem; }
+.journeyLegend span { display: inline-flex; gap: .4rem; align-items: center; }
+.journeyLegend b { color: #5e8aff; }
+@media (max-width: 960px) { .journeyHeader, .journeyControls { align-items: stretch; flex-direction: column; }.journeyExperience { grid-template-columns: 1fr; }.journeyInspector { border-top: 1px solid var(--border, #2d405e); border-left: 0; }.journeyMap { overflow-x: auto; }.journeyTrack { min-width: 760px; }.journeyLegend { flex-wrap: wrap; } }
+@media (max-width: 600px) { .journeyTrack { min-width: 690px; height: 425px; padding-top: 3rem; }.journeyMap { min-height: 425px; }.journeyTrack button { min-height: 152px; }.journeyStationIcon { width: 58px; border-radius: 16px 16px 9px 9px; }.journeySignal { bottom: 205px; }.journeyLegend { flex-direction: column; gap: .65rem; } }

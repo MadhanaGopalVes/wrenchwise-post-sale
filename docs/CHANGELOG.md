@@ -84,6 +84,8 @@
 
 ## Unreleased
 
+- Added a role-aware, read-only Journey Playground for Operations. It offers a fictional guided training journey and a live learner journey projection from existing ticket, onboarding, training-access, and collections facts. Operations Associates see only their assigned learners; it does not create tickets, change learner data, call external services, or expose credentials.
+
 - Reworked the Admin Integration Centre to use provider-identifiable Razorpay, Zoho Mail, and TrainerCentral service rows, plus a recorded-event feed and a safe failed-job handoff to Recovery Centre. The page reads persisted readiness and job outcomes only; it does not show secrets, provider-error payloads, invented event times, or make provider calls on page load.
 
 - Added the Operations Reporting Centre inside Performance. Administrators and Operations Managers can select a reporting month, export the current priority learner list, compare fixed contractual EMI due with recorded collections over six months, and see onboarding, learning-access, and ownership gaps. It is read-only: it does not predict cash, assign work, send messages, or amend the payment ledger.

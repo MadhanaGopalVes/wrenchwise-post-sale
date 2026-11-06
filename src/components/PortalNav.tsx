@@ -18,6 +18,7 @@ export function PortalIcon({ name }: { name: string }) {
     team: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M17 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87",
     import: "M12 3v12m0-12-4 4m4-4 4 4M5 17v3h14v-3",
     analytics: "M4 19V9m5 10V5m5 14v-7m5 7V3M2 21h20",
+    journey: "M4 5h5v5H4zM15 5h5v5h-5zM4 15h5v5H4zM15 15h5v5h-5zM9 7.5h6M12 10v4M9 17.5h6",
   };
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name] ?? paths.tickets} /></svg>;
 }
@@ -35,6 +36,7 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
     { href: "/tickets/inbox", title: "Learner inbox", icon: "inbox", show: canAccessOperations(user.role), group: "Work" },
     { href: "/collections", title: "Collections worklist", icon: "analytics", show: canAccessCollections(user.role), group: "Work" },
     { href: "/operations/alerts", title: "Attention centre", icon: "alerts", show: canAccessOperations(user.role), group: "Work" },
+    { href: "/journey", title: "Journey playground", icon: "journey", show: canAccessOperations(user.role), group: "Work" },
     { href: "/search", title: "Learner search", icon: "search", show: true, group: "Work" },
     { href: "/analytics", title: "Performance", icon: "analytics", show: canAccessAnalytics(user.role), group: "Work" },
     { href: "/admin/batches", title: "Delivery calendar", icon: "batches", show: canAccessOperations(user.role), group: "Delivery" },

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { journeyForTicket } from "../src/lib/journey-playground.ts";
+import { narrationForJourney } from "../src/lib/journey-narration.ts";
 import type { Ticket } from "../src/lib/tickets.ts";
 
 function ticket(overrides: Partial<Ticket> = {}): Ticket {
@@ -10,3 +11,13 @@ function ticket(overrides: Partial<Ticket> = {}): Ticket {
 test("journey holds an uncalled learner at onboarding queue", () => assert.equal(journeyForTicket(ticket()).stage, 1));
 test("journey shows training access after a confirmed batched call", () => assert.equal(journeyForTicket(ticket({ onboarding: { callCompleted: true, callOutcome: "done", followUpAttempts: 0, batchId: "B-1", batchAssignment: "Morning", futureBatch: false, clarityRequired: false, notes: "" }, trainerCentral: { status: "invited", batchId: "B-1", courseId: "C-1" } })).stage, 4));
 test("journey shows collections only after training access and a real collection attention state", () => assert.equal(journeyForTicket(ticket({ onboarding: { callCompleted: true, callOutcome: "done", followUpAttempts: 0, batchId: "B-1", batchAssignment: "Morning", futureBatch: false, clarityRequired: false, notes: "" }, trainerCentral: { status: "enrolled", batchId: "B-1", courseId: "C-1" } }), true).stage, 5));
+test("guided narration explains the selected stage without using learner data", () => {
+  const narration = narrationForJourney({ ticketId: "", learnerName: "Sample", reference: "Training", stage: 5, nextAction: "" }, true);
+  assert.match(narration.speech, /verified payments/i);
+  assert.doesNotMatch(narration.speech, /Sample/);
+});
+test("live narration prioritises the authorised learner's recorded attention", () => {
+  const narration = narrationForJourney({ ticketId: "T-1", learnerName: "Learner", reference: "WW-1", stage: 2, attention: "Clarification needed", nextAction: "Resolve the recorded learner clarification." }, false);
+  assert.match(narration.speech, /Clarification needed/);
+  assert.match(narration.caption, /Resolve the recorded learner clarification/);
+});

@@ -84,6 +84,8 @@
 
 ## Unreleased
 
+- Rebuilt the Journey Playground scene as an original 3D island journey with distinct stage landmarks and visible learner and Operations-guide characters. Added deterministic, optional browser narration with captions and voice controls; it is read-only and sends no learner data to an AI or speech service.
+
 - Rebuilt the role-aware, read-only Journey Playground as an original Three.js scene: a learner character moves through low-poly journey stations while an Operations guide explains the active stage. Guided mode is fictional; Live mode projects only recorded ticket, onboarding, training-access, and collections facts. Operations Associates see only their assigned learners; the scene does not create tickets, change learner data, call external services, or expose credentials.
 
 - Reworked the Admin Integration Centre to use provider-identifiable Razorpay, Zoho Mail, and TrainerCentral service rows, plus a recorded-event feed and a safe failed-job handoff to Recovery Centre. The page reads persisted readiness and job outcomes only; it does not show secrets, provider-error payloads, invented event times, or make provider calls on page load.

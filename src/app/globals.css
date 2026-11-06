@@ -944,6 +944,20 @@ tbody tr:hover { background: var(--surface-muted); }
 .operationsTrendLegend { display: flex; justify-content: center; gap: 20px; padding: 13px 20px; color: var(--muted); font-size: .85rem; }
 .operationsTrendLegend span { display: inline-flex; align-items: center; gap: 7px; }
 .operationsTrendLegend i { display: inline-block; width: 14px; height: 4px; border-radius: 3px; }
+.integrationCentre { display: grid; gap: 18px; }
+.integrationCentreHeader { display: flex; justify-content: space-between; align-items: start; gap: 18px; }
+.integrationCentreHeader h1 { margin: 0; font-size: 2rem; }
+.integrationCentreHeader p { max-width: 850px; margin: 7px 0 0; color: var(--muted); }
+.integrationServiceList { display: grid; gap: 12px; }
+.integrationServiceRow { display: grid; grid-template-columns: minmax(250px, 1.1fr) minmax(135px, .5fr) minmax(280px, 1fr) auto; align-items: center; gap: 18px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.integrationIdentity { display: flex; align-items: center; gap: 14px; }
+.integrationIdentity h2 { margin: 0; font-size: 1.25rem; }.integrationIdentity p { margin: 3px 0 0; color: var(--muted); }
+.integrationBrand { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; font-weight: 800; font-size: 1.25rem; }.integrationBrand-razorpay { color: #fff; background: linear-gradient(135deg, #2477ff, #9ec6ff); }.integrationBrand-zoho { color: #fff; background: linear-gradient(135deg, #e33232, #2364d8 52%, #f5bc20); }.integrationBrand-trainercentral { color: #fff; background: #1767ee; }
+.integrationState { display: inline-flex; padding: 6px 11px; border-radius: 999px; font-weight: 750; font-size: .82rem; }.integrationState-ready { color: #133c16; background: #9bea60; }.integrationState-action { color: #563600; background: #ffcc64; }
+.integrationDetail { display: grid; gap: 3px; }.integrationDetail span { color: var(--muted); font-size: .78rem; }.integrationDetail strong { font-size: .94rem; }
+.integrationPanel { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }.integrationPanel > header { display: flex; align-items: start; justify-content: space-between; gap: 12px; padding: 17px 20px; border-bottom: 1px solid var(--line); }.integrationPanel h2 { margin: 0; font-size: 1.2rem; }.integrationPanel header p { margin: 4px 0 0; color: var(--muted); }.integrationPanel header a { color: var(--accent); }.integrationEmpty { padding: 20px; color: var(--muted); }
+.integrationOutcome { font-weight: 700; }.integrationOutcome-succeeded { color: var(--success); }.integrationOutcome-failed { color: var(--danger); }.integrationOutcome-retrying, .integrationOutcome-pending, .integrationOutcome-processing { color: var(--warning); }
+@media (max-width: 900px) { .integrationCentreHeader { display: grid; grid-template-columns: 1fr; }.integrationServiceRow { grid-template-columns: 1fr; gap: 12px; }.integrationServiceRow .button { justify-self: start; } }
 .importHero { align-items: center; }
 .importHero p { max-width: 720px; margin: 6px 0 0; color: var(--muted); }
 .historicReviewList { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }

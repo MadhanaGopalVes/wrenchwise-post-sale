@@ -70,6 +70,14 @@ export async function listRecoveryJobs(): Promise<RecoveryJob[]> {
   return rows.map((row) => ({ id: String(row.id), ticketId: String(row.ticket_id), jobType: String(row.job_type), status: String(row.status), attempts: Number(row.attempts), lastError: row.last_error ? String(row.last_error) : null, createdAt: String(row.created_at) }));
 }
 
+/** Admin-only status feed. It reads recorded job outcomes and never calls a provider. */
+export async function listIntegrationEvents(): Promise<RecoveryJob[]> {
+  const sql = database();
+  if (!sql) return [];
+  const rows = await sql`SELECT id, ticket_id, job_type, status, attempts, last_error, created_at FROM integration_jobs ORDER BY created_at DESC LIMIT 12`;
+  return rows.map((row) => ({ id: String(row.id), ticketId: String(row.ticket_id), jobType: String(row.job_type), status: String(row.status), attempts: Number(row.attempts), lastError: row.last_error ? String(row.last_error) : null, createdAt: String(row.created_at) }));
+}
+
 export async function retryRecoveryJob(id: string) {
   const sql = database();
   if (!sql) throw new Error("Integration recovery requires the Neon database.");

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Clone, Line, Sparkles, Stars, useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -71,18 +71,29 @@ function WorldLoader() {
 
 function TrainingWorld({ stage, travelling, dialogue, wiseSpeaking, onArrival }: { stage: JourneyStageIndex; travelling: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean; onArrival: () => void }) {
   const curve = useMemo(() => new THREE.CatmullRomCurve3(stops.map(([x, y, z]) => new THREE.Vector3(x, y + 0.12, z)), false, "centripetal"), []);
+  const routeSamples = useMemo(() => curve.getPoints(180), [curve]);
+  const perimeterTrees = useMemo(() => treePositions.filter((position) => isOutsideJourneyClearance(position, routeSamples)), [routeSamples]);
   return <group>
     <Stars radius={38} depth={20} count={420} factor={1.75} saturation={0} fade speed={0.18} />
     <Sparkles count={54} scale={[18, 5, 8]} size={1.5} speed={0.22} color="#d7ecff" />
     <IslandTerrain />
     <RiverAndBridge />
     <JourneyPath curve={curve} stage={stage} />
-    {treePositions.map((position, index) => <SwayingTree key={`${position.join("-")}-${index}`} position={position} scale={index % 3 === 0 ? 1.27 : index % 2 === 0 ? 1.05 : 1.16} />)}
+    {perimeterTrees.map((position, index) => <SwayingTree key={`${position.join("-")}-${index}`} position={position} variant={index % 3} scale={index % 3 === 0 ? 1.16 : index % 2 === 0 ? 1.02 : 1.1} />)}
     {rockPositions.map((position, index) => <StaticModel key={`${position.join("-")}-${index}`} url="/journey-assets/rock.glb" position={position} scale={index % 2 ? 1.7 : 1.35} rotation={[0, index * 0.68, 0]} />)}
     {journeyStages.map((item, index) => <Station key={item.key} index={index} active={stage === index} done={stage > index} position={stops[index]} />)}
     <NovaCharacter curve={curve} stage={stage} travelling={travelling} state={dialogue.characterState.nova} />
     <WiseCharacter curve={curve} stage={stage} travelling={travelling} state={wiseSpeaking ? "talking" : dialogue.characterState.wise} onArrival={onArrival} />
   </group>;
+}
+
+/** Keeps vegetation clear of the real curve and of each station's access ring. */
+function isOutsideJourneyClearance(position: Vec3, routeSamples: THREE.Vector3[]) {
+  const routeClearance = 1.35;
+  const stationClearance = 1.95;
+  const routeDistance = Math.min(...routeSamples.map((point) => Math.hypot(point.x - position[0], point.z - position[2])));
+  const stationDistance = Math.min(...stops.map(([x, , z]) => Math.hypot(x - position[0], z - position[2])));
+  return routeDistance >= routeClearance && stationDistance >= stationClearance;
 }
 
 function IslandTerrain() {
@@ -209,16 +220,16 @@ function DestinationStation({ colour, index }: { colour: string; index: number }
   </group>;
 }
 
-function SwayingTree({ position, scale }: { position: Vec3; scale: number }) {
+function SwayingTree({ position, scale, variant }: { position: Vec3; scale: number; variant: number }) {
   const group = useRef<THREE.Group>(null);
   useFrame((state) => {
     if (group.current) group.current.rotation.z = Math.sin(state.clock.elapsedTime * .45 + position[0] * .7) * .026;
   });
   return <group ref={group} position={position} scale={scale}>
-    <mesh castShadow receiveShadow position={[0, .5, 0]}><cylinderGeometry args={[.12, .16, 1, 14]} /><meshStandardMaterial color="#76503a" roughness={.86} /></mesh>
-    <mesh castShadow receiveShadow position={[-.22, 1.12, .02]} scale={[.52, .6, .48]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#2d8060" roughness={.82} /></mesh>
-    <mesh castShadow receiveShadow position={[.24, 1.2, -.03]} scale={[.6, .66, .54]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#3d9a63" roughness={.8} /></mesh>
-    <mesh castShadow receiveShadow position={[.02, 1.53, .02]} scale={[.5, .53, .45]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#58ae68" roughness={.82} /></mesh>
+    <mesh castShadow receiveShadow position={[0, .52, 0]}><cylinderGeometry args={[.105, .16, 1.04, 20]} /><meshStandardMaterial color="#76503a" roughness={.8} /></mesh>
+    {variant === 0 && <><mesh castShadow receiveShadow position={[-.23, 1.25, .02]} scale={[.48, .66, .42]}><sphereGeometry args={[1, 32, 24]} /><meshStandardMaterial color="#2f8260" roughness={.78} /></mesh><mesh castShadow receiveShadow position={[.24, 1.34, -.08]} scale={[.58, .72, .48]}><sphereGeometry args={[1, 32, 24]} /><meshStandardMaterial color="#4ba56a" roughness={.77} /></mesh></>}
+    {variant === 1 && <><mesh castShadow receiveShadow position={[0, 1.25, 0]} scale={[.42, .82, .36]}><sphereGeometry args={[1, 32, 24]} /><meshStandardMaterial color="#236f56" roughness={.82} /></mesh><mesh castShadow receiveShadow position={[.06, 1.78, -.02]} scale={[.3, .38, .27]}><sphereGeometry args={[1, 28, 20]} /><meshStandardMaterial color="#57a968" roughness={.8} /></mesh></>}
+    {variant === 2 && <><mesh castShadow receiveShadow position={[0, 1.32, 0]} scale={[.72, .34, .54]}><sphereGeometry args={[1, 36, 22]} /><meshStandardMaterial color="#3a9360" roughness={.77} /></mesh><mesh castShadow receiveShadow position={[-.26, 1.16, .08]} scale={[.38, .32, .34]}><sphereGeometry args={[1, 28, 20]} /><meshStandardMaterial color="#63b76d" roughness={.82} /></mesh></>}
   </group>;
 }
 
@@ -256,6 +267,8 @@ function CharacterAvatar({ curve, stage, travelling, offset, character, state, o
   const root = useRef<THREE.Group>(null);
   const progress = useRef(Math.max(0, stage / (journeyStages.length - 1) + offset));
   const activeAction = useRef<THREE.AnimationAction | null>(null);
+  const previousPoint = useRef<THREE.Vector3 | null>(null);
+  const walkMotion = useRef({ pace: 0, phase: 0 });
   const arrived = useRef(false);
   const { asset, url, usingFallback } = useCharacterAsset(character);
   const { scene, animations } = useGLTF(url);
@@ -288,9 +301,14 @@ function CharacterAvatar({ curve, stage, travelling, offset, character, state, o
     const tangent = curve.getTangentAt(Math.min(.996, progress.current + .014));
     const group = root.current;
     if (!group) return;
+    const distance = previousPoint.current?.distanceTo(point) ?? 0;
+    previousPoint.current = point.clone();
+    const targetPace = travelling ? THREE.MathUtils.clamp(distance / Math.max(delta, .001) / .86, .72, 1.35) : 0;
+    walkMotion.current.pace = THREE.MathUtils.damp(walkMotion.current.pace, targetPace, 8, delta);
+    walkMotion.current.phase += delta * 7.2 * walkMotion.current.pace;
+    if (desiredState === "walk") activeAction.current?.setEffectiveTimeScale(Math.max(.72, walkMotion.current.pace));
     group.position.set(point.x, point.y, point.z + (character === "wise" ? .38 : -.25));
     group.lookAt(point.x + tangent.x, point.y, point.z + tangent.z);
-    group.position.y += Math.sin(state.clock.elapsedTime * (travelling ? 7.6 : 2.3) + offset * 10) * (travelling ? .034 : .012);
     if (travelling && onArrival && Math.abs(progress.current - target) < .004) {
       if (!arrived.current) onArrival();
       arrived.current = true;
@@ -301,7 +319,7 @@ function CharacterAvatar({ curve, stage, travelling, offset, character, state, o
     <group position={[0, modelPlacement.groundOffset, 0]} scale={modelPlacement.scale}>
       <primitive object={scene} rotation={[0, Math.PI, 0]} castShadow receiveShadow />
       {usingFallback && <CharacterPlaceholderStyle character={character} />}
-      <CharacterMotionOverlay scene={scene} state={desiredState} moving={travelling} />
+      <CharacterMotionOverlay scene={scene} state={desiredState} moving={travelling} motion={walkMotion} />
     </group>
     {character === "wise" && state === "talking" && <group position={[0, .78, 0]}>
       <pointLight color="#aee8ff" intensity={1.25} distance={2.2} />
@@ -313,8 +331,8 @@ function CharacterAvatar({ curve, stage, travelling, offset, character, state, o
   </group>;
 }
 
-/** Supplements the authored clips only where the GLBs have unanimated lower-leg and foot joints. */
-function CharacterMotionOverlay({ scene, state, moving }: { scene: THREE.Object3D; state: JourneyCharacterState; moving: boolean }) {
+/** Supplements authored clips on joints the supplied Walk clips leave at rest. */
+function CharacterMotionOverlay({ scene, state, moving, motion }: { scene: THREE.Object3D; state: JourneyCharacterState; moving: boolean; motion: MutableRefObject<{ pace: number; phase: number }> }) {
   const skeleton = useMemo(() => {
     const bones = new Map<string, { bone: THREE.Bone; rotation: THREE.Quaternion }>();
     scene.traverse((object) => {
@@ -324,36 +342,52 @@ function CharacterMotionOverlay({ scene, state, moving }: { scene: THREE.Object3
   }, [scene]);
 
   useFrame((frame) => {
-    const wave = Math.sin(frame.clock.elapsedTime * 7.2);
     const apply = (name: string, x = 0, y = 0, z = 0) => {
       const entry = skeleton.get(name);
       if (!entry) return;
       entry.bone.quaternion.copy(entry.rotation).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)));
     };
 
-    // The authored Walk clip drives upper legs and arms. This overlay supplies
-    // the lower-leg bend and alternating foot lift that its tracks omit.
     if (moving) {
-      const leftLift = Math.max(0, wave);
-      const rightLift = Math.max(0, -wave);
-      apply("lowerLegL", -.48 * leftLift);
-      apply("footL", .32 * leftLift);
-      apply("lowerLegR", -.48 * rightLift);
-      apply("footR", .32 * rightLift);
-      apply("head", .025 * Math.sin(frame.clock.elapsedTime * 3.6), 0, .035 * Math.sin(frame.clock.elapsedTime * 2.2));
+      const stride = Math.sin(motion.current.phase);
+      const leftLift = Math.max(0, stride);
+      const rightLift = Math.max(0, -stride);
+      // Upper legs and arms are authored in the GLB Walk clip. These remaining
+      // rig joints complete each stride without translating the character root.
+      apply("pelvis", .018 * Math.sin(motion.current.phase * 2), 0, .022 * stride);
+      apply("spine", -.028 * Math.abs(stride), 0, -.018 * stride);
+      apply("shoulderL", 0, 0, -.08 * stride);
+      apply("shoulderR", 0, 0, .08 * stride);
+      apply("hipL", .14 * stride);
+      apply("hipR", -.14 * stride);
+      apply("lowerLegL", -.58 * leftLift);
+      apply("footL", .36 * leftLift);
+      apply("lowerLegR", -.58 * rightLift);
+      apply("footR", .36 * rightLift);
+      apply("neck", .012 * Math.sin(motion.current.phase * 2.2), 0, -.018 * stride);
       return;
     }
 
     if (state === "talking") {
       const gesture = Math.sin(frame.clock.elapsedTime * 4.2);
+      apply("pelvis", .012 * Math.sin(frame.clock.elapsedTime * 1.9));
+      apply("spine", -.018 + Math.sin(frame.clock.elapsedTime * 1.9) * .012);
+      apply("shoulderR", 0, 0, -.08);
+      apply("shoulderL", 0, 0, .05);
       apply("upperArmR", -.22 - Math.max(0, gesture) * .22, 0, -.1);
       apply("foreArmR", -.22 - Math.max(0, gesture) * .28);
       apply("upperArmL", -.08 - Math.max(0, -gesture) * .14, 0, .06);
       return;
     }
 
-    // Reset overlay-only walking joints as soon as the action changes so feet
-    // settle flat on the terrain during idle, listening, and celebrations.
+    // Idle motion stays in the skeleton, leaving the root and grounded feet still.
+    if (state === "idle") {
+      apply("pelvis", .01 * Math.sin(frame.clock.elapsedTime * 1.6));
+      apply("spine", -.018 + Math.sin(frame.clock.elapsedTime * 1.6) * .012);
+      apply("neck", 0, 0, .012 * Math.sin(frame.clock.elapsedTime * 1.1));
+    } else {
+      for (const name of ["pelvis", "spine", "shoulderL", "shoulderR", "hipL", "hipR", "neck"]) apply(name);
+    }
     for (const name of ["lowerLegL", "lowerLegR", "footL", "footR"]) apply(name);
   });
   return null;

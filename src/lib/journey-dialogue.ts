@@ -26,38 +26,38 @@ const nova = (heading: string, caption: string, speech: string, action: JourneyC
 /** Ordered choreography and copy. Only one line can be active at a time. */
 const stageLines: Record<JourneyStageIndex, readonly DialogueLine[]> = {
   0: [
-    wise("Sales handover", "Welcome. We begin with a clear handover from Sales.", "Welcome to the guided WrenchWise journey. We begin with a clear handover from Sales."),
-    nova("Sales handover", "So Operations receives the learner details before work starts?", "So Operations receives the learner details before work starts?", "curious"),
-    wise("Sales handover", "Exactly. Course, contact, and agreement details travel together.", "Exactly. The course, learner contact, and payment agreement travel together so Operations has one accountable starting point.", "pointing"),
+    wise("Sales handover", "Sales submits the structured closed-sale handover.", "Sales records the learner identity, programme, agreed fee, initial payment, remaining payment commitment, readiness context, and delivery expectations."),
+    nova("Sales handover", "Does that create a learner ticket immediately?", "Does that create a learner ticket immediately?", "curious"),
+    wise("Sales handover", "No. Server validation creates a ready onboarding handover first.", "No. The server validates the sale and creates a ready onboarding-queue record. It assigns an active Operations Associate when one is available. A learner ticket comes later.", "pointing"),
   ],
   1: [
-    wise("Onboarding queue", "The learner now waits safely for an Operations call.", "The learner now waits safely in the onboarding queue for an Operations call."),
-    nova("Onboarding queue", "Opening the record alone does not move it forward.", "Opening the record alone does not move it forward. The call outcome must be recorded.", "react"),
-    wise("Onboarding queue", "Correct. The queue protects the learner until the first call is captured.", "Correct. The queue protects the learner until the first call and any required follow-up are captured.", "pointing"),
+    wise("Onboarding queue", "This is pre-ticket Operations work.", "The assigned Operations Associate, or Operations leadership, reviews the Sales handover and records the onboarding call here. The permanent ticket does not exist yet."),
+    nova("Onboarding queue", "What if the learner needs another call?", "What if the learner needs another call?", "curious"),
+    wise("Onboarding queue", "A pending call needs a follow-up date; pending and unreachable records stay in this queue.", "A pending call must include a follow-up date. Pending and unreachable calls stay in the onboarding queue with their attempted-contact activity rather than becoming tickets.", "pointing"),
   ],
   2: [
-    wise("Operations call", "This is where the handover is confirmed with the learner.", "This is the Operations call. Confirm the learner handover and record the call outcome."),
-    nova("Operations call", "What happens if another attempt is needed?", "What happens if another attempt is needed?", "curious"),
-    wise("Operations call", "Set a follow-up. Completion with all checks creates the permanent ticket.", "Set a follow-up for another attempt. A completed call with all required checks creates the permanent learner ticket.", "pointing"),
+    wise("Operations call", "Operations saves the call outcome, call time, notes, and the four handover confirmations.", "Operations records the call status, time, notes, and confirmations for learner identity, agreement, readiness conversation, and delivery handover."),
+    nova("Operations call", "When is conversion actually allowed?", "When is conversion actually allowed?", "curious"),
+    wise("Operations call", "Only a completed call with all four confirmations can convert.", "Only an in-progress handover with a completed call and every confirmation checked can create the permanent learner ticket. Other outcomes remain in the queue.", "pointing"),
   ],
   3: [
-    wise("Learner ticket", "The handover has become one permanent Operations record.", "The handover is complete. The permanent learner ticket is now active."),
-    nova("Learner ticket", "One record connects the learner's Operations work.", "One record connects the learner's Operations activity without mixing the underlying statuses.", "react"),
-    wise("Learner ticket", "Exactly. Onboarding, learning, collections, and messages stay connected here.", "Exactly. Onboarding, learning access, collections, and communication remain connected from this permanent record.", "pointing"),
+    wise("Learner ticket", "Conversion creates the permanent learner record.", "The system creates a learner ticket with a ticket reference, student ID, immutable Sales facts, the assigned Operations owner, and an activity history."),
+    nova("Learner ticket", "Can Operations still record onboarding details on the ticket?", "Can Operations still record onboarding details on the ticket?", "react"),
+    wise("Learner ticket", "Yes. Ticket onboarding records batch, follow-ups, clarity, and future-batch decisions separately.", "On the ticket, Operations can record batch assignment, follow-up attempts, clarification, and a future-batch hold. Those values derive New, Onboarded, Future Onboarding, or Pending Clarity status.", "pointing"),
   ],
   4: [
-    wise("Training access", "Operations confirms the right batch and learning access.", "Next comes training access. Operations confirms the batch and the learner's learning access."),
-    nova("Training access", "The commercial agreement remains separate from delivery access.", "The commercial agreement remains separate from delivery access.", "react"),
-    wise("Training access", "Right. The learner can start learning without rewriting the agreement.", "Right. The learner can start learning while the commercial agreement remains protected.", "pointing"),
+    wise("Training access", "TrainerCentral access starts only after Operations assigns an active batch for the sold programme.", "Operations must assign an active batch that belongs to the learner's programme. That batch also needs a mapped TrainerCentral course."),
+    nova("Training access", "How does the portal avoid duplicate invitations?", "How does the portal avoid duplicate invitations?", "react"),
+    wise("Training access", "It checks course membership by the learner's exact email before inviting.", "The portal checks the existing TrainerCentral course membership by exact learner email. Enrolled means membership was verified; invited and failed remain separate states for follow-up or retry.", "pointing"),
   ],
   5: [
-    wise("EMI collections", "Only verified receipts are recorded against the agreed EMI schedule.", "This is EMI collections. The agreed monthly schedule stays fixed while verified receipts are recorded."),
-    nova("EMI collections", "A short or extra receipt shows the difference without changing the agreement.", "A short or extra receipt shows the difference without silently changing the agreement.", "react"),
-    wise("EMI collections", "Exactly. The ledger keeps both the agreement and real collections visible.", "Exactly. The ledger keeps both the contractual commitment and real collections visible.", "pointing"),
+    wise("EMI collections", "Collections are a separate ledger workflow, not a ticket-status change.", "Sales Initial Payment is recorded separately from the remaining contractual EMI schedule. The schedule and verified receipts are shown side by side."),
+    nova("EMI collections", "What happens when an actual receipt differs from the agreed EMI?", "What happens when an actual receipt differs from the agreed EMI?", "react"),
+    wise("EMI collections", "Operations records a verified receipt against the current contractual EMI and explains any difference.", "A receipt needs a valid amount and date, and a remark when it differs from the agreed EMI. The append-only ledger updates actual collections without rewriting a later contractual EMI.", "pointing"),
   ],
   6: [
-    { speaker: "wise", characterState: { wise: "celebrate", nova: "celebrate" }, heading: "Journey complete", caption: "There is no immediate action due, but the learner record remains ready.", speech: "The learner has no current operational action due, but the permanent record remains ready for future work." },
-    nova("Journey complete", "The journey is complete, with support available whenever it is needed.", "The journey is complete, with support available whenever it is needed.", "celebrate"),
+    { speaker: "wise", characterState: { wise: "celebrate", nova: "celebrate" }, heading: "Journey complete", caption: "This is a monitoring state, not course or payment completion.", speech: "The journey view reaches this monitoring state when onboarding is complete, a batch is assigned, TrainerCentral is enrolled, and no collection attention is being projected. It does not close the learner ticket or prove course completion." },
+    nova("Journey complete", "The permanent record remains available when a real new action appears.", "The permanent record remains available for authorized Operations work, communication, learning follow-up, and collections. The next action determines whether it returns to active work.", "celebrate"),
   ],
 };
 

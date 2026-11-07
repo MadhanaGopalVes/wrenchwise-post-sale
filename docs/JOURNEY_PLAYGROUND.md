@@ -29,10 +29,34 @@ independent Wise/Nova animation states. The next line starts only after the
 active audio reports completion; stage travel begins only when that queue is
 complete. React UI components do not own narration copy.
 
+## Operational evidence map
+
+The guided narration is training copy only. It must describe the implemented
+workflow below and must not infer a policy from the fictional sample learner.
+
+| Journey stage | Operational activity and owner | Required information / system action | Completion and dependency | Evidence |
+| --- | --- | --- | --- | --- |
+| Sales handover | Authorized Sales user submits a closed-sale handover. | Learner name, valid email, phone, programme, agreed fee, payment commitment, delivery context, and required EMI details where applicable. The server validates the sale, creates a `ready` onboarding record, and selects an active Operations Associate when available. | A ready onboarding record exists; it is not yet a learner ticket. | `src/app/sales/SaleForm.tsx`, `src/app/sales/actions.ts`, `src/lib/onboarding-queue.ts`, `src/lib/tickets.ts` (`parseSale`) |
+| Onboarding queue | Assigned Operations Associate, Operations Manager, or Administrator reviews the pre-ticket handover. | Sales handover, readiness snapshot, call status, notes, and follow-up date for a pending call. Pending and unreachable records remain in the queue and record an attempt. | A completed call is required before conversion can be considered. | `src/lib/onboarding-queue.ts`, `src/app/onboarding-queue/actions.ts` |
+| Operations call | Authorized Operations user records the handover call. | Call status/time/notes plus learner, agreement, readiness, and delivery confirmations. | Only `in_progress` + `completed` + all four confirmations creates the learner ticket. | `src/lib/onboarding-queue-rules.ts`, `src/lib/onboarding-queue.ts` |
+| Learner ticket | The converted record becomes the permanent Operations record. | Ticket reference, student ID, immutable Sales facts, owner, activity, onboarding, learning, communication, and collection records. | Ticket onboarding independently derives New, Onboarded, Future Onboarding, or Pending Clarity; batch assignment is the next learning dependency. | `src/lib/tickets.ts` (`createTicket`, `updateOnboarding`, `deriveOnboardingStatus`) |
+| Training access | Authorized Operations user grants TrainerCentral access. | Active programme-compatible batch, mapped TrainerCentral course, and learner email. The system checks existing membership before an invitation. | `enrolled` means membership is verified; `invited` and `failed` remain separate follow-up states. | `src/lib/tickets.ts` (`enrollTicketInTrainerCentral`), `src/lib/trainercentral.ts`, `docs/RULES.md` |
+| EMI collections | Authorized Operations user records a collection. | Active collection schedule, current contractual EMI, valid amount/date, and a remark when actual differs from agreed. | A ledger entry updates actual receipts only; it never changes a later agreed EMI. This is separate from ticket and LMS status. | `src/lib/ticket-collections.ts`, `docs/RULES.md`, `docs/ARCHITECTURE.md` |
+| Journey complete | Read-only Journey projection shows no current operational action. | The projection sees a non-dropped-off ticket with onboarding complete, a batch, verified TrainerCentral enrollment, and no supplied collection attention. | This is monitoring, not ticket closure, course completion, or payment completion. A later real action returns the ticket to active work. | `src/lib/journey-playground.ts`, `src/lib/tickets.ts` (`ticketQueue`) |
+
+### Evidence note
+
+`docs/PRODUCT.md` and the opening sales-intake rules in `docs/RULES.md` still
+say that Sales creates a ticket directly. The current Sales action and
+queue-first implementation create an onboarding record first. Journey narration
+follows the current server-side flow and the queue-specific architecture
+documentation until those broader documents are reconciled.
+
 The supplied GLBs contain authored upper-leg, upper-arm, torso, head, and
-gesture tracks. The scene uses those clips and applies a small lower-leg/foot
-skeletal overlay during walking because those lower joints are present in the
-skeleton but have no authored Walk tracks.
+gesture tracks. The scene uses those clips and applies a speed-synchronised
+skeletal overlay to the remaining pelvis, shoulder, hip, lower-leg, foot, and
+neck joints during walking. This keeps the root on the route while articulated
+legs and feet complete each stride.
 
 ## Audio delivery
 
@@ -49,8 +73,10 @@ Wise or Nova while its compact audio controls stay outside the cloud body.
 ## Visual world and narrator
 
 The training world keeps its station positions, journey curve, navigation, and
-progress behaviour. Its presentation uses rounded terrain, organic vegetation,
-smooth destination buildings, a curved guidance path, and depth-aware lighting.
+progress behaviour. Vegetation is filtered against sampled route geometry and
+station access rings, keeping the central path and every station visible. Its
+presentation uses rounded terrain, organic vegetation, smooth destination
+buildings, a curved guidance path, and depth-aware lighting.
 The upper-centre narrator is a responsive comic cloud with Wise's avatar,
 caption, and compact audio controls; it stays independent from the backend
 narration delivery mechanism.

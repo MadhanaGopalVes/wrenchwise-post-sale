@@ -1,6 +1,6 @@
 export type JourneyCharacter = "wise" | "nova";
 
-export type JourneyCharacterState = "idle" | "walk" | "talking" | "listening" | "pointing" | "celebrate" | "react" | "curious";
+export type JourneyCharacterState = "idle" | "walk" | "talking" | "listening" | "pointing" | "waving" | "celebrate" | "react" | "curious";
 
 export type JourneyCharacterAsset = {
   name: string;
@@ -32,6 +32,7 @@ export const journeyCharacterManifest: Record<JourneyCharacter, JourneyCharacter
       talking: ["Talk", "talk", "emote-yes", "Wave", "wave", "Idle", "idle"],
       listening: ["Listen", "listen", "Idle", "idle", "emote-no"],
       pointing: ["Point", "point", "interact-right", "emote-yes", "Wave", "wave"],
+      waving: ["Wave", "wave", "emote-yes", "Idle", "idle"],
       celebrate: ["Celebrate", "celebrate", "emote-yes", "jump", "Wave", "wave"],
       react: ["React", "react", "Think", "think", "Listen", "listen", "Idle", "idle"],
       curious: ["Curious", "curious", "Think", "think", "Listen", "listen", "Idle", "idle"],
@@ -51,6 +52,7 @@ export const journeyCharacterManifest: Record<JourneyCharacter, JourneyCharacter
       talking: ["Talk", "talk", "emote-yes", "Wave", "wave", "Idle", "idle"],
       listening: ["Listen", "listen", "Idle", "idle", "emote-no"],
       pointing: ["Point", "point", "interact-right", "emote-yes", "Wave", "wave"],
+      waving: ["Wave", "wave", "emote-yes", "Idle", "idle"],
       celebrate: ["Celebrate", "celebrate", "emote-yes", "jump", "Wave", "wave"],
       react: ["React", "react", "Think", "think", "Listen", "listen", "Idle", "idle"],
       curious: ["Curious", "curious", "Think", "think", "Listen", "listen", "Idle", "idle"],

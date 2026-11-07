@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { journeyCharacterManifest } from "@/lib/journey-characters";
 import type { JourneyDialogue } from "@/lib/journey-dialogue";
 import { requestNarrationAudio } from "@/lib/journey-audio";
-import { narrationDwellMs } from "@/lib/journey-narration";
 
 type Props = {
   dialogue: JourneyDialogue;
@@ -24,7 +23,6 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
   const [speed, setSpeed] = useState(dialogue.speed);
   const [message, setMessage] = useState("Captions remain available even when device narration is off.");
   const utteranceKey = useRef(0);
-  const completionTimer = useRef<number | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -34,22 +32,15 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
   }, []);
 
   useEffect(() => {
+    stopNarration();
     setSpeed(dialogue.speed);
     setPaused(false);
     if (playing && !muted) void playNarration(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dialogue.speech, playing]);
-
-  function clearCompletionTimer() {
-    if (completionTimer.current !== null) {
-      window.clearTimeout(completionTimer.current);
-      completionTimer.current = null;
-    }
-  }
+  }, [dialogue.stage, dialogue.line, playing, muted]);
 
   function stopNarration() {
     utteranceKey.current += 1;
-    clearCompletionTimer();
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
     audio.current?.pause();
     audio.current = null;
@@ -59,7 +50,6 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
 
   function finish(key: number, advanceAfter: boolean, fallback = false) {
     if (key !== utteranceKey.current) return;
-    clearCompletionTimer();
     setSpeaking(false);
     setPaused(false);
     onSpeechStateChange(false);
@@ -72,17 +62,10 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
       ?? window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("en"));
   }
 
-  function scheduleFallback(key: number, advanceAfter: boolean) {
-    completionTimer.current = window.setTimeout(() => {
-      if (key !== utteranceKey.current) return;
-      window.speechSynthesis.cancel();
-      finish(key, advanceAfter, true);
-    }, narrationDwellMs(dialogue.speech) / Math.max(speed, .65));
-  }
-
   function playBrowserSpeech(key: number, advanceAfter: boolean) {
     if (!supported) {
       setMessage("Audio is unavailable in this browser. The full guide caption remains visible.");
+      finish(key, advanceAfter, true);
       return;
     }
     const synth = window.speechSynthesis;
@@ -99,7 +82,6 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
     };
     utterance.onend = () => finish(key, advanceAfter);
     utterance.onerror = () => finish(key, advanceAfter, true);
-    scheduleFallback(key, advanceAfter);
     synth.speak(utterance);
   }
 
@@ -110,7 +92,6 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
     }
     onNarrationChange(true);
     const key = ++utteranceKey.current;
-    clearCompletionTimer();
     audio.current?.pause();
     if (supported) window.speechSynthesis.cancel();
     const result = await requestNarrationAudio({ text: dialogue.speech, language: dialogue.language, speed });
@@ -133,7 +114,6 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
     if (!speaking) return;
     if (audio.current) audio.current.pause();
     if (supported) window.speechSynthesis.pause();
-    clearCompletionTimer();
     setPaused(true);
     setSpeaking(false);
     onSpeechStateChange(false);
@@ -150,14 +130,17 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
     }
   }
 
-  return <section className="journeyNarration journeyCaptionBar journeyCloudNarration" aria-label="Wise narration and subtitles">
+  const speaker = journeyCharacterManifest[dialogue.speaker];
+  return <section className="journeyNarration journeyCaptionBar journeyCloudNarration" data-speaker={dialogue.speaker} aria-label={`${speaker.name} narration and subtitles`}>
     <i className="journeyCloudLobe journeyCloudLobe-one" aria-hidden="true" />
     <i className="journeyCloudLobe journeyCloudLobe-two" aria-hidden="true" />
     <i className="journeyCloudLobe journeyCloudLobe-three" aria-hidden="true" />
+    <i className="journeyCloudLobe journeyCloudLobe-four" aria-hidden="true" />
+    <i className="journeyCloudLobe journeyCloudLobe-five" aria-hidden="true" />
     <div className="journeyCloudBody">
       <div className="journeyNarratorIdentity">
-        <img src={journeyCharacterManifest.wise.portraitPath} alt="Wise, the WrenchWise narrator bot" />
-        <span><b>Wise</b><small>Narrator bot</small></span>
+        <img src={speaker.portraitPath} alt={`${speaker.name}, the WrenchWise ${speaker.role}`} />
+        <span><b>{speaker.name}</b><small>{speaker.role}</small></span>
       </div>
       <div className="journeyNarrationCopy">
         <strong>{dialogue.heading}</strong>
@@ -165,9 +148,9 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
         <small className="journeyNarrationStatus" role="status">{message}</small>
       </div>
       <div className="journeyNarrationControls" aria-label="Narration controls">
-        <button type="button" title={paused ? "Resume narration" : speaking ? "Narrating" : "Play narration"} aria-label={paused ? "Resume narration" : speaking ? "Narrating" : "Play narration"} onClick={() => void playNarration(false)} disabled={muted}>{paused ? "▶" : speaking ? "●" : "▶"}</button>
+        <button type="button" title={paused ? "Resume narration" : speaking ? "Narrating" : "Play narration"} aria-label={paused ? "Resume narration" : speaking ? "Narrating" : "Play narration"} onClick={() => void playNarration(playing)} disabled={muted}>{paused ? "▶" : speaking ? "●" : "▶"}</button>
         <button type="button" title="Pause narration" aria-label="Pause narration" onClick={pauseNarration} disabled={!speaking}>Ⅱ</button>
-        <button type="button" title="Replay narration" aria-label="Replay narration" onClick={() => void playNarration(false)} disabled={muted}>↻</button>
+        <button type="button" title="Replay narration" aria-label="Replay narration" onClick={() => void playNarration(playing)} disabled={muted}>↻</button>
         <button type="button" className={muted ? "selected" : "secondary"} title={muted ? "Unmute narration" : "Mute narration"} aria-label={muted ? "Unmute narration" : "Mute narration"} aria-pressed={muted} onClick={toggleMute}>{muted ? "🔇" : "🔊"}</button>
         <button type="button" className={captionsVisible ? "selected" : "secondary"} title={captionsVisible ? "Hide captions" : "Show captions"} aria-label={captionsVisible ? "Hide captions" : "Show captions"} aria-pressed={captionsVisible} onClick={() => setCaptionsVisible((value) => !value)}>CC</button>
         <label title="Narration speed"><span className="srOnly">Narration speed</span><select aria-label="Narration speed" value={speed} onChange={(event) => setSpeed(Number(event.target.value))}><option value={.8}>0.8×</option><option value={.9}>0.9×</option><option value={1}>1×</option><option value={1.1}>1.1×</option></select></label>

@@ -34,7 +34,7 @@ for (const model of ["/journey-assets/learner.glb", "/journey-assets/guide.glb",
   useGLTF.preload(model);
 }
 
-export default function JourneyScene({ stage, playing, dialogue, wiseSpeaking }: { stage: JourneyStageIndex; playing: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean }) {
+export default function JourneyScene({ stage, travelling, dialogue, wiseSpeaking, onArrival }: { stage: JourneyStageIndex; travelling: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean; onArrival: () => void }) {
   return <div className="journeyCanvas" aria-label="Animated three-dimensional learner journey training world">
     <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 10.4, 17.2], fov: 34 }} gl={{ antialias: true, powerPreference: "high-performance" }} fallback={<div className="journeySceneFallback">3D training world is unavailable. The written guide remains available below.</div>}>
       <color attach="background" args={["#0a2042"]} />
@@ -45,7 +45,7 @@ export default function JourneyScene({ stage, playing, dialogue, wiseSpeaking }:
       <directionalLight castShadow position={[6, 12, 7]} intensity={2.4} color="#ffe7b7" shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
       <pointLight position={[-8, 5, 2]} intensity={1.25} color="#6ea8ff" distance={16} />
       <Suspense fallback={<WorldLoader />}>
-        <TrainingWorld stage={stage} playing={playing} dialogue={dialogue} wiseSpeaking={wiseSpeaking} />
+        <TrainingWorld stage={stage} travelling={travelling} dialogue={dialogue} wiseSpeaking={wiseSpeaking} onArrival={onArrival} />
       </Suspense>
     </Canvas>
   </div>;
@@ -69,7 +69,7 @@ function WorldLoader() {
   </group>;
 }
 
-function TrainingWorld({ stage, playing, dialogue, wiseSpeaking }: { stage: JourneyStageIndex; playing: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean }) {
+function TrainingWorld({ stage, travelling, dialogue, wiseSpeaking, onArrival }: { stage: JourneyStageIndex; travelling: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean; onArrival: () => void }) {
   const curve = useMemo(() => new THREE.CatmullRomCurve3(stops.map(([x, y, z]) => new THREE.Vector3(x, y + 0.12, z)), false, "centripetal"), []);
   return <group>
     <Stars radius={38} depth={20} count={420} factor={1.75} saturation={0} fade speed={0.18} />
@@ -80,8 +80,8 @@ function TrainingWorld({ stage, playing, dialogue, wiseSpeaking }: { stage: Jour
     {treePositions.map((position, index) => <SwayingTree key={`${position.join("-")}-${index}`} position={position} scale={index % 3 === 0 ? 1.27 : index % 2 === 0 ? 1.05 : 1.16} />)}
     {rockPositions.map((position, index) => <StaticModel key={`${position.join("-")}-${index}`} url="/journey-assets/rock.glb" position={position} scale={index % 2 ? 1.7 : 1.35} rotation={[0, index * 0.68, 0]} />)}
     {journeyStages.map((item, index) => <Station key={item.key} index={index} active={stage === index} done={stage > index} position={stops[index]} />)}
-    <NovaCharacter curve={curve} stage={stage} playing={playing} state={dialogue.characterState.nova} />
-    <WiseCharacter curve={curve} stage={stage} playing={playing} state={wiseSpeaking ? "talking" : dialogue.characterState.wise} />
+    <NovaCharacter curve={curve} stage={stage} travelling={travelling} state={dialogue.characterState.nova} />
+    <WiseCharacter curve={curve} stage={stage} travelling={travelling} state={wiseSpeaking ? "talking" : dialogue.characterState.wise} onArrival={onArrival} />
   </group>;
 }
 
@@ -227,12 +227,12 @@ function StaticModel({ url, position = [0, 0, 0], scale = 1, rotation = [0, 0, 0
   return <Clone object={scene} position={position} scale={scale} rotation={rotation} castShadow receiveShadow />;
 }
 
-function WiseCharacter({ curve, stage, playing, state }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; playing: boolean; state: JourneyCharacterState }) {
-  return <CharacterAvatar character="wise" curve={curve} stage={stage} playing={playing} offset={-.028} state={state} />;
+function WiseCharacter({ curve, stage, travelling, state, onArrival }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; travelling: boolean; state: JourneyCharacterState; onArrival: () => void }) {
+  return <CharacterAvatar character="wise" curve={curve} stage={stage} travelling={travelling} offset={-.028} state={state} onArrival={onArrival} />;
 }
 
-function NovaCharacter({ curve, stage, playing, state }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; playing: boolean; state: JourneyCharacterState }) {
-  return <CharacterAvatar character="nova" curve={curve} stage={stage} playing={playing} offset={0} state={state} />;
+function NovaCharacter({ curve, stage, travelling, state }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; travelling: boolean; state: JourneyCharacterState }) {
+  return <CharacterAvatar character="nova" curve={curve} stage={stage} travelling={travelling} offset={0} state={state} />;
 }
 
 function useCharacterAsset(character: JourneyCharacter) {
@@ -252,10 +252,11 @@ function useCharacterAsset(character: JourneyCharacter) {
   return { asset, url, usingFallback: url === asset.fallbackPath };
 }
 
-function CharacterAvatar({ curve, stage, playing, offset, character, state }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; playing: boolean; offset: number; character: JourneyCharacter; state: JourneyCharacterState }) {
+function CharacterAvatar({ curve, stage, travelling, offset, character, state, onArrival }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; travelling: boolean; offset: number; character: JourneyCharacter; state: JourneyCharacterState; onArrival?: () => void }) {
   const root = useRef<THREE.Group>(null);
   const progress = useRef(Math.max(0, stage / (journeyStages.length - 1) + offset));
   const activeAction = useRef<THREE.AnimationAction | null>(null);
+  const arrived = useRef(false);
   const { asset, url, usingFallback } = useCharacterAsset(character);
   const { scene, animations } = useGLTF(url);
   const { actions } = useAnimations(animations, root);
@@ -267,7 +268,7 @@ function CharacterAvatar({ curve, stage, playing, offset, character, state }: { 
     const scale = asset.targetHeight / Math.max(size.y, .001);
     return { scale, groundOffset: -bounds.min.y * scale };
   }, [asset.targetHeight, scene]);
-  const desiredState = playing && state === "idle" ? "walk" : state;
+  const desiredState = travelling ? "walk" : state;
   const clip = animationForCharacter(asset, desiredState, actions);
 
   useEffect(() => {
@@ -282,20 +283,25 @@ function CharacterAvatar({ curve, stage, playing, offset, character, state }: { 
 
   useFrame((state, delta) => {
     const target = THREE.MathUtils.clamp(stage / (journeyStages.length - 1) + offset, 0, .996);
-    progress.current = THREE.MathUtils.damp(progress.current, target, playing ? .62 : 3.4, delta);
+    progress.current = THREE.MathUtils.damp(progress.current, target, travelling ? .62 : 3.4, delta);
     const point = curve.getPointAt(progress.current);
     const tangent = curve.getTangentAt(Math.min(.996, progress.current + .014));
     const group = root.current;
     if (!group) return;
     group.position.set(point.x, point.y, point.z + (character === "wise" ? .38 : -.25));
     group.lookAt(point.x + tangent.x, point.y, point.z + tangent.z);
-    group.position.y += Math.sin(state.clock.elapsedTime * (playing ? 7.6 : 2.3) + offset * 10) * (playing ? .034 : .012);
+    group.position.y += Math.sin(state.clock.elapsedTime * (travelling ? 7.6 : 2.3) + offset * 10) * (travelling ? .034 : .012);
+    if (travelling && onArrival && Math.abs(progress.current - target) < .004) {
+      if (!arrived.current) onArrival();
+      arrived.current = true;
+    } else if (!travelling) arrived.current = false;
   });
 
   return <group ref={root}>
     <group position={[0, modelPlacement.groundOffset, 0]} scale={modelPlacement.scale}>
       <primitive object={scene} rotation={[0, Math.PI, 0]} castShadow receiveShadow />
       {usingFallback && <CharacterPlaceholderStyle character={character} />}
+      <CharacterMotionOverlay scene={scene} state={desiredState} moving={travelling} />
     </group>
     {character === "wise" && state === "talking" && <group position={[0, .78, 0]}>
       <pointLight color="#aee8ff" intensity={1.25} distance={2.2} />
@@ -305,6 +311,52 @@ function CharacterAvatar({ curve, stage, playing, offset, character, state }: { 
       </mesh>
     </group>}
   </group>;
+}
+
+/** Supplements the authored clips only where the GLBs have unanimated lower-leg and foot joints. */
+function CharacterMotionOverlay({ scene, state, moving }: { scene: THREE.Object3D; state: JourneyCharacterState; moving: boolean }) {
+  const skeleton = useMemo(() => {
+    const bones = new Map<string, { bone: THREE.Bone; rotation: THREE.Quaternion }>();
+    scene.traverse((object) => {
+      if (object instanceof THREE.Bone) bones.set(object.name, { bone: object, rotation: object.quaternion.clone() });
+    });
+    return bones;
+  }, [scene]);
+
+  useFrame((frame) => {
+    const wave = Math.sin(frame.clock.elapsedTime * 7.2);
+    const apply = (name: string, x = 0, y = 0, z = 0) => {
+      const entry = skeleton.get(name);
+      if (!entry) return;
+      entry.bone.quaternion.copy(entry.rotation).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)));
+    };
+
+    // The authored Walk clip drives upper legs and arms. This overlay supplies
+    // the lower-leg bend and alternating foot lift that its tracks omit.
+    if (moving) {
+      const leftLift = Math.max(0, wave);
+      const rightLift = Math.max(0, -wave);
+      apply("lowerLegL", -.48 * leftLift);
+      apply("footL", .32 * leftLift);
+      apply("lowerLegR", -.48 * rightLift);
+      apply("footR", .32 * rightLift);
+      apply("head", .025 * Math.sin(frame.clock.elapsedTime * 3.6), 0, .035 * Math.sin(frame.clock.elapsedTime * 2.2));
+      return;
+    }
+
+    if (state === "talking") {
+      const gesture = Math.sin(frame.clock.elapsedTime * 4.2);
+      apply("upperArmR", -.22 - Math.max(0, gesture) * .22, 0, -.1);
+      apply("foreArmR", -.22 - Math.max(0, gesture) * .28);
+      apply("upperArmL", -.08 - Math.max(0, -gesture) * .14, 0, .06);
+      return;
+    }
+
+    // Reset overlay-only walking joints as soon as the action changes so feet
+    // settle flat on the terrain during idle, listening, and celebrations.
+    for (const name of ["lowerLegL", "lowerLegR", "footL", "footR"]) apply(name);
+  });
+  return null;
 }
 
 /** Temporary visual identity layer for the generic rigs; omitted when production Wise/Nova GLBs exist. */

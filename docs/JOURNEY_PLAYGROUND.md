@@ -23,9 +23,16 @@ reference sheet is retained at `public/assets/references/wise-nova-approved.png`
 
 ## Dialogue and reactions
 
-`src/lib/journey-dialogue.ts` owns each stage's caption, speech text, language,
-speed, speaker, and independent Wise/Nova animation states. React UI components
-do not own narration copy.
+`src/lib/journey-dialogue.ts` owns each stage's ordered dialogue queue. Each
+line supplies the active speaker, caption, speech text, language, speed, and
+independent Wise/Nova animation states. The next line starts only after the
+active audio reports completion; stage travel begins only when that queue is
+complete. React UI components do not own narration copy.
+
+The supplied GLBs contain authored upper-leg, upper-arm, torso, head, and
+gesture tracks. The scene uses those clips and applies a small lower-leg/foot
+skeletal overlay during walking because those lower joints are present in the
+skeleton but have no authored Walk tracks.
 
 ## Audio delivery
 
@@ -35,7 +42,9 @@ been approved/configured. Do not add provider keys to client code. A future
 adapter must keep secrets server-side and return only a short-lived audio URL.
 
 The current browser fallback supports play, pause, replay, mute, captions, and
-speed. Captions always remain available if narration fails or is muted.
+speed. Captions always remain available if narration fails or is muted. The
+comic speech cloud displays only the active speaker and is repositioned for
+Wise or Nova while its compact audio controls stay outside the cloud body.
 
 ## Visual world and narrator
 

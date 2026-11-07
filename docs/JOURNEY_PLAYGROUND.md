@@ -3,15 +3,17 @@
 ## Character manifest
 
 `src/lib/journey-characters.ts` is the only place that declares the final
-character paths, temporary rigs, placeholder portraits, scale, and preferred
-animation names.
+character paths, temporary rigs, placeholder portraits, target world heights,
+and preferred animation names. The scene measures each loaded GLB bounding box
+at runtime, grounds its feet, and scales Wise to 1.28 times the destination
+station height while Nova remains 87% of Wise's height.
 
 | Character | Final production file | Current safe fallback | Placeholder portrait |
 | --- | --- | --- | --- |
 | Wise | `public/assets/characters/wise.glb` | `public/journey-assets/guide.glb` | `public/assets/characters/wise-placeholder.png` |
 | Nova | `public/assets/characters/nova.glb` | `public/journey-assets/learner.glb` | `public/assets/characters/nova-placeholder.png` |
 
-Drop the final rigged GLB files in the stated locations. The Journey scene
+The supplied rigged GLB files are in the stated locations. The Journey scene
 checks for them at runtime and uses them when present; the scene architecture,
 stages, island, stations, and path do not need changes.
 
@@ -35,15 +37,14 @@ adapter must keep secrets server-side and return only a short-lived audio URL.
 The current browser fallback supports play, pause, replay, mute, captions, and
 speed. Captions always remain available if narration fails or is muted.
 
-## Missing production assets
+## Visual world and narrator
 
-The following are not blockers for the current experience, but are needed to
-reach the final 3D character quality:
-
-- `wise.glb`: rigged Wise model with idle, walk, talk, listen, point, and
-  celebrate clips.
-- `nova.glb`: rigged Nova model with idle, walk, talk, listen, think/react,
-  and celebrate clips.
+The training world keeps its station positions, journey curve, navigation, and
+progress behaviour. Its presentation uses rounded terrain, organic vegetation,
+smooth destination buildings, a curved guidance path, and depth-aware lighting.
+The upper-centre narrator is a responsive comic cloud with Wise's avatar,
+caption, and compact audio controls; it stays independent from the backend
+narration delivery mechanism.
 
 The manifest accepts common animation names and falls back safely when a clip
-is absent.
+is absent or a production GLB cannot be loaded.

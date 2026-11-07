@@ -61,12 +61,22 @@ const stageLines: Record<JourneyStageIndex, readonly DialogueLine[]> = {
   ],
 };
 
-export const guidedJourneyDialogue: Record<JourneyStageIndex, JourneyDialogueSequence> = Object.fromEntries(
-  Object.entries(stageLines).map(([stage, lines]) => [stage, {
-    stage: Number(stage) as JourneyStageIndex,
-    lines: lines.map((line, index) => ({ stage: Number(stage) as JourneyStageIndex, line: index, language: "en-IN", speed: .88, ...line })),
-  }]),
-) as Record<JourneyStageIndex, JourneyDialogueSequence>;
+function stageSequence(stage: JourneyStageIndex): JourneyDialogueSequence {
+  return {
+    stage,
+    lines: stageLines[stage].map((line, index) => ({ stage, line: index, language: "en-IN", speed: .88, ...line })),
+  };
+}
+
+export const guidedJourneyDialogue: Record<JourneyStageIndex, JourneyDialogueSequence> = {
+  0: stageSequence(0),
+  1: stageSequence(1),
+  2: stageSequence(2),
+  3: stageSequence(3),
+  4: stageSequence(4),
+  5: stageSequence(5),
+  6: stageSequence(6),
+};
 
 export function dialogueQueueForJourneyStage(stage: JourneyStageIndex) {
   return guidedJourneyDialogue[stage].lines;

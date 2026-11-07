@@ -3,6 +3,7 @@ import type { JourneyCharacter, JourneyCharacterState } from "./journey-characte
 
 export type JourneyDialogue = {
   stage: JourneyStageIndex;
+  line: number;
   speaker: JourneyCharacter;
   characterState: Record<JourneyCharacter, JourneyCharacterState>;
   heading: string;
@@ -12,17 +13,76 @@ export type JourneyDialogue = {
   speed: number;
 };
 
-/** Content stays data-driven so stage copy, reactions, and future cloud voices do not live in UI components. */
-export const guidedJourneyDialogue: Record<JourneyStageIndex, JourneyDialogue> = {
-  0: { stage: 0, speaker: "wise", characterState: { wise: "pointing", nova: "listening" }, heading: "Sales handover", caption: "Sales records the agreed course, payment plan, and learner contact details before Operations begins work.", speech: "Welcome to the guided WrenchWise journey. Sales records the agreed course, payment plan, and learner contact details here. This gives Operations one accountable handover to review.", language: "en-IN", speed: .88 },
-  1: { stage: 1, speaker: "wise", characterState: { wise: "talking", nova: "listening" }, heading: "Onboarding queue", caption: "The learner waits safely in the Operations queue until the first onboarding call is recorded.", speech: "The learner is now waiting in the onboarding queue. An Operations teammate makes the first call and records what happened. Nothing moves forward only because someone opened the record.", language: "en-IN", speed: .88 },
-  2: { stage: 2, speaker: "wise", characterState: { wise: "pointing", nova: "listening" }, heading: "Operations call", caption: "The guide checks the handover, records the outcome, and schedules a follow-up when necessary.", speech: "This is the Operations call. Confirm the learner handover, record the call outcome, and set a follow-up when another attempt is needed. A completed call with all required checks creates the permanent learner ticket.", language: "en-IN", speed: .88 },
-  3: { stage: 3, speaker: "wise", characterState: { wise: "talking", nova: "listening" }, heading: "Learner ticket", caption: "The complete handover becomes one permanent operational record for the learner.", speech: "The handover is complete. The permanent learner ticket is now active and becomes the single place for Operations activity. It keeps onboarding, learning access, collections, and communication connected.", language: "en-IN", speed: .88 },
-  4: { stage: 4, speaker: "wise", characterState: { wise: "pointing", nova: "listening" }, heading: "Training access", caption: "Operations confirms the learner's batch and learning access without changing the commercial agreement.", speech: "Next comes training access. Operations confirms the batch and makes sure the learner can access their learning experience. The commercial agreement remains separate from this delivery step.", language: "en-IN", speed: .88 },
-  5: { stage: 5, speaker: "wise", characterState: { wise: "talking", nova: "listening" }, heading: "EMI collections", caption: "The agreed payment schedule remains fixed while only verified receipts are recorded in the payment ledger.", speech: "This is EMI collections. The agreed monthly schedule stays fixed while verified receipts are recorded in the learner ledger. If a payment is short or extra, the portal shows the difference without silently changing the agreement.", language: "en-IN", speed: .88 },
-  6: { stage: 6, speaker: "wise", characterState: { wise: "celebrate", nova: "celebrate" }, heading: "Journey complete", caption: "No immediate operational action is due; the permanent learner record remains available for future support.", speech: "The learner has no current operational action due. The ticket remains available for future support, delivery, communication, or collection activity. That completes this guided example.", language: "en-IN", speed: .88 },
+export type JourneyDialogueSequence = {
+  stage: JourneyStageIndex;
+  lines: readonly JourneyDialogue[];
 };
 
-export function dialogueForJourneyStage(stage: JourneyStageIndex) {
-  return guidedJourneyDialogue[stage];
+type DialogueLine = Omit<JourneyDialogue, "stage" | "line" | "language" | "speed">;
+
+const wise = (heading: string, caption: string, speech: string, action: JourneyCharacterState = "talking"): DialogueLine => ({ speaker: "wise", characterState: { wise: action, nova: "listening" }, heading, caption, speech });
+const nova = (heading: string, caption: string, speech: string, action: JourneyCharacterState = "talking"): DialogueLine => ({ speaker: "nova", characterState: { wise: "listening", nova: action }, heading, caption, speech });
+
+/** Ordered choreography and copy. Only one line can be active at a time. */
+const stageLines: Record<JourneyStageIndex, readonly DialogueLine[]> = {
+  0: [
+    wise("Sales handover", "Welcome. We begin with a clear handover from Sales.", "Welcome to the guided WrenchWise journey. We begin with a clear handover from Sales."),
+    nova("Sales handover", "So Operations receives the learner details before work starts?", "So Operations receives the learner details before work starts?", "curious"),
+    wise("Sales handover", "Exactly. Course, contact, and agreement details travel together.", "Exactly. The course, learner contact, and payment agreement travel together so Operations has one accountable starting point.", "pointing"),
+  ],
+  1: [
+    wise("Onboarding queue", "The learner now waits safely for an Operations call.", "The learner now waits safely in the onboarding queue for an Operations call."),
+    nova("Onboarding queue", "Opening the record alone does not move it forward.", "Opening the record alone does not move it forward. The call outcome must be recorded.", "react"),
+    wise("Onboarding queue", "Correct. The queue protects the learner until the first call is captured.", "Correct. The queue protects the learner until the first call and any required follow-up are captured.", "pointing"),
+  ],
+  2: [
+    wise("Operations call", "This is where the handover is confirmed with the learner.", "This is the Operations call. Confirm the learner handover and record the call outcome."),
+    nova("Operations call", "What happens if another attempt is needed?", "What happens if another attempt is needed?", "curious"),
+    wise("Operations call", "Set a follow-up. Completion with all checks creates the permanent ticket.", "Set a follow-up for another attempt. A completed call with all required checks creates the permanent learner ticket.", "pointing"),
+  ],
+  3: [
+    wise("Learner ticket", "The handover has become one permanent Operations record.", "The handover is complete. The permanent learner ticket is now active."),
+    nova("Learner ticket", "One record connects the learner's Operations work.", "One record connects the learner's Operations activity without mixing the underlying statuses.", "react"),
+    wise("Learner ticket", "Exactly. Onboarding, learning, collections, and messages stay connected here.", "Exactly. Onboarding, learning access, collections, and communication remain connected from this permanent record.", "pointing"),
+  ],
+  4: [
+    wise("Training access", "Operations confirms the right batch and learning access.", "Next comes training access. Operations confirms the batch and the learner's learning access."),
+    nova("Training access", "The commercial agreement remains separate from delivery access.", "The commercial agreement remains separate from delivery access.", "react"),
+    wise("Training access", "Right. The learner can start learning without rewriting the agreement.", "Right. The learner can start learning while the commercial agreement remains protected.", "pointing"),
+  ],
+  5: [
+    wise("EMI collections", "Only verified receipts are recorded against the agreed EMI schedule.", "This is EMI collections. The agreed monthly schedule stays fixed while verified receipts are recorded."),
+    nova("EMI collections", "A short or extra receipt shows the difference without changing the agreement.", "A short or extra receipt shows the difference without silently changing the agreement.", "react"),
+    wise("EMI collections", "Exactly. The ledger keeps both the agreement and real collections visible.", "Exactly. The ledger keeps both the contractual commitment and real collections visible.", "pointing"),
+  ],
+  6: [
+    { speaker: "wise", characterState: { wise: "celebrate", nova: "celebrate" }, heading: "Journey complete", caption: "There is no immediate action due, but the learner record remains ready.", speech: "The learner has no current operational action due, but the permanent record remains ready for future work." },
+    nova("Journey complete", "The journey is complete, with support available whenever it is needed.", "The journey is complete, with support available whenever it is needed.", "celebrate"),
+  ],
+};
+
+function stageSequence(stage: JourneyStageIndex): JourneyDialogueSequence {
+  return {
+    stage,
+    lines: stageLines[stage].map((line, index) => ({ stage, line: index, language: "en-IN", speed: .88, ...line })),
+  };
+}
+
+export const guidedJourneyDialogue: Record<JourneyStageIndex, JourneyDialogueSequence> = {
+  0: stageSequence(0),
+  1: stageSequence(1),
+  2: stageSequence(2),
+  3: stageSequence(3),
+  4: stageSequence(4),
+  5: stageSequence(5),
+  6: stageSequence(6),
+};
+
+export function dialogueQueueForJourneyStage(stage: JourneyStageIndex) {
+  return guidedJourneyDialogue[stage].lines;
+}
+
+export function dialogueForJourneyStage(stage: JourneyStageIndex, line = 0) {
+  const queue = dialogueQueueForJourneyStage(stage);
+  return queue[Math.min(Math.max(line, 0), queue.length - 1)];
 }

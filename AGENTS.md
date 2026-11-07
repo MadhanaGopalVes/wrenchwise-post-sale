@@ -133,3 +133,15 @@ After completing a task, provide only:
 4. Tests or checks deliberately not run.
 
 Keep implementation reports brief and factual.
+
+### Journey choreography rules
+
+- Keep Journey dialogue in an ordered, stage-specific queue; only one speaker
+  and one caption may be active at a time.
+- Advance a dialogue queue from audio completion events. Do not use arbitrary
+  dwell timers to move between dialogue events or journey stages.
+- Reuse Wise and Nova GLB clips first. Their authored `Walk` clips drive upper
+  limbs and torso; only use the existing skeleton for a small lower-leg/foot
+  overlay where the clip has no tracks.
+- Keep the Journey world layout, station positions, navigation, and progress
+  relationships intact when correcting visual presentation.

@@ -1632,3 +1632,55 @@ tbody tr:hover { background: var(--surface-muted); }
 .journey3dMap .journeyStageButtons { top: .8rem; right: .8rem; bottom: auto; left: .8rem; background: rgba(4, 15, 36, .56); }.journey3dSpeech { max-width: 145px; font-size: 10px; }
 @media (max-width: 960px) { .journeyCaptionBar { grid-template-columns: 1fr; }.journeyCaptionBar .journeyNarrationControls { justify-content: flex-start; } }
 @media (prefers-reduced-motion: reduce) { .journey3dMap canvas { touch-action: pan-y; }.journey3dSpeech { display: none; } }
+
+/* Journey Playground v2: one cohesive local-asset 3D training world. */
+.journeyControls { display: grid; gap: .9rem; align-items: stretch; }
+.journeyToolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.journeyMode { display: grid; gap: .12rem; }
+.journeyMode strong { color: #f4f7ff; font-size: .96rem; }
+.journeyMode small { color: #9db2d5; font-size: .77rem; }
+.journeyStageRail { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .44rem; border-top: 1px solid rgba(127, 160, 218, .22); padding-top: .85rem; }
+.journeyStageRail button { display: flex; min-width: 0; min-height: 44px; align-items: center; justify-content: center; gap: .38rem; border: 1px solid #405d8c; border-radius: 8px; padding: .45rem .42rem; background: rgba(12, 31, 62, .72); color: #d7e4fa; font: 700 clamp(.64rem, .86vw, .78rem)/1.12 var(--font-ui); text-align: center; cursor: pointer; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+.journeyStageRail button:hover { transform: translateY(-1px); border-color: #85aaf0; background: #173866; }
+.journeyStageRail button span { display: grid; flex: 0 0 auto; width: 18px; height: 18px; place-items: center; border-radius: 50%; background: #274a80; color: #bdd1f4; font-size: .62rem; }
+.journeyStageRail button.selected { border-color: #ffc455; background: #684919; color: #fff0c5; box-shadow: 0 0 0 1px rgba(255, 191, 69, .16), 0 9px 22px rgba(0, 0, 0, .2); }
+.journeyStageRail button.selected span { background: #c57b13; color: white; }
+.journey3dMap { min-height: 650px; background: radial-gradient(circle at 50% 18%, #1b4777 0%, #0c254b 43%, #07172f 100%); }
+.journeyCanvas, .journeyCanvas canvas { height: 650px; min-height: 650px; }
+.journeyCanvas canvas { outline: 0; }
+.journeyCaptionBar { right: 1.1rem; bottom: 1.1rem; left: 1.1rem; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; border-color: rgba(159, 196, 255, .72); border-radius: 14px; padding: 1rem 1.1rem; background: linear-gradient(115deg, rgba(5, 20, 43, .94), rgba(9, 35, 65, .9)); box-shadow: 0 18px 44px rgba(0, 0, 0, .38); }
+.journeyCaptionBar .journeyNarrationCopy { min-width: 0; }
+.journeyCaptionBar .journeyNarrationCopy strong { color: #fff6dc; font-size: 1.07rem; }
+.journeyCaptionBar .journeyNarrationCopy p { max-width: 720px; color: #eef6ff; font-size: .94rem; }
+.journeyNarrationStatus { display: block; margin-top: .28rem; color: #ffd77e; font-size: .76rem; line-height: 1.35; }
+.journeyNarrationControls { justify-content: flex-end; align-self: center; }
+.journeyNarrationControls button { min-height: 38px; }
+.journeySceneLoading, .journeySceneFallback { min-height: 650px; height: 650px; background: radial-gradient(circle at 50% 35%, #234d7e, #0d1a34 68%); }
+.journeyInspector { background: linear-gradient(180deg, color-mix(in srgb, var(--surface, #121c2d) 92%, #0b1b3a), var(--surface, #121c2d)); }
+.journeyInspector > p { color: #9ac0ff; }
+.journeyLegend { background: var(--surface, #121c2d); }
+@media (max-width: 960px) {
+  .journey3dMap, .journeyCanvas, .journeyCanvas canvas, .journeySceneLoading, .journeySceneFallback { min-height: 540px; height: 540px; }
+  .journeyStageRail { overflow-x: auto; grid-template-columns: repeat(7, minmax(118px, 1fr)); padding-bottom: .12rem; }
+  .journeyCaptionBar { grid-template-columns: 1fr; }
+  .journeyNarrationControls { justify-content: flex-start; }
+}
+@media (max-width: 600px) {
+  .journeyToolbar { align-items: stretch; flex-direction: column; }
+  .journeyPlayback { width: 100%; }
+  .journeyPlayback button { flex: 1; }
+  .journey3dMap, .journeyCanvas, .journeyCanvas canvas, .journeySceneLoading, .journeySceneFallback { min-height: 470px; height: 470px; }
+  .journeyCaptionBar { right: .65rem; bottom: .65rem; left: .65rem; padding: .78rem; }
+  .journeyCaptionBar .journeyNarrationCopy p { font-size: .85rem; }
+}
+
+/* Wise cloud narrator: intentional top-centre overlay, with captions independent from audio availability. */
+.journeyCaptionBar { top: 1rem; right: auto; bottom: auto; left: 50%; width: min(820px, calc(100% - 2rem)); transform: translateX(-50%); grid-template-columns: auto minmax(0, 1fr); align-items: center; border: 1px solid rgba(174, 210, 255, .72); border-radius: 28px 28px 24px 24px; padding: .72rem .92rem .78rem; background: linear-gradient(126deg, rgba(245, 251, 255, .94), rgba(188, 219, 255, .91) 53%, rgba(222, 234, 255, .94)); box-shadow: 0 16px 42px rgba(1, 14, 43, .48), inset 0 1px rgba(255, 255, 255, .9); color: #102448; }
+.journeyCaptionBar::after { content: ""; position: absolute; bottom: -12px; left: 18%; width: 24px; height: 24px; border-right: 1px solid rgba(174, 210, 255, .72); border-bottom: 1px solid rgba(174, 210, 255, .72); background: #dcecff; transform: rotate(45deg); }
+.journeyNarratorIdentity { position: relative; z-index: 1; display: flex; align-items: center; gap: .48rem; min-width: 118px; }
+.journeyNarratorIdentity img { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 5px 9px rgba(23, 77, 145, .35)); }
+.journeyNarratorIdentity span { display: grid; gap: .05rem; }.journeyNarratorIdentity b { color: #173e82; font-size: .9rem; }.journeyNarratorIdentity small { color: #48648e; font-size: .67rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.journeyCaptionBar .journeyNarrationCopy { position: relative; z-index: 1; gap: .15rem; }.journeyCaptionBar .journeyNarrationCopy strong { color: #102954; font-size: 1rem; }.journeyCaptionBar .journeyNarrationCopy p { color: #1e3d68; font-size: .87rem; line-height: 1.35; }.journeyCaptionBar .journeyNarrationStatus { color: #4d6282; font-size: .69rem; }
+.journeyCaptionBar .journeyNarrationControls { position: relative; z-index: 1; grid-column: 1 / -1; justify-content: flex-end; gap: .32rem; max-width: none; padding-top: .24rem; border-top: 1px solid rgba(47, 91, 148, .22); }.journeyCaptionBar .journeyNarrationControls button { min-height: 32px; border-color: #668cbd; background: rgba(255, 255, 255, .72); color: #173c70; font-size: .69rem; }.journeyCaptionBar .journeyNarrationControls button:first-child { background: #1f61d1; color: white; border-color: #174ea9; }.journeyCaptionBar .journeyNarrationControls button.selected { background: #d9ebff; color: #153a72; border-color: #5693dc; }.journeyCaptionBar .journeyNarrationControls label { color: #345a8c; font-size: .64rem; }.journeyCaptionBar .journeyNarrationControls select { min-height: 30px; border-color: #668cbd; color: #173c70; background: rgba(255, 255, 255, .85); font-size: .67rem; }
+@media (max-width: 960px) { .journeyCaptionBar { width: min(680px, calc(100% - 1.3rem)); }.journeyCaptionBar .journeyNarrationControls { justify-content: flex-start; }.journeyCaptionBar::after { left: 13%; } }
+@media (max-width: 600px) { .journeyCaptionBar { top: .65rem; border-radius: 19px; padding: .58rem; }.journeyNarratorIdentity { min-width: 0; }.journeyNarratorIdentity img { width: 44px; height: 44px; }.journeyNarratorIdentity small { display: none; }.journeyCaptionBar .journeyNarrationCopy strong { font-size: .88rem; }.journeyCaptionBar .journeyNarrationCopy p { font-size: .76rem; }.journeyCaptionBar .journeyNarrationControls { gap: .25rem; }.journeyCaptionBar .journeyNarrationControls button { padding: .35rem .42rem; font-size: .62rem; } }

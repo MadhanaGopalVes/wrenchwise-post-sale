@@ -1,58 +1,302 @@
 "use client";
 
-import { useMemo, useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { ContactShadows, Html, Line, OrbitControls, Sparkles, Stars, useTexture } from "@react-three/drei";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Clone, Line, Sparkles, Stars, useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { journeyStages, type JourneyStageIndex } from "@/lib/journey-playground";
+import { animationForCharacter, journeyCharacterManifest, type JourneyCharacter, type JourneyCharacterState } from "@/lib/journey-characters";
+import type { JourneyDialogue } from "@/lib/journey-dialogue";
 
 type Vec3 = [number, number, number];
-const stops: Vec3[] = [[-6.2, .12, .28], [-4.15, .12, -.58], [-2.1, .12, .32], [0, .12, -.6], [2.05, .12, .3], [4.12, .12, -.56], [6.18, .12, .25]];
-const colours = ["#58de8d", "#37d49b", "#ffc54b", "#7ea6ff", "#b596ff", "#50d4f2", "#62e2ae"];
-const icons = ["↗", "⌂", "☎", "▣", "▱", "₹", "✓"];
 
-export default function JourneyScene({ stage, playing, narrationEnabled }: { stage: JourneyStageIndex; playing: boolean; narrationEnabled: boolean }) {
-  return <div className="journeyCanvas" aria-label="Animated three dimensional learner journey">
-    <Canvas shadows dpr={[1, 1.45]} camera={{ position: [0, 6.8, 14.1], fov: 39 }} gl={{ antialias: true, powerPreference: "high-performance" }} fallback={<div className="journeySceneFallback">3D view is unavailable. Use the caption below to follow the guided journey.</div>}>
-      <color attach="background" args={["#071634"]} /><fog attach="fog" args={["#071634", 14, 25]} />
-      <ambientLight intensity={1.12} /><hemisphereLight args={["#b0c7ff", "#173d4e", 1.5]} /><directionalLight castShadow position={[5, 10, 8]} intensity={2.35} color="#ffe0ae" shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
-      <World stage={stage} playing={playing} narrationEnabled={narrationEnabled} />
-      <OrbitControls enablePan={false} enableZoom={false} minPolarAngle={.86} maxPolarAngle={.98} minAzimuthAngle={-.28} maxAzimuthAngle={.28} target={[0, 1, 0]} />
+const stops: Vec3[] = [
+  [-6.25, 0.1, 0.95],
+  [-4.15, 0.1, -0.72],
+  [-2.05, 0.1, 0.4],
+  [0, 0.1, -0.62],
+  [2.05, 0.1, 0.34],
+  [4.15, 0.1, -0.68],
+  [6.25, 0.1, 0.92],
+];
+
+const stationModels = [
+  "/journey-assets/station-1.glb",
+  "/journey-assets/station-2.glb",
+  "/journey-assets/station-3.glb",
+  "/journey-assets/station-4.glb",
+  "/journey-assets/station-5.glb",
+  "/journey-assets/station-6.glb",
+  "/journey-assets/station-7.glb",
+] as const;
+
+const stageColours = ["#5fe7a0", "#53d6a4", "#ffc65a", "#7aa7ff", "#c0a4ff", "#61d8f4", "#74e8af"] as const;
+const treePositions: Vec3[] = [
+  [-7.65, 0, -1.6], [-7.1, 0, 2.35], [-5.55, 0, -2.55], [-5.05, 0, 2.8],
+  [-3.1, 0, -2.68], [-2.55, 0, 2.55], [-.55, 0, 2.8], [.9, 0, -2.78],
+  [2.65, 0, -2.58], [3.3, 0, 2.7], [5.45, 0, -2.65], [6.05, 0, 2.4], [7.6, 0, -1.5],
+];
+const rockPositions: Vec3[] = [[-6.9, 0, -3.3], [-4.1, 0, -3.1], [-1.4, 0, -3.45], [1.7, 0, -3.25], [4.2, 0, -3.35], [6.7, 0, -3.1], [-7.45, 0, .25], [7.45, 0, .15]];
+
+for (const model of ["/journey-assets/learner.glb", "/journey-assets/guide.glb", "/journey-assets/bridge.glb", "/journey-assets/tree.glb", "/journey-assets/rock.glb", ...stationModels]) {
+  useGLTF.preload(model);
+}
+
+export default function JourneyScene({ stage, playing, dialogue, wiseSpeaking }: { stage: JourneyStageIndex; playing: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean }) {
+  return <div className="journeyCanvas" aria-label="Animated three-dimensional learner journey training world">
+    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 8.8, 17.8], fov: 39 }} gl={{ antialias: true, powerPreference: "high-performance" }} fallback={<div className="journeySceneFallback">3D training world is unavailable. The written guide remains available below.</div>}>
+      <color attach="background" args={["#07172f"]} />
+      <fog attach="fog" args={["#07172f", 15, 28]} />
+      <CinematicCamera />
+      <ambientLight intensity={1.18} />
+      <hemisphereLight args={["#8ab4ff", "#17423c", 1.35]} />
+      <directionalLight castShadow position={[6, 11, 7]} intensity={2.25} color="#ffe4ad" shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
+      <Suspense fallback={<WorldLoader />}>
+        <TrainingWorld stage={stage} playing={playing} dialogue={dialogue} wiseSpeaking={wiseSpeaking} />
+      </Suspense>
     </Canvas>
   </div>;
 }
 
-function World({ stage, playing, narrationEnabled }: { stage: JourneyStageIndex; playing: boolean; narrationEnabled: boolean }) {
-  const curve = useMemo(() => new THREE.CatmullRomCurve3(stops.map(([x, y, z]) => new THREE.Vector3(x, y + .65, z)), false, "centripetal"), []);
+function CinematicCamera() {
+  const camera = useThree((state) => state.camera);
+  useEffect(() => {
+    camera.lookAt(0, 0.8, -0.15);
+    camera.updateProjectionMatrix();
+  }, [camera]);
+  return null;
+}
+
+function WorldLoader() {
   return <group>
-    <Backdrop /><Stars radius={42} depth={18} count={380} factor={1.7} saturation={0} fade speed={.25} /><Sparkles count={38} scale={[17, 5, 7]} size={1.35} speed={.2} color="#d7e5ff" />
-    <Ground /><Water /><JourneyPath curve={curve} stage={stage} />
-    {journeyStages.map((item, index) => <Station key={item.key} index={index} title={item.title} icon={icons[index]} colour={colours[index]} active={stage === index} done={stage > index} position={stops[index]} />)}
-    <Traveller curve={curve} stage={stage} moving={playing} type="learner" offset={0} /><Traveller curve={curve} stage={stage} moving={playing} type="guide" offset={-.04} speaking={narrationEnabled && playing} />
-    <ContactShadows position={[0, .02, 0]} opacity={.44} scale={18} blur={2.4} far={5} />
+    <mesh rotation={[-Math.PI / 2, 0, 0]}>
+      <circleGeometry args={[8.8, 64]} />
+      <meshStandardMaterial color="#214f58" roughness={1} />
+    </mesh>
   </group>;
 }
 
-function Backdrop() {
-  const texture = useTexture("/journey-island-v1.png");
-  return <mesh position={[0, 4.15, -7.2]}><planeGeometry args={[22, 12.4]} /><meshBasicMaterial map={texture} fog={false} /></mesh>;
-}
-function Ground() { return <group><mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[8.65, 72]} /><meshStandardMaterial color="#2f895c" roughness={.95} /></mesh><mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, .012, 0]}><circleGeometry args={[7.9, 72]} /><meshStandardMaterial color="#459c63" roughness={1} /></mesh>{([-7.6, -5.45, -3.2, -1, 1.15, 3.2, 5.45, 7.5] as number[]).map((x, index) => <Pine key={x} position={[x, .05, index % 2 ? 2.75 : -2.85]} />)}</group>; }
-function Water() { const river = useRef<THREE.Mesh>(null); const fall = useRef<THREE.Group>(null); useFrame((state) => { if (river.current) river.current.position.z = -2.82 + Math.sin(state.clock.elapsedTime * .8) * .05; if (fall.current) fall.current.position.y = 2.35 + Math.sin(state.clock.elapsedTime * 1.6) * .08; }); return <group><mesh ref={river} rotation={[-Math.PI / 2, 0, 0]} position={[0, .024, -2.82]}><planeGeometry args={[17, 1.65]} /><meshStandardMaterial color="#0f9dd7" metalness={.35} roughness={.18} emissive="#0a5d96" emissiveIntensity={.24} /></mesh><group ref={fall} position={[0, 2.35, -6.7]}>{[-.45, -.15, .15, .45].map((x) => <mesh key={x} position={[x, 0, 0]}><boxGeometry args={[.18, 2.15, .1]} /><meshStandardMaterial color="#a8f1ff" emissive="#34bde8" emissiveIntensity={.7} transparent opacity={.67} /></mesh>)}</group></group>; }
-function Pine({ position }: { position: Vec3 }) { const tree = useRef<THREE.Group>(null); useFrame((state) => { if (tree.current) tree.current.rotation.z = Math.sin(state.clock.elapsedTime * .55 + position[0]) * .025; }); return <group ref={tree} position={position} scale={.72}><mesh castShadow position={[0, .45, 0]}><cylinderGeometry args={[.12, .17, .9, 7]} /><meshStandardMaterial color="#704632" /></mesh><mesh castShadow position={[0, 1.22, 0]}><coneGeometry args={[.68, 1.75, 7]} /><meshStandardMaterial color="#136046" /></mesh><mesh castShadow position={[.1, 1.58, .03]}><coneGeometry args={[.46, 1.08, 7]} /><meshStandardMaterial color="#32a366" /></mesh></group>; }
-
-function JourneyPath({ curve, stage }: { curve: THREE.Curve<THREE.Vector3>; stage: JourneyStageIndex }) { const points = curve.getPoints(140); return <group><Line points={points.map((point) => new THREE.Vector3(point.x, .08, point.z))} color="#f2dfad" lineWidth={7} /><Line points={points.slice(0, Math.max(2, Math.round((stage / 6) * points.length))).map((point) => new THREE.Vector3(point.x, .115, point.z))} color="#63ec9f" lineWidth={10} /></group>; }
-
-function Station({ index, title, icon, colour, active, done, position }: { index: number; title: string; icon: string; colour: string; active: boolean; done: boolean; position: Vec3 }) {
-  const lamp = useRef<THREE.PointLight>(null); useFrame((state) => { if (lamp.current) lamp.current.intensity = (active ? 4.6 : done ? 2 : 1) + Math.sin(state.clock.elapsedTime * 3 + index) * .18; });
-  return <group position={position}><mesh receiveShadow position={[0, .1, 0]}><cylinderGeometry args={[.92, 1.06, .22, 8]} /><meshStandardMaterial color={active ? "#6b4a18" : done ? "#1a6e48" : "#263e66"} /></mesh><mesh castShadow position={[0, .72, 0]}><boxGeometry args={[.93, 1.2, .78]} /><meshStandardMaterial color={active ? "#bc7820" : done ? "#268057" : "#3d6598"} /></mesh><mesh castShadow position={[0, 1.57, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[.78, .58, 4]} /><meshStandardMaterial color={active ? "#ffd06a" : colour} /></mesh><Landmark index={index} active={active} colour={colour} /><pointLight ref={lamp} position={[0, 1.88, .32]} distance={3.4} color={active ? "#ffca55" : colour} />
-    <Html position={[0, 2.45, 0]} center distanceFactor={10} transform sprite><div className={`journey3dLabel ${active ? "current" : done ? "done" : ""}`}><b>{icon}</b><span>{title}</span></div></Html>{active && <Html position={[0, 3.12, 0]} center distanceFactor={10} transform sprite><div className="journey3dAttention">Guide is explaining</div></Html>}
+function TrainingWorld({ stage, playing, dialogue, wiseSpeaking }: { stage: JourneyStageIndex; playing: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean }) {
+  const curve = useMemo(() => new THREE.CatmullRomCurve3(stops.map(([x, y, z]) => new THREE.Vector3(x, y + 0.12, z)), false, "centripetal"), []);
+  return <group>
+    <Stars radius={38} depth={20} count={420} factor={1.75} saturation={0} fade speed={0.18} />
+    <Sparkles count={54} scale={[18, 5, 8]} size={1.5} speed={0.22} color="#d7ecff" />
+    <IslandTerrain />
+    <RiverAndBridge />
+    <JourneyPath curve={curve} stage={stage} />
+    {treePositions.map((position, index) => <SwayingTree key={`${position.join("-")}-${index}`} position={position} scale={index % 3 === 0 ? 1.27 : index % 2 === 0 ? 1.05 : 1.16} />)}
+    {rockPositions.map((position, index) => <StaticModel key={`${position.join("-")}-${index}`} url="/journey-assets/rock.glb" position={position} scale={index % 2 ? 1.7 : 1.35} rotation={[0, index * 0.68, 0]} />)}
+    {journeyStages.map((item, index) => <Station key={item.key} index={index} active={stage === index} done={stage > index} position={stops[index]} />)}
+    <NovaCharacter curve={curve} stage={stage} playing={playing} state={dialogue.characterState.nova} />
+    <WiseCharacter curve={curve} stage={stage} playing={playing} state={wiseSpeaking ? "talking" : dialogue.characterState.wise} />
   </group>;
 }
-function Landmark({ index, active, colour }: { index: number; active: boolean; colour: string }) { const glow = active ? .65 : .25; if (index === 2) return <group position={[0, 2.12, .02]}><mesh rotation={[0, 0, -.35]}><torusGeometry args={[.3, .1, 10, 20, Math.PI]} /><meshStandardMaterial color="#fff0bc" emissive="#f4a328" emissiveIntensity={glow} /></mesh><mesh position={[0, -.08, 0]}><boxGeometry args={[.16, .4, .14]} /><meshStandardMaterial color="#fff0bc" /></mesh></group>; if (index === 4) return <group position={[0, 2.1, .03]}><mesh><boxGeometry args={[.62, .35, .08]} /><meshStandardMaterial color="#e7f2ff" emissive={colour} emissiveIntensity={glow} /></mesh><mesh position={[0, -.27, 0]}><boxGeometry args={[.42, .06, .08]} /><meshStandardMaterial color="#e7f2ff" /></mesh></group>; return <mesh position={[0, 2.1, .02]}><sphereGeometry args={[.28, 12, 9]} /><meshStandardMaterial color="#eff8ff" emissive={colour} emissiveIntensity={glow} /></mesh>; }
 
-function Traveller({ curve, stage, moving, type, offset, speaking = false }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; moving: boolean; type: "learner" | "guide"; offset: number; speaking?: boolean }) {
-  const group = useRef<THREE.Group>(null); const arm = useRef<THREE.Group>(null); const progress = useRef(Math.max(0, stage / 6 + offset));
-  useFrame((state, delta) => { const target = Math.max(0, Math.min(.995, stage / 6 + offset)); progress.current = THREE.MathUtils.damp(progress.current, target, moving ? .95 : 4, delta); const point = curve.getPointAt(progress.current); const tangent = curve.getTangentAt(Math.min(.995, progress.current + .015)); group.current?.position.set(point.x, point.y, point.z); group.current?.lookAt(point.x + tangent.x, point.y, point.z + tangent.z); if (group.current) group.current.position.y += Math.sin(state.clock.elapsedTime * (moving ? 8 : 2.5) + offset) * (moving ? .065 : .018); if (arm.current) arm.current.rotation.x = speaking ? Math.sin(state.clock.elapsedTime * 4) * .4 - .5 : moving ? Math.sin(state.clock.elapsedTime * 8) * .35 : 0; });
-  const learner = type === "learner"; return <group ref={group} scale={1.05}><mesh castShadow position={[0, .35, 0]}><sphereGeometry args={[.22, 16, 13]} /><meshStandardMaterial color="#ffcaab" /></mesh><mesh castShadow position={[0, -.07, 0]}><capsuleGeometry args={[.24, .62, 8, 12]} /><meshStandardMaterial color={learner ? "#f2b94c" : "#3e82e5"} /></mesh><mesh castShadow position={[0, .59, .01]}><sphereGeometry args={[.25, 16, 13]} /><meshStandardMaterial color={learner ? "#493026" : "#172c5f"} /></mesh><group ref={arm} position={[.29, .02, 0]}><mesh castShadow rotation={[0, 0, -.32]}><capsuleGeometry args={[.075, .42, 6, 9]} /><meshStandardMaterial color={learner ? "#f2b94c" : "#3e82e5"} /></mesh></group><mesh castShadow position={[-.29, .02, 0]} rotation={[0, 0, .32]}><capsuleGeometry args={[.075, .42, 6, 9]} /><meshStandardMaterial color={learner ? "#f2b94c" : "#3e82e5"} /></mesh>{learner ? <mesh castShadow position={[0, -.52, 0]}><boxGeometry args={[.42, .19, .22]} /><meshStandardMaterial color="#4f73b9" /></mesh> : <group><mesh position={[0, .42, .22]}><torusGeometry args={[.24, .04, 8, 18, Math.PI]} /><meshStandardMaterial color="#e4f6ff" /></mesh><mesh position={[.23, .35, .22]}><sphereGeometry args={[.06, 10, 8]} /><meshStandardMaterial color="#e4f6ff" /></mesh></group>}{type === "guide" && speaking && <Html position={[0, 1.55, 0]} center distanceFactor={9} transform sprite><div className="journey3dSpeech">I’ll explain this step.</div></Html>}</group>;
+function IslandTerrain() {
+  return <group>
+    <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} scale={[1.16, 1, 0.8]}>
+      <circleGeometry args={[10.2, 96]} />
+      <meshStandardMaterial color="#1d5d4d" roughness={0.94} />
+    </mesh>
+    <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.075, 0]} scale={[1.04, 1, 0.72]}>
+      <circleGeometry args={[9.5, 96]} />
+      <meshStandardMaterial color="#4d995a" roughness={1} />
+    </mesh>
+    <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 2.85]} scale={[.92, 1, .32]}>
+      <circleGeometry args={[7.8, 72]} />
+      <meshStandardMaterial color="#6bac62" roughness={1} />
+    </mesh>
+  </group>;
+}
+
+function RiverAndBridge() {
+  const water = useRef<THREE.Group>(null);
+  const falls = useRef<THREE.Group>(null);
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    if (water.current) water.current.position.x = Math.sin(t * 0.36) * 0.08;
+    if (falls.current) falls.current.position.y = Math.sin(t * 1.05) * 0.05;
+  });
+  return <group>
+    <group ref={water} position={[0, -0.05, -3.25]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[18.5, 2.35, 1, 1]} />
+        <meshStandardMaterial color="#147db9" roughness={0.16} metalness={0.52} emissive="#073f74" emissiveIntensity={0.42} />
+      </mesh>
+      {[-7.2, -4.8, -2.3, 0.3, 2.8, 5.3, 7.7].map((x, index) => <WaterRipple key={x} x={x} phase={index} />)}
+    </group>
+    <StaticModel url="/journey-assets/bridge.glb" position={[0, 0.12, -3.25]} scale={[3.15, 1.35, 1.7]} rotation={[0, Math.PI / 2, 0]} />
+    <group ref={falls} position={[0, 1.28, -5.28]}>
+      {[-0.72, -0.36, 0, .36, .72].map((x, index) => <mesh key={x} position={[x, 0, index % 2 ? 0.02 : 0]}>
+        <planeGeometry args={[.2, 2.25]} />
+        <meshStandardMaterial color="#a9e9ff" emissive="#38c4ec" emissiveIntensity={0.75} transparent opacity={0.63} />
+      </mesh>)}
+    </group>
+  </group>;
+}
+
+function WaterRipple({ x, phase }: { x: number; phase: number }) {
+  const ripple = useRef<THREE.Mesh>(null);
+  useFrame((state) => {
+    if (!ripple.current) return;
+    const flow = (state.clock.elapsedTime * 0.55 + phase * 1.7) % 2.35;
+    ripple.current.position.z = -1.15 + flow;
+    ripple.current.rotation.z = Math.sin(state.clock.elapsedTime * 1.8 + phase) * 0.1;
+  });
+  return <mesh ref={ripple} position={[x, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+    <planeGeometry args={[1.34, .055]} />
+    <meshBasicMaterial color="#c9f5ff" transparent opacity={0.55} />
+  </mesh>;
+}
+
+function JourneyPath({ curve, stage }: { curve: THREE.Curve<THREE.Vector3>; stage: JourneyStageIndex }) {
+  const points = curve.getPoints(140);
+  const completeAt = Math.max(2, Math.floor((stage / (journeyStages.length - 1)) * points.length));
+  return <group>
+    <Line points={points.map((point) => new THREE.Vector3(point.x, .075, point.z))} color="#f4e5bd" lineWidth={6} />
+    <Line points={points.slice(0, completeAt).map((point) => new THREE.Vector3(point.x, .1, point.z))} color="#66e9a3" lineWidth={9} />
+  </group>;
+}
+
+function Station({ index, active, done, position }: { index: number; active: boolean; done: boolean; position: Vec3 }) {
+  const halo = useRef<THREE.Mesh>(null);
+  const light = useRef<THREE.PointLight>(null);
+  useFrame((state) => {
+    const pulse = .92 + Math.sin(state.clock.elapsedTime * 2.2 + index) * 0.08;
+    if (halo.current) {
+      halo.current.scale.setScalar(active ? pulse : done ? .9 : .76);
+      halo.current.rotation.z = state.clock.elapsedTime * (active ? .3 : .1);
+    }
+    if (light.current) light.current.intensity = active ? 3.8 + Math.sin(state.clock.elapsedTime * 2.8) * .4 : done ? 1.7 : .62;
+  });
+  const colour = stageColours[index];
+  return <group position={position}>
+    <mesh ref={halo} rotation={[-Math.PI / 2, 0, 0]} position={[0, .028, 0]}>
+      <torusGeometry args={[1.08, active ? .075 : .045, 10, 48]} />
+      <meshBasicMaterial color={active ? "#ffca59" : done ? "#5fe7a0" : "#7897c9"} transparent opacity={active ? .95 : done ? .8 : .42} />
+    </mesh>
+    <StaticModel url={stationModels[index]} position={[0, .06, 0]} scale={.72} rotation={[0, index % 2 ? .12 : -.1, 0]} />
+    <pointLight ref={light} position={[0, 2.15, .45]} distance={4.4} color={active ? "#ffd16a" : colour} />
+    {active && <mesh position={[0, 2.12, 0]}>
+      <sphereGeometry args={[.12, 18, 12]} />
+      <meshBasicMaterial color="#fff1b9" />
+    </mesh>}
+  </group>;
+}
+
+function SwayingTree({ position, scale }: { position: Vec3; scale: number }) {
+  const group = useRef<THREE.Group>(null);
+  useFrame((state) => {
+    if (group.current) group.current.rotation.z = Math.sin(state.clock.elapsedTime * .45 + position[0] * .7) * .026;
+  });
+  return <group ref={group} position={position} scale={scale}>
+    <StaticModel url="/journey-assets/tree.glb" />
+  </group>;
+}
+
+function StaticModel({ url, position = [0, 0, 0], scale = 1, rotation = [0, 0, 0] }: { url: string; position?: Vec3; scale?: number | Vec3; rotation?: Vec3 }) {
+  const { scene } = useGLTF(url);
+  return <Clone object={scene} position={position} scale={scale} rotation={rotation} castShadow receiveShadow />;
+}
+
+function WiseCharacter({ curve, stage, playing, state }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; playing: boolean; state: JourneyCharacterState }) {
+  return <CharacterAvatar character="wise" curve={curve} stage={stage} playing={playing} offset={-.028} state={state} />;
+}
+
+function NovaCharacter({ curve, stage, playing, state }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; playing: boolean; state: JourneyCharacterState }) {
+  return <CharacterAvatar character="nova" curve={curve} stage={stage} playing={playing} offset={0} state={state} />;
+}
+
+function useCharacterAsset(character: JourneyCharacter) {
+  const asset = journeyCharacterManifest[character];
+  const [url, setUrl] = useState(asset.fallbackPath);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/journey/assets", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() as Promise<{ characters?: Record<string, { available?: boolean; url?: string }> }> : null)
+      .then((result) => {
+        const production = result?.characters?.[character];
+        if (active && production?.available && production.url === asset.productionPath) setUrl(asset.productionPath);
+      })
+      .catch(() => { /* The bundled temporary rig remains the safe fallback. */ });
+    return () => { active = false; };
+  }, [asset]);
+  return { asset, url, usingFallback: url === asset.fallbackPath };
+}
+
+function CharacterAvatar({ curve, stage, playing, offset, character, state }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; playing: boolean; offset: number; character: JourneyCharacter; state: JourneyCharacterState }) {
+  const root = useRef<THREE.Group>(null);
+  const progress = useRef(Math.max(0, stage / (journeyStages.length - 1) + offset));
+  const activeAction = useRef<THREE.AnimationAction | null>(null);
+  const { asset, url, usingFallback } = useCharacterAsset(character);
+  const { scene, animations } = useGLTF(url);
+  const { actions } = useAnimations(animations, root);
+  const desiredState = playing && state === "idle" ? "walk" : state;
+  const clip = animationForCharacter(asset, desiredState, actions);
+
+  useEffect(() => {
+    const next = actions[clip] ?? Object.values(actions)[0];
+    if (!next || next === activeAction.current) return;
+    const previous = activeAction.current;
+    next.reset().setEffectiveTimeScale(desiredState === "walk" ? 1.15 : 1).fadeIn(.24).play();
+    previous?.fadeOut(.22);
+    activeAction.current = next;
+    return () => { next.fadeOut(.18); };
+  }, [actions, clip, desiredState]);
+
+  useFrame((state, delta) => {
+    const target = THREE.MathUtils.clamp(stage / (journeyStages.length - 1) + offset, 0, .996);
+    progress.current = THREE.MathUtils.damp(progress.current, target, playing ? .62 : 3.4, delta);
+    const point = curve.getPointAt(progress.current);
+    const tangent = curve.getTangentAt(Math.min(.996, progress.current + .014));
+    const group = root.current;
+    if (!group) return;
+    group.position.set(point.x, point.y, point.z + (character === "wise" ? .38 : -.25));
+    group.lookAt(point.x + tangent.x, point.y, point.z + tangent.z);
+    group.position.y += Math.sin(state.clock.elapsedTime * (playing ? 7.6 : 2.3) + offset * 10) * (playing ? .034 : .012);
+  });
+
+  return <group ref={root} scale={asset.scale}>
+    <primitive object={scene} rotation={[0, Math.PI, 0]} castShadow receiveShadow />
+    {usingFallback && <CharacterPlaceholderStyle character={character} />}
+    {character === "wise" && state === "talking" && <group position={[0, .78, 0]}>
+      <pointLight color="#aee8ff" intensity={1.25} distance={2.2} />
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[.3, .025, 8, 28]} />
+        <meshBasicMaterial color="#cceeff" transparent opacity={.7} />
+      </mesh>
+    </group>}
+  </group>;
+}
+
+/** Temporary visual identity layer for the generic rigs; omitted when production Wise/Nova GLBs exist. */
+function CharacterPlaceholderStyle({ character }: { character: JourneyCharacter }) {
+  const wise = character === "wise";
+  const accent = wise ? "#2f6fe6" : "#f18424";
+  return <group>
+    <mesh position={[0, .7, .05]} scale={[.53, .39, .3]}>
+      <sphereGeometry args={[1, 24, 18]} />
+      <meshStandardMaterial color="#f5f7ff" metalness={.65} roughness={.25} />
+    </mesh>
+    <mesh position={[0, .7, .34]} scale={[.4, .2, .07]}>
+      <sphereGeometry args={[1, 24, 16]} />
+      <meshStandardMaterial color="#09162b" metalness={.5} roughness={.16} emissive="#0b355b" emissiveIntensity={.28} />
+    </mesh>
+    <pointLight position={[0, .7, .52]} color="#42dfff" intensity={.62} distance={1.4} />
+    <mesh position={[-.46, .72, .04]} rotation={[0, Math.PI / 2, 0]}>
+      <torusGeometry args={[.14, .047, 10, 20]} />
+      <meshStandardMaterial color="#ffbf37" metalness={.6} roughness={.22} />
+    </mesh>
+    <mesh position={[.46, .72, .04]} rotation={[0, Math.PI / 2, 0]}>
+      <torusGeometry args={[.14, .047, 10, 20]} />
+      <meshStandardMaterial color="#ffbf37" metalness={.6} roughness={.22} />
+    </mesh>
+    {wise ? <mesh position={[0, .3, -.18]} rotation={[.16, 0, 0]}>
+      <planeGeometry args={[.92, 1.12]} />
+      <meshStandardMaterial color={accent} metalness={.18} roughness={.7} side={THREE.DoubleSide} />
+    </mesh> : <group position={[0, .2, -.28]}>
+      <mesh><boxGeometry args={[.48, .46, .2]} /><meshStandardMaterial color={accent} metalness={.28} roughness={.45} /></mesh>
+      <mesh position={[0, .03, -.12]}><boxGeometry args={[.28, .1, .03]} /><meshStandardMaterial color="#ffc45b" emissive="#c66a10" emissiveIntensity={.2} /></mesh>
+    </group>}
+  </group>;
 }

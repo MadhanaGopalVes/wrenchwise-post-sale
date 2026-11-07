@@ -150,23 +150,28 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
     }
   }
 
-  return <section className="journeyNarration journeyCaptionBar" aria-label="Wise narration and subtitles">
-    <div className="journeyNarratorIdentity">
-      <img src={journeyCharacterManifest.wise.portraitPath} alt="Wise, the WrenchWise narrator bot" />
-      <span><b>Wise</b><small>Narrator bot</small></span>
-    </div>
-    <div className="journeyNarrationCopy">
-      <strong>{dialogue.heading}</strong>
-      {captionsVisible && <p aria-live="polite">{dialogue.caption}</p>}
-      <small className="journeyNarrationStatus" role="status">{message}</small>
-    </div>
-    <div className="journeyNarrationControls">
-      <button type="button" onClick={() => void playNarration(false)} disabled={muted}>{paused ? "Resume narration" : speaking ? "Narrating…" : "Play narration"}</button>
-      <button type="button" className="secondary" onClick={pauseNarration} disabled={!speaking}>Pause</button>
-      <button type="button" className="secondary" onClick={() => void playNarration(false)} disabled={muted}>Replay</button>
-      <button type="button" className={muted ? "selected" : "secondary"} aria-pressed={muted} onClick={toggleMute}>{muted ? "Unmute" : "Mute"}</button>
-      <button type="button" className={captionsVisible ? "selected" : "secondary"} aria-pressed={captionsVisible} onClick={() => setCaptionsVisible((value) => !value)}>{captionsVisible ? "Captions on" : "Captions off"}</button>
-      <label>Speed<select aria-label="Narration speed" value={speed} onChange={(event) => setSpeed(Number(event.target.value))}><option value={.8}>0.8×</option><option value={.9}>0.9×</option><option value={1}>1×</option><option value={1.1}>1.1×</option></select></label>
+  return <section className="journeyNarration journeyCaptionBar journeyCloudNarration" aria-label="Wise narration and subtitles">
+    <i className="journeyCloudLobe journeyCloudLobe-one" aria-hidden="true" />
+    <i className="journeyCloudLobe journeyCloudLobe-two" aria-hidden="true" />
+    <i className="journeyCloudLobe journeyCloudLobe-three" aria-hidden="true" />
+    <div className="journeyCloudBody">
+      <div className="journeyNarratorIdentity">
+        <img src={journeyCharacterManifest.wise.portraitPath} alt="Wise, the WrenchWise narrator bot" />
+        <span><b>Wise</b><small>Narrator bot</small></span>
+      </div>
+      <div className="journeyNarrationCopy">
+        <strong>{dialogue.heading}</strong>
+        {captionsVisible && <p aria-live="polite">{dialogue.caption}</p>}
+        <small className="journeyNarrationStatus" role="status">{message}</small>
+      </div>
+      <div className="journeyNarrationControls" aria-label="Narration controls">
+        <button type="button" title={paused ? "Resume narration" : speaking ? "Narrating" : "Play narration"} aria-label={paused ? "Resume narration" : speaking ? "Narrating" : "Play narration"} onClick={() => void playNarration(false)} disabled={muted}>{paused ? "▶" : speaking ? "●" : "▶"}</button>
+        <button type="button" title="Pause narration" aria-label="Pause narration" onClick={pauseNarration} disabled={!speaking}>Ⅱ</button>
+        <button type="button" title="Replay narration" aria-label="Replay narration" onClick={() => void playNarration(false)} disabled={muted}>↻</button>
+        <button type="button" className={muted ? "selected" : "secondary"} title={muted ? "Unmute narration" : "Mute narration"} aria-label={muted ? "Unmute narration" : "Mute narration"} aria-pressed={muted} onClick={toggleMute}>{muted ? "🔇" : "🔊"}</button>
+        <button type="button" className={captionsVisible ? "selected" : "secondary"} title={captionsVisible ? "Hide captions" : "Show captions"} aria-label={captionsVisible ? "Hide captions" : "Show captions"} aria-pressed={captionsVisible} onClick={() => setCaptionsVisible((value) => !value)}>CC</button>
+        <label title="Narration speed"><span className="srOnly">Narration speed</span><select aria-label="Narration speed" value={speed} onChange={(event) => setSpeed(Number(event.target.value))}><option value={.8}>0.8×</option><option value={.9}>0.9×</option><option value={1}>1×</option><option value={1.1}>1.1×</option></select></label>
+      </div>
     </div>
   </section>;
 }

@@ -20,16 +20,6 @@ const stops: Vec3[] = [
   [6.25, 0.1, 0.92],
 ];
 
-const stationModels = [
-  "/journey-assets/station-1.glb",
-  "/journey-assets/station-2.glb",
-  "/journey-assets/station-3.glb",
-  "/journey-assets/station-4.glb",
-  "/journey-assets/station-5.glb",
-  "/journey-assets/station-6.glb",
-  "/journey-assets/station-7.glb",
-] as const;
-
 const stageColours = ["#5fe7a0", "#53d6a4", "#ffc65a", "#7aa7ff", "#c0a4ff", "#61d8f4", "#74e8af"] as const;
 const treePositions: Vec3[] = [
   [-7.65, 0, -1.6], [-7.1, 0, 2.35], [-5.55, 0, -2.55], [-5.05, 0, 2.8],
@@ -38,19 +28,22 @@ const treePositions: Vec3[] = [
 ];
 const rockPositions: Vec3[] = [[-6.9, 0, -3.3], [-4.1, 0, -3.1], [-1.4, 0, -3.45], [1.7, 0, -3.25], [4.2, 0, -3.35], [6.7, 0, -3.1], [-7.45, 0, .25], [7.45, 0, .15]];
 
-for (const model of ["/journey-assets/learner.glb", "/journey-assets/guide.glb", "/journey-assets/bridge.glb", "/journey-assets/tree.glb", "/journey-assets/rock.glb", ...stationModels]) {
+const STATION_ROOF_CENTER = 1.18;
+
+for (const model of ["/journey-assets/learner.glb", "/journey-assets/guide.glb", "/journey-assets/bridge.glb", "/journey-assets/rock.glb"]) {
   useGLTF.preload(model);
 }
 
 export default function JourneyScene({ stage, playing, dialogue, wiseSpeaking }: { stage: JourneyStageIndex; playing: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean }) {
   return <div className="journeyCanvas" aria-label="Animated three-dimensional learner journey training world">
-    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 8.8, 17.8], fov: 39 }} gl={{ antialias: true, powerPreference: "high-performance" }} fallback={<div className="journeySceneFallback">3D training world is unavailable. The written guide remains available below.</div>}>
-      <color attach="background" args={["#07172f"]} />
-      <fog attach="fog" args={["#07172f", 15, 28]} />
+    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 10.4, 17.2], fov: 34 }} gl={{ antialias: true, powerPreference: "high-performance" }} fallback={<div className="journeySceneFallback">3D training world is unavailable. The written guide remains available below.</div>}>
+      <color attach="background" args={["#0a2042"]} />
+      <fog attach="fog" args={["#0a2042", 16, 30]} />
       <CinematicCamera />
-      <ambientLight intensity={1.18} />
-      <hemisphereLight args={["#8ab4ff", "#17423c", 1.35]} />
-      <directionalLight castShadow position={[6, 11, 7]} intensity={2.25} color="#ffe4ad" shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
+      <ambientLight intensity={1.28} />
+      <hemisphereLight args={["#a5c9ff", "#123c32", 1.5]} />
+      <directionalLight castShadow position={[6, 12, 7]} intensity={2.4} color="#ffe7b7" shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
+      <pointLight position={[-8, 5, 2]} intensity={1.25} color="#6ea8ff" distance={16} />
       <Suspense fallback={<WorldLoader />}>
         <TrainingWorld stage={stage} playing={playing} dialogue={dialogue} wiseSpeaking={wiseSpeaking} />
       </Suspense>
@@ -61,7 +54,7 @@ export default function JourneyScene({ stage, playing, dialogue, wiseSpeaking }:
 function CinematicCamera() {
   const camera = useThree((state) => state.camera);
   useEffect(() => {
-    camera.lookAt(0, 0.8, -0.15);
+    camera.lookAt(0, 0.55, -0.15);
     camera.updateProjectionMatrix();
   }, [camera]);
   return null;
@@ -94,18 +87,18 @@ function TrainingWorld({ stage, playing, dialogue, wiseSpeaking }: { stage: Jour
 
 function IslandTerrain() {
   return <group>
-    <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} scale={[1.16, 1, 0.8]}>
-      <circleGeometry args={[10.2, 96]} />
-      <meshStandardMaterial color="#1d5d4d" roughness={0.94} />
+    <mesh receiveShadow position={[0, -.6, 0]} scale={[10.45, .82, 7.3]}>
+      <sphereGeometry args={[1, 96, 48]} />
+      <meshStandardMaterial color="#1f6854" roughness={.88} />
     </mesh>
-    <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.075, 0]} scale={[1.04, 1, 0.72]}>
-      <circleGeometry args={[9.5, 96]} />
-      <meshStandardMaterial color="#4d995a" roughness={1} />
+    <mesh receiveShadow position={[0, -.43, 0]} scale={[9.98, .56, 6.88]}>
+      <sphereGeometry args={[1, 96, 48]} />
+      <meshStandardMaterial color="#4e9e61" roughness={.92} />
     </mesh>
-    <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 2.85]} scale={[.92, 1, .32]}>
-      <circleGeometry args={[7.8, 72]} />
-      <meshStandardMaterial color="#6bac62" roughness={1} />
-    </mesh>
+    {[[[-4.8, .06, 2.7], [3.45, .22, 1.28]], [[3.8, .03, 2.68], [2.8, .18, 1.1]], [[-1.1, .01, 2.92], [2.6, .12, .82]]].map(([position, scale], index) => <mesh key={index} receiveShadow position={position as Vec3} scale={scale as Vec3}>
+      <sphereGeometry args={[1, 48, 24]} />
+      <meshStandardMaterial color={index === 1 ? "#66a961" : "#70b968"} roughness={.95} />
+    </mesh>)}
   </group>;
 }
 
@@ -152,10 +145,25 @@ function WaterRipple({ x, phase }: { x: number; phase: number }) {
 function JourneyPath({ curve, stage }: { curve: THREE.Curve<THREE.Vector3>; stage: JourneyStageIndex }) {
   const points = curve.getPoints(140);
   const completeAt = Math.max(2, Math.floor((stage / (journeyStages.length - 1)) * points.length));
+  const pathTube = useMemo(() => new THREE.TubeGeometry(curve, 150, .17, 10, false), [curve]);
   return <group>
-    <Line points={points.map((point) => new THREE.Vector3(point.x, .075, point.z))} color="#f4e5bd" lineWidth={6} />
-    <Line points={points.slice(0, completeAt).map((point) => new THREE.Vector3(point.x, .1, point.z))} color="#66e9a3" lineWidth={9} />
+    <mesh geometry={pathTube} position={[0, -.01, 0]} receiveShadow><meshStandardMaterial color="#e9d9aa" roughness={.74} /></mesh>
+    <Line points={points.slice(0, completeAt).map((point) => new THREE.Vector3(point.x, .18, point.z))} color="#7ff0ad" lineWidth={4} />
+    {points.filter((_, index) => index % 28 === 0).map((point, index) => <GuidanceMarker key={index} position={[point.x, .22, point.z]} complete={index * 28 <= completeAt} />)}
   </group>;
+}
+
+function GuidanceMarker({ position, complete }: { position: Vec3; complete: boolean }) {
+  const marker = useRef<THREE.Mesh>(null);
+  useFrame((state) => {
+    if (!marker.current) return;
+    marker.current.position.y = .23 + Math.sin(state.clock.elapsedTime * 2.2 + position[0]) * .035;
+    marker.current.rotation.y = state.clock.elapsedTime * .7;
+  });
+  return <mesh ref={marker} position={position} rotation={[-Math.PI / 2, 0, 0]}>
+    <torusGeometry args={[.105, .026, 8, 22]} />
+    <meshBasicMaterial color={complete ? "#77efad" : "#ffd072"} transparent opacity={.9} />
+  </mesh>;
 }
 
 function Station({ index, active, done, position }: { index: number; active: boolean; done: boolean; position: Vec3 }) {
@@ -175,12 +183,29 @@ function Station({ index, active, done, position }: { index: number; active: boo
       <torusGeometry args={[1.08, active ? .075 : .045, 10, 48]} />
       <meshBasicMaterial color={active ? "#ffca59" : done ? "#5fe7a0" : "#7897c9"} transparent opacity={active ? .95 : done ? .8 : .42} />
     </mesh>
-    <StaticModel url={stationModels[index]} position={[0, .06, 0]} scale={.72} rotation={[0, index % 2 ? .12 : -.1, 0]} />
-    <pointLight ref={light} position={[0, 2.15, .45]} distance={4.4} color={active ? "#ffd16a" : colour} />
-    {active && <mesh position={[0, 2.12, 0]}>
+    <DestinationStation colour={colour} index={index} />
+    <pointLight ref={light} position={[0, 1.85, .45]} distance={4.4} color={active ? "#ffd16a" : colour} />
+    {active && <mesh position={[0, 1.88, 0]}>
       <sphereGeometry args={[.12, 18, 12]} />
       <meshBasicMaterial color="#fff1b9" />
     </mesh>}
+  </group>;
+}
+
+function DestinationStation({ colour, index }: { colour: string; index: number }) {
+  const roof = useRef<THREE.Group>(null);
+  useFrame((state) => {
+    if (roof.current) roof.current.position.y = STATION_ROOF_CENTER + Math.sin(state.clock.elapsedTime * 1.4 + index) * .025;
+  });
+  return <group>
+    <mesh castShadow receiveShadow position={[0, .13, 0]}><cylinderGeometry args={[.72, .88, .25, 40]} /><meshStandardMaterial color="#d5e4d0" roughness={.68} /></mesh>
+    <mesh castShadow receiveShadow position={[0, .53, 0]}><cylinderGeometry args={[.56, .63, .63, 40]} /><meshStandardMaterial color="#f4f0e6" roughness={.53} /></mesh>
+    <mesh castShadow receiveShadow position={[0, .58, .59]} scale={[.34, .39, .07]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#80cffa" emissive="#2f9ad4" emissiveIntensity={.42} metalness={.25} roughness={.2} /></mesh>
+    <mesh castShadow position={[0, .3, .615]}><boxGeometry args={[.3, .42, .08]} /><meshStandardMaterial color="#354f79" roughness={.42} /></mesh>
+    <group ref={roof} position={[0, STATION_ROOF_CENTER, 0]}>
+      <mesh castShadow receiveShadow scale={[.72, .27, .72]}><sphereGeometry args={[1, 40, 24]} /><meshStandardMaterial color={colour} metalness={.22} roughness={.3} /></mesh>
+      <mesh position={[0, .08, 0]}><sphereGeometry args={[.16, 20, 14]} /><meshStandardMaterial color="#fff3b3" emissive="#ffca52" emissiveIntensity={.8} /></mesh>
+    </group>
   </group>;
 }
 
@@ -190,7 +215,10 @@ function SwayingTree({ position, scale }: { position: Vec3; scale: number }) {
     if (group.current) group.current.rotation.z = Math.sin(state.clock.elapsedTime * .45 + position[0] * .7) * .026;
   });
   return <group ref={group} position={position} scale={scale}>
-    <StaticModel url="/journey-assets/tree.glb" />
+    <mesh castShadow receiveShadow position={[0, .5, 0]}><cylinderGeometry args={[.12, .16, 1, 14]} /><meshStandardMaterial color="#76503a" roughness={.86} /></mesh>
+    <mesh castShadow receiveShadow position={[-.22, 1.12, .02]} scale={[.52, .6, .48]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#2d8060" roughness={.82} /></mesh>
+    <mesh castShadow receiveShadow position={[.24, 1.2, -.03]} scale={[.6, .66, .54]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#3d9a63" roughness={.8} /></mesh>
+    <mesh castShadow receiveShadow position={[.02, 1.53, .02]} scale={[.5, .53, .45]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#58ae68" roughness={.82} /></mesh>
   </group>;
 }
 
@@ -231,6 +259,14 @@ function CharacterAvatar({ curve, stage, playing, offset, character, state }: { 
   const { asset, url, usingFallback } = useCharacterAsset(character);
   const { scene, animations } = useGLTF(url);
   const { actions } = useAnimations(animations, root);
+  const modelPlacement = useMemo(() => {
+    // GLB coordinate systems vary. Measure the loaded model so its feet meet the
+    // terrain and its visible height stays correct beside the destination stations.
+    const bounds = new THREE.Box3().setFromObject(scene);
+    const size = bounds.getSize(new THREE.Vector3());
+    const scale = asset.targetHeight / Math.max(size.y, .001);
+    return { scale, groundOffset: -bounds.min.y * scale };
+  }, [asset.targetHeight, scene]);
   const desiredState = playing && state === "idle" ? "walk" : state;
   const clip = animationForCharacter(asset, desiredState, actions);
 
@@ -256,9 +292,11 @@ function CharacterAvatar({ curve, stage, playing, offset, character, state }: { 
     group.position.y += Math.sin(state.clock.elapsedTime * (playing ? 7.6 : 2.3) + offset * 10) * (playing ? .034 : .012);
   });
 
-  return <group ref={root} scale={asset.scale}>
-    <primitive object={scene} rotation={[0, Math.PI, 0]} castShadow receiveShadow />
-    {usingFallback && <CharacterPlaceholderStyle character={character} />}
+  return <group ref={root}>
+    <group position={[0, modelPlacement.groundOffset, 0]} scale={modelPlacement.scale}>
+      <primitive object={scene} rotation={[0, Math.PI, 0]} castShadow receiveShadow />
+      {usingFallback && <CharacterPlaceholderStyle character={character} />}
+    </group>
     {character === "wise" && state === "talking" && <group position={[0, .78, 0]}>
       <pointLight color="#aee8ff" intensity={1.25} distance={2.2} />
       <mesh rotation={[Math.PI / 2, 0, 0]}>

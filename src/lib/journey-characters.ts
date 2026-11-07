@@ -8,7 +8,8 @@ export type JourneyCharacterAsset = {
   productionPath: string;
   fallbackPath: string;
   portraitPath: string;
-  scale: number;
+  /** Desired on-island height in world units. The GLB bounding box sets the actual scale. */
+  targetHeight: number;
   animationCandidates: Record<JourneyCharacterState, readonly string[]>;
 };
 
@@ -23,7 +24,8 @@ export const journeyCharacterManifest: Record<JourneyCharacter, JourneyCharacter
     productionPath: "/assets/characters/wise.glb",
     fallbackPath: "/journey-assets/guide.glb",
     portraitPath: "/assets/characters/wise-placeholder.png",
-    scale: 2.16,
+    // Stations are 1.45 world units high: Wise is intentionally 1.28× their height.
+    targetHeight: 1.86,
     animationCandidates: {
       idle: ["Idle", "idle", "stand", "idle-01"],
       walk: ["Walk", "walk", "sprint", "walk-forward"],
@@ -39,7 +41,8 @@ export const journeyCharacterManifest: Record<JourneyCharacter, JourneyCharacter
     productionPath: "/assets/characters/nova.glb",
     fallbackPath: "/journey-assets/learner.glb",
     portraitPath: "/assets/characters/nova-placeholder.png",
-    scale: 1.86,
+    // Nova remains a companion at 87% of Wise's measured in-world height.
+    targetHeight: 1.62,
     animationCandidates: {
       idle: ["Idle", "idle", "stand", "idle-01"],
       walk: ["Walk", "walk", "sprint", "walk-forward"],

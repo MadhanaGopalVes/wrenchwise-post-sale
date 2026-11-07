@@ -56,7 +56,7 @@ const stageLines: Record<JourneyStageIndex, readonly DialogueLine[]> = {
     wise("EMI collections", "Exactly. The ledger keeps both the agreement and real collections visible.", "Exactly. The ledger keeps both the contractual commitment and real collections visible.", "pointing"),
   ],
   6: [
-    wise("Journey complete", "There is no immediate action due, but the learner record remains ready.", "The learner has no current operational action due, but the permanent record remains ready for future work.", "celebrate"),
+    { speaker: "wise", characterState: { wise: "celebrate", nova: "celebrate" }, heading: "Journey complete", caption: "There is no immediate action due, but the learner record remains ready.", speech: "The learner has no current operational action due, but the permanent record remains ready for future work." },
     nova("Journey complete", "The journey is complete, with support available whenever it is needed.", "The journey is complete, with support available whenever it is needed.", "celebrate"),
   ],
 };

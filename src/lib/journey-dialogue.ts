@@ -51,7 +51,7 @@ const stageLines: Record<JourneyStageIndex, readonly DialogueLine[]> = {
     wise("Training access", "It checks course membership by the learner's exact email before inviting.", "The portal checks the existing TrainerCentral course membership by exact learner email. Enrolled means membership was verified; invited and failed remain separate states for follow-up or retry.", "pointing"),
   ],
   5: [
-    wise("EMI collections", "Collections are a separate ledger workflow, not a ticket-status change.", "Sales Initial Payment is recorded separately from the remaining contractual EMI schedule. The schedule and actual receipts are shown side by side."),
+    wise("EMI collections", "Collections are a separate ledger workflow, not a ticket-status change.", "Sales Initial Payment is recorded separately from the remaining contractual EMI schedule. The schedule and verified receipts are shown side by side."),
     nova("EMI collections", "What happens when an actual receipt differs from the agreed EMI?", "What happens when an actual receipt differs from the agreed EMI?", "react"),
     wise("EMI collections", "Operations records a verified receipt against the current contractual EMI and explains any difference.", "A receipt needs a valid amount and date, and a remark when it differs from the agreed EMI. The append-only ledger updates actual collections without rewriting a later contractual EMI.", "pointing"),
   ],

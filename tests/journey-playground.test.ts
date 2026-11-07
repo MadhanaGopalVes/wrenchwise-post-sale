@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { journeyForTicket } from "../src/lib/journey-playground.ts";
-import { narrationForJourney } from "../src/lib/journey-narration.ts";
+import { narrationDwellMs, narrationForJourney } from "../src/lib/journey-narration.ts";
+import { animationForCharacter, journeyCharacterManifest } from "../src/lib/journey-characters.ts";
+import { dialogueForJourneyStage } from "../src/lib/journey-dialogue.ts";
 import type { Ticket } from "../src/lib/tickets.ts";
 
 function ticket(overrides: Partial<Ticket> = {}): Ticket {
@@ -15,6 +17,25 @@ test("guided narration explains the selected stage without using learner data", 
   const narration = narrationForJourney({ ticketId: "", learnerName: "Sample", reference: "Training", stage: 5, nextAction: "" }, true);
   assert.match(narration.speech, /verified (payments|receipts)/i);
   assert.doesNotMatch(narration.speech, /Sample/);
+});
+test("narration fallback allows a readable caption dwell and has a safe upper bound", () => {
+  assert.equal(narrationDwellMs("Short explanation."), 8000);
+  assert.equal(narrationDwellMs(new Array(100).fill("word").join(" ")), 22000);
+});
+test("Wise and Nova keep a production asset path while retaining the known-good temporary GLB fallback", () => {
+  assert.equal(journeyCharacterManifest.wise.productionPath, "/assets/characters/wise.glb");
+  assert.equal(journeyCharacterManifest.nova.productionPath, "/assets/characters/nova.glb");
+  assert.equal(journeyCharacterManifest.wise.fallbackPath, "/journey-assets/guide.glb");
+  assert.equal(journeyCharacterManifest.nova.fallbackPath, "/journey-assets/learner.glb");
+});
+test("dialogue config drives Wise and Nova independently for every stage", () => {
+  const first = dialogueForJourneyStage(0);
+  const last = dialogueForJourneyStage(6);
+  assert.equal(first.speaker, "wise");
+  assert.equal(first.characterState.nova, "listening");
+  assert.equal(last.characterState.wise, "celebrate");
+  assert.equal(last.characterState.nova, "celebrate");
+  assert.equal(animationForCharacter(journeyCharacterManifest.wise, "talking", { "emote-yes": {} }), "emote-yes");
 });
 test("live narration prioritises the authorised learner's recorded attention", () => {
   const narration = narrationForJourney({ ticketId: "T-1", learnerName: "Learner", reference: "WW-1", stage: 2, attention: "Clarification needed", nextAction: "Resolve the recorded learner clarification." }, false);

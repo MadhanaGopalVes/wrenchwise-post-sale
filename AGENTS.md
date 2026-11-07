@@ -81,3 +81,55 @@ Work is tracked in GitHub Issues for `MadhanaGopalVes/wrenchwise-post-sale`. See
 ### Domain docs
 
 This is a single-context repository. Read `GLOSSARY.md` and relevant `docs/adr/` decisions before changing domain behavior. See `docs/agents/domain.md`.
+
+## WRENCH WISE PROJECT WORKING RULES
+
+### Project context
+
+- This is an existing Wrench Wise Journey Playground.
+- Never rebuild the application from scratch.
+- Preserve the existing architecture and working functionality.
+- Wise and Nova are the approved permanent characters.
+- Wise is the narrator and Nova is the employee companion.
+- Use the supplied production GLB assets.
+- Preserve the current narration and dialogue architecture.
+
+### Development preferences
+
+- Use Ponytail Lite mode when available.
+- Prefer the smallest complete implementation.
+- Reuse existing components, dependencies and patterns.
+- Avoid unnecessary abstractions, additional libraries and architectural changes.
+- Do not introduce unsolicited enhancements.
+- Do not redesign already approved interfaces.
+- Do not repeatedly read or analyse the entire repository when the relevant code is already understood.
+- Use the existing Graphify knowledge graph when it helps answer codebase relationship questions. Do not regenerate it unnecessarily.
+
+### Testing and token usage policy
+
+This is an explicit project instruction:
+
+- Do not independently run unit tests or integration tests.
+- Do not independently run production builds.
+- Do not start development servers for preview.
+- Do not launch browser previews.
+- Do not generate screenshots for visual quality inspection.
+- Do not run autonomous browser QA.
+- Do not run additional linting, type checking or quality audits automatically.
+- Do not launch review agents or additional subagents for routine changes.
+- Do not repeat validation processes already reported as completed.
+
+Only run these activities when I explicitly request them.
+
+Never claim that unexecuted tests or checks have passed.
+
+### Reporting expectations
+
+After completing a task, provide only:
+
+1. What was changed.
+2. Files modified.
+3. Any remaining blocker.
+4. Tests or checks deliberately not run.
+
+Keep implementation reports brief and factual.

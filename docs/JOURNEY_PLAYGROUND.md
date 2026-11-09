@@ -91,6 +91,15 @@ narration delivery mechanism.
 The manifest accepts common animation names and falls back safely when a clip
 is absent or a production GLB cannot be loaded.
 
+## Asset recovery
+
+The authored environment is the primary scene. If its GLB fails to fetch or
+parse, an asset boundary keeps the route, seven station buildings, terrain,
+water, and perimeter vegetation visible through the existing procedural world.
+If a production character fails, that character alone returns to its existing
+generic GLB; the other character and the journey interface remain available.
+The browser console records the failed asset and loader error for diagnosis.
+
 ## Blender-authored production assets
 
 The editable Blender sources are `assets/blender/source/Wise.blend`,

@@ -107,9 +107,11 @@ export default function JourneyScene({ stage, travelling, dialogue, wiseSpeaking
       <hemisphereLight args={["#a5c9ff", "#123c32", 1.5]} />
       <directionalLight castShadow position={[6, 12, 7]} intensity={2.4} color="#ffe7b7" shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
       <pointLight position={[-8, 5, 2]} intensity={1.25} color="#6ea8ff" distance={16} />
-      <Suspense fallback={<WorldLoader />}>
-        <TrainingWorld stage={stage} travelling={travelling} dialogue={dialogue} wiseSpeaking={wiseSpeaking} onArrival={onArrival} />
-      </Suspense>
+      <JourneyAssetBoundary asset="the 3D journey scene" resetKey={`journey-scene-${stage}`} fallback={<EmergencyJourneyWorld stage={stage} />}>
+        <Suspense fallback={<WorldLoader />}>
+          <TrainingWorld stage={stage} travelling={travelling} dialogue={dialogue} wiseSpeaking={wiseSpeaking} onArrival={onArrival} />
+        </Suspense>
+      </JourneyAssetBoundary>
     </Canvas>
   </div>;
 }
@@ -192,6 +194,30 @@ function FallbackWater() {
     <planeGeometry args={[18.5, 2.35]} />
     <meshStandardMaterial color="#147db9" roughness={.16} metalness={.52} emissive="#073f74" emissiveIntensity={.42} />
   </mesh>;
+}
+
+/** Last-resort primitives stay renderable when a non-asset scene component throws. */
+function EmergencyJourneyWorld({ stage }: { stage: JourneyStageIndex }) {
+  const route = useMemo(() => waypointPath(navigationRoutePoints("wise")), []);
+  const pathGeometry = useMemo(() => new THREE.TubeGeometry(route, 120, .115, 8, false), [route]);
+  return <>
+    <IslandTerrain />
+    <FallbackWater />
+    <mesh geometry={pathGeometry} position={[0, -.01, 0]} receiveShadow><meshStandardMaterial color="#e9d9aa" roughness={.74} /></mesh>
+    {destinations.map((destination, index) => <EmergencyStation key={destination.id} index={index} active={stage === index} position={stops[index]} />)}
+    <CharacterPlaceholder character="wise" stage={stage} />
+    <CharacterPlaceholder character="nova" stage={stage} />
+  </>;
+}
+
+function EmergencyStation({ index, active, position }: { index: number; active: boolean; position: Vec3 }) {
+  const colour = stageColours[index];
+  return <group position={position}>
+    <mesh castShadow receiveShadow position={[0, .13, 0]}><cylinderGeometry args={[.72, .88, .25, 32]} /><meshStandardMaterial color="#d5e4d0" roughness={.68} /></mesh>
+    <mesh castShadow receiveShadow position={[0, .53, 0]}><cylinderGeometry args={[.56, .63, .63, 32]} /><meshStandardMaterial color="#f4f0e6" roughness={.53} /></mesh>
+    <mesh castShadow receiveShadow position={[0, 1.18, 0]} scale={[.72, .27, .72]}><sphereGeometry args={[1, 32, 20]} /><meshStandardMaterial color={colour} metalness={.22} roughness={.3} /></mesh>
+    <pointLight position={[0, 1.85, .45]} distance={4.4} intensity={active ? 3.8 : .62} color={active ? "#ffd16a" : colour} />
+  </group>;
 }
 
 /** Keeps all vegetation behind the camera-side travel lane and away from every destination anchor. */

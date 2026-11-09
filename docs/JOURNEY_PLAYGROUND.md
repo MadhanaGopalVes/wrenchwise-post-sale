@@ -99,6 +99,9 @@ water, and perimeter vegetation visible through the existing procedural world.
 If a production character fails, that character alone returns to its existing
 generic GLB; the other character and the journey interface remain available.
 The browser console records the failed asset and loader error for diagnosis.
+A final scene boundary uses only Three.js primitives when any other scene
+component throws, preventing a blank canvas while preserving the stage route
+and current station.
 
 ## Blender-authored production assets
 

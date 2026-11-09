@@ -2,7 +2,7 @@
 
 import { Suspense, type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Clone, Line, Sparkles, Stars, useAnimations, useGLTF } from "@react-three/drei";
+import { Clone, Line, Sparkles, Stars, Text, useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { journeyStages, type JourneyStageIndex } from "@/lib/journey-playground";
 import { animationForCharacter, journeyCharacterManifest, type JourneyCharacter, type JourneyCharacterState } from "@/lib/journey-characters";
@@ -20,11 +20,45 @@ const stops: Vec3[] = [
   [6.25, 0.1, 0.92],
 ];
 
+type Destination = {
+  id: string;
+  stage: JourneyStageIndex;
+  dialogueStage: JourneyStageIndex;
+  buildingId: string;
+  entryWaypoint: Vec3;
+  departureWaypoint: Vec3;
+  entrance: Vec3;
+  interaction: Record<JourneyCharacter, Vec3>;
+  facing: Vec3;
+  signPosition: Vec3;
+  signReference: string;
+  arrival: Record<JourneyCharacter, JourneyCharacterState>;
+};
+
+const navigationLaneZ = 2.62;
+const destinationIds = ["sales-handover", "onboarding-queue", "operations-call", "learner-ticket", "training-access", "emi-collections", "journey-complete"] as const;
+const destinations: Destination[] = stops.map(([x, , z], index) => ({
+  id: destinationIds[index],
+  stage: index as JourneyStageIndex,
+  dialogueStage: index as JourneyStageIndex,
+  buildingId: `journey-station-${index + 1}`,
+  entryWaypoint: [x, .22, navigationLaneZ],
+  departureWaypoint: [x, .22, navigationLaneZ],
+  entrance: [x, .22, z + .92],
+  interaction: {
+    wise: [x - .62, .22, z + 1.42],
+    nova: [x + .72, .22, z + 1.58],
+  },
+  facing: [x, .72, z + .2],
+  signPosition: [x, 1.42, z + .82],
+  signReference: `${destinationIds[index]}-sign`,
+  arrival: { wise: "idle", nova: "idle" },
+}));
+
 const stageColours = ["#5fe7a0", "#53d6a4", "#ffc65a", "#7aa7ff", "#c0a4ff", "#61d8f4", "#74e8af"] as const;
 const treePositions: Vec3[] = [
-  [-7.65, 0, -1.6], [-7.1, 0, 2.35], [-5.55, 0, -2.55], [-5.05, 0, 2.8],
-  [-3.1, 0, -2.68], [-2.55, 0, 2.55], [-.55, 0, 2.8], [.9, 0, -2.78],
-  [2.65, 0, -2.58], [3.3, 0, 2.7], [5.45, 0, -2.65], [6.05, 0, 2.4], [7.6, 0, -1.5],
+  [-8.15, 0, -2.7], [-6.65, 0, -3.65], [-4.1, 0, -3.95], [-1.45, 0, -4.05],
+  [1.4, 0, -4.02], [4.05, 0, -3.82], [6.7, 0, -3.48], [8.12, 0, -2.62],
 ];
 const rockPositions: Vec3[] = [[-6.9, 0, -3.3], [-4.1, 0, -3.1], [-1.4, 0, -3.45], [1.7, 0, -3.25], [4.2, 0, -3.35], [6.7, 0, -3.1], [-7.45, 0, .25], [7.45, 0, .15]];
 
@@ -39,7 +73,7 @@ export default function JourneyScene({ stage, travelling, dialogue, wiseSpeaking
     <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 10.4, 17.2], fov: 34 }} gl={{ antialias: true, powerPreference: "high-performance" }} fallback={<div className="journeySceneFallback">3D training world is unavailable. The written guide remains available below.</div>}>
       <color attach="background" args={["#0a2042"]} />
       <fog attach="fog" args={["#0a2042", 16, 30]} />
-      <CinematicCamera />
+      <CinematicCamera stage={stage} />
       <ambientLight intensity={1.28} />
       <hemisphereLight args={["#a5c9ff", "#123c32", 1.5]} />
       <directionalLight castShadow position={[6, 12, 7]} intensity={2.4} color="#ffe7b7" shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
@@ -51,12 +85,19 @@ export default function JourneyScene({ stage, travelling, dialogue, wiseSpeaking
   </div>;
 }
 
-function CinematicCamera() {
+function CinematicCamera({ stage }: { stage: JourneyStageIndex }) {
   const camera = useThree((state) => state.camera);
-  useEffect(() => {
-    camera.lookAt(0, 0.55, -0.15);
+  const aim = useRef(new THREE.Object3D());
+  useFrame((_, delta) => {
+    const destination = destinations[stage];
+    const [x, , z] = destination.interaction.wise;
+    const cameraPosition = new THREE.Vector3(x * .16, 9.25, 16.3);
+    camera.position.lerp(cameraPosition, 1 - Math.exp(-delta * 2.6));
+    aim.current.position.copy(camera.position);
+    aim.current.lookAt(x * .5, .78, z - .2);
+    camera.quaternion.slerp(aim.current.quaternion, 1 - Math.exp(-delta * 3.2));
     camera.updateProjectionMatrix();
-  }, [camera]);
+  });
   return null;
 }
 
@@ -70,30 +111,44 @@ function WorldLoader() {
 }
 
 function TrainingWorld({ stage, travelling, dialogue, wiseSpeaking, onArrival }: { stage: JourneyStageIndex; travelling: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean; onArrival: () => void }) {
-  const curve = useMemo(() => new THREE.CatmullRomCurve3(stops.map(([x, y, z]) => new THREE.Vector3(x, y + 0.12, z)), false, "centripetal"), []);
-  const routeSamples = useMemo(() => curve.getPoints(180), [curve]);
+  const routeSamples = useMemo(() => navigationRouteSamples("wise"), []);
   const perimeterTrees = useMemo(() => treePositions.filter((position) => isOutsideJourneyClearance(position, routeSamples)), [routeSamples]);
+  const arrivals = useRef(new Set<JourneyCharacter>());
+  const arrivalReported = useRef(false);
+  useEffect(() => {
+    arrivals.current.clear();
+    arrivalReported.current = false;
+  }, [stage, travelling]);
+  function handleArrival(character: JourneyCharacter) {
+    arrivals.current.add(character);
+    if (!arrivalReported.current && arrivals.current.size === 2) {
+      arrivalReported.current = true;
+      onArrival();
+    }
+  }
   return <group>
     <Stars radius={38} depth={20} count={420} factor={1.75} saturation={0} fade speed={0.18} />
     <Sparkles count={54} scale={[18, 5, 8]} size={1.5} speed={0.22} color="#d7ecff" />
     <IslandTerrain />
     <RiverAndBridge />
-    <JourneyPath curve={curve} stage={stage} />
+    <JourneyPath stage={stage} />
     {perimeterTrees.map((position, index) => <SwayingTree key={`${position.join("-")}-${index}`} position={position} variant={index % 3} scale={index % 3 === 0 ? 1.16 : index % 2 === 0 ? 1.02 : 1.1} />)}
     {rockPositions.map((position, index) => <StaticModel key={`${position.join("-")}-${index}`} url="/journey-assets/rock.glb" position={position} scale={index % 2 ? 1.7 : 1.35} rotation={[0, index * 0.68, 0]} />)}
-    {journeyStages.map((item, index) => <Station key={item.key} index={index} active={stage === index} done={stage > index} position={stops[index]} />)}
-    <NovaCharacter curve={curve} stage={stage} travelling={travelling} state={dialogue.characterState.nova} />
-    <WiseCharacter curve={curve} stage={stage} travelling={travelling} state={wiseSpeaking ? "talking" : dialogue.characterState.wise} onArrival={onArrival} />
+    {destinations.map((destination, index) => <Station key={destination.id} destination={destination} index={index} active={stage === index} done={stage > index} position={stops[index]} />)}
+    <NovaCharacter stage={stage} travelling={travelling} state={dialogue.characterState.nova} onArrival={() => handleArrival("nova")} />
+    <WiseCharacter stage={stage} travelling={travelling} state={wiseSpeaking ? "talking" : dialogue.characterState.wise} onArrival={() => handleArrival("wise")} />
   </group>;
 }
 
-/** Keeps vegetation clear of the real curve and of each station's access ring. */
+/** Keeps all vegetation behind the camera-side travel lane and away from every destination anchor. */
 function isOutsideJourneyClearance(position: Vec3, routeSamples: THREE.Vector3[]) {
-  const routeClearance = 1.35;
-  const stationClearance = 1.95;
+  if (position[2] > 1.2) return false;
+  const routeClearance = 1.15;
+  const stationClearance = 2.1;
   const routeDistance = Math.min(...routeSamples.map((point) => Math.hypot(point.x - position[0], point.z - position[2])));
-  const stationDistance = Math.min(...stops.map(([x, , z]) => Math.hypot(x - position[0], z - position[2])));
-  return routeDistance >= routeClearance && stationDistance >= stationClearance;
+  const anchors = destinations.flatMap((destination) => [destination.entrance, destination.signPosition, destination.interaction.wise, destination.interaction.nova]);
+  const anchorDistance = Math.min(...anchors.map(([x, , z]) => Math.hypot(x - position[0], z - position[2])));
+  return routeDistance >= routeClearance && anchorDistance >= stationClearance;
 }
 
 function IslandTerrain() {
@@ -153,14 +208,40 @@ function WaterRipple({ x, phase }: { x: number; phase: number }) {
   </mesh>;
 }
 
-function JourneyPath({ curve, stage }: { curve: THREE.Curve<THREE.Vector3>; stage: JourneyStageIndex }) {
-  const points = curve.getPoints(140);
-  const completeAt = Math.max(2, Math.floor((stage / (journeyStages.length - 1)) * points.length));
-  const pathTube = useMemo(() => new THREE.TubeGeometry(curve, 150, .17, 10, false), [curve]);
+function navigationRoutePoints(character: JourneyCharacter) {
+  return destinations.flatMap((destination, index) => index === 0
+    ? [new THREE.Vector3(...destination.interaction[character]), new THREE.Vector3(...destination.departureWaypoint)]
+    : [new THREE.Vector3(...destination.entryWaypoint), new THREE.Vector3(...destination.interaction[character]), new THREE.Vector3(...destination.departureWaypoint)]);
+}
+
+function waypointPath(points: THREE.Vector3[]) {
+  const route = new THREE.CurvePath<THREE.Vector3>();
+  for (let index = 1; index < points.length; index += 1) route.add(new THREE.LineCurve3(points[index - 1], points[index]));
+  return route;
+}
+
+function navigationRouteSamples(character: JourneyCharacter) {
+  return waypointPath(navigationRoutePoints(character)).getSpacedPoints(160);
+}
+
+/** The front travel lane is a fixed obstacle detour: it never crosses a station footprint. */
+function navigationRoute(from: JourneyStageIndex, to: JourneyStageIndex, character: JourneyCharacter) {
+  const origin = destinations[from].interaction[character];
+  const destination = destinations[to];
+  const waypoints = [origin, [origin[0], .22, navigationLaneZ] as Vec3, destination.entryWaypoint, destination.interaction[character]];
+  return waypointPath(waypoints.map((point) => new THREE.Vector3(...point)));
+}
+
+function JourneyPath({ stage }: { stage: JourneyStageIndex }) {
+  const points = useMemo(() => navigationRoutePoints("wise"), []);
+  const route = useMemo(() => waypointPath(points), [points]);
+  const routeSamples = useMemo(() => route.getSpacedPoints(160), [route]);
+  const completeAt = Math.min(routeSamples.length, Math.max(2, stage * 3 + 2));
+  const pathTube = useMemo(() => new THREE.TubeGeometry(route, 150, .115, 8, false), [route]);
   return <group>
     <mesh geometry={pathTube} position={[0, -.01, 0]} receiveShadow><meshStandardMaterial color="#e9d9aa" roughness={.74} /></mesh>
-    <Line points={points.slice(0, completeAt).map((point) => new THREE.Vector3(point.x, .18, point.z))} color="#7ff0ad" lineWidth={4} />
-    {points.filter((_, index) => index % 28 === 0).map((point, index) => <GuidanceMarker key={index} position={[point.x, .22, point.z]} complete={index * 28 <= completeAt} />)}
+    <Line points={routeSamples.slice(0, completeAt).map((point) => new THREE.Vector3(point.x, .18, point.z))} color="#7ff0ad" lineWidth={4} />
+    {routeSamples.filter((_, index) => index % 28 === 0).map((point, index) => <GuidanceMarker key={index} position={[point.x, .22, point.z]} complete={index * 28 <= completeAt} />)}
   </group>;
 }
 
@@ -177,7 +258,7 @@ function GuidanceMarker({ position, complete }: { position: Vec3; complete: bool
   </mesh>;
 }
 
-function Station({ index, active, done, position }: { index: number; active: boolean; done: boolean; position: Vec3 }) {
+function Station({ destination, index, active, done, position }: { destination: Destination; index: number; active: boolean; done: boolean; position: Vec3 }) {
   const halo = useRef<THREE.Mesh>(null);
   const light = useRef<THREE.PointLight>(null);
   useFrame((state) => {
@@ -194,7 +275,7 @@ function Station({ index, active, done, position }: { index: number; active: boo
       <torusGeometry args={[1.08, active ? .075 : .045, 10, 48]} />
       <meshBasicMaterial color={active ? "#ffca59" : done ? "#5fe7a0" : "#7897c9"} transparent opacity={active ? .95 : done ? .8 : .42} />
     </mesh>
-    <DestinationStation colour={colour} index={index} />
+    <DestinationStation colour={colour} index={index} destination={destination} />
     <pointLight ref={light} position={[0, 1.85, .45]} distance={4.4} color={active ? "#ffd16a" : colour} />
     {active && <mesh position={[0, 1.88, 0]}>
       <sphereGeometry args={[.12, 18, 12]} />
@@ -203,16 +284,20 @@ function Station({ index, active, done, position }: { index: number; active: boo
   </group>;
 }
 
-function DestinationStation({ colour, index }: { colour: string; index: number }) {
+function DestinationStation({ colour, index, destination }: { colour: string; index: number; destination: Destination }) {
   const roof = useRef<THREE.Group>(null);
   useFrame((state) => {
     if (roof.current) roof.current.position.y = STATION_ROOF_CENTER + Math.sin(state.clock.elapsedTime * 1.4 + index) * .025;
   });
-  return <group>
+  return <group name={destination.buildingId}>
     <mesh castShadow receiveShadow position={[0, .13, 0]}><cylinderGeometry args={[.72, .88, .25, 40]} /><meshStandardMaterial color="#d5e4d0" roughness={.68} /></mesh>
     <mesh castShadow receiveShadow position={[0, .53, 0]}><cylinderGeometry args={[.56, .63, .63, 40]} /><meshStandardMaterial color="#f4f0e6" roughness={.53} /></mesh>
     <mesh castShadow receiveShadow position={[0, .58, .59]} scale={[.34, .39, .07]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#80cffa" emissive="#2f9ad4" emissiveIntensity={.42} metalness={.25} roughness={.2} /></mesh>
     <mesh castShadow position={[0, .3, .615]}><boxGeometry args={[.3, .42, .08]} /><meshStandardMaterial color="#354f79" roughness={.42} /></mesh>
+    <group name={destination.signReference} position={[0, 1.42, .84]}>
+      <mesh castShadow receiveShadow><boxGeometry args={[1.65, .38, .09]} /><meshStandardMaterial color="#10294f" metalness={.2} roughness={.38} /></mesh>
+      <Text position={[0, 0, .055]} anchorX="center" anchorY="middle" fontSize={.16} maxWidth={1.43} color="#f5f1d9" outlineWidth={.006} outlineColor="#07162e">{journeyStages[destination.dialogueStage].title}</Text>
+    </group>
     <group ref={roof} position={[0, STATION_ROOF_CENTER, 0]}>
       <mesh castShadow receiveShadow scale={[.72, .27, .72]}><sphereGeometry args={[1, 40, 24]} /><meshStandardMaterial color={colour} metalness={.22} roughness={.3} /></mesh>
       <mesh position={[0, .08, 0]}><sphereGeometry args={[.16, 20, 14]} /><meshStandardMaterial color="#fff3b3" emissive="#ffca52" emissiveIntensity={.8} /></mesh>
@@ -238,12 +323,12 @@ function StaticModel({ url, position = [0, 0, 0], scale = 1, rotation = [0, 0, 0
   return <Clone object={scene} position={position} scale={scale} rotation={rotation} castShadow receiveShadow />;
 }
 
-function WiseCharacter({ curve, stage, travelling, state, onArrival }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; travelling: boolean; state: JourneyCharacterState; onArrival: () => void }) {
-  return <CharacterAvatar character="wise" curve={curve} stage={stage} travelling={travelling} offset={-.028} state={state} onArrival={onArrival} />;
+function WiseCharacter({ stage, travelling, state, onArrival }: { stage: JourneyStageIndex; travelling: boolean; state: JourneyCharacterState; onArrival: () => void }) {
+  return <CharacterAvatar character="wise" stage={stage} travelling={travelling} state={state} onArrival={onArrival} />;
 }
 
-function NovaCharacter({ curve, stage, travelling, state }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; travelling: boolean; state: JourneyCharacterState }) {
-  return <CharacterAvatar character="nova" curve={curve} stage={stage} travelling={travelling} offset={0} state={state} />;
+function NovaCharacter({ stage, travelling, state, onArrival }: { stage: JourneyStageIndex; travelling: boolean; state: JourneyCharacterState; onArrival: () => void }) {
+  return <CharacterAvatar character="nova" stage={stage} travelling={travelling} state={state} onArrival={onArrival} />;
 }
 
 function useCharacterAsset(character: JourneyCharacter) {
@@ -263,13 +348,17 @@ function useCharacterAsset(character: JourneyCharacter) {
   return { asset, url, usingFallback: url === asset.fallbackPath };
 }
 
-function CharacterAvatar({ curve, stage, travelling, offset, character, state, onArrival }: { curve: THREE.CatmullRomCurve3; stage: JourneyStageIndex; travelling: boolean; offset: number; character: JourneyCharacter; state: JourneyCharacterState; onArrival?: () => void }) {
+function CharacterAvatar({ stage, travelling, character, state, onArrival }: { stage: JourneyStageIndex; travelling: boolean; character: JourneyCharacter; state: JourneyCharacterState; onArrival: () => void }) {
   const root = useRef<THREE.Group>(null);
-  const progress = useRef(Math.max(0, stage / (journeyStages.length - 1) + offset));
+  const progress = useRef(1);
   const activeAction = useRef<THREE.AnimationAction | null>(null);
   const previousPoint = useRef<THREE.Vector3 | null>(null);
   const walkMotion = useRef({ pace: 0, phase: 0 });
   const arrived = useRef(false);
+  const previousStage = useRef(stage);
+  const route = useRef<THREE.Curve<THREE.Vector3> | null>(null);
+  const travelStartAt = useRef<number | null>(null);
+  const orientation = useRef(new THREE.Object3D());
   const { asset, url, usingFallback } = useCharacterAsset(character);
   const { scene, animations } = useGLTF(url);
   const { actions } = useAnimations(animations, root);
@@ -281,8 +370,27 @@ function CharacterAvatar({ curve, stage, travelling, offset, character, state, o
     const scale = asset.targetHeight / Math.max(size.y, .001);
     return { scale, groundOffset: -bounds.min.y * scale };
   }, [asset.targetHeight, scene]);
-  const desiredState = travelling ? "walk" : state;
+  const [moving, setMoving] = useState(false);
+  const desiredState = moving ? "walk" : travelling && arrived.current ? destinations[stage].arrival[character] : state === "walk" ? destinations[stage].arrival[character] : state;
   const clip = animationForCharacter(asset, desiredState, actions);
+
+  useEffect(() => {
+    const from = previousStage.current;
+    if (from !== stage) {
+      route.current = navigationRoute(from, stage, character);
+      progress.current = 0;
+      previousPoint.current = null;
+      arrived.current = false;
+    }
+    previousStage.current = stage;
+  }, [character, stage]);
+
+  useEffect(() => {
+    if (!travelling) {
+      travelStartAt.current = null;
+      setMoving(false);
+    }
+  }, [travelling]);
 
   useEffect(() => {
     const next = actions[clip] ?? Object.values(actions)[0];
@@ -294,32 +402,43 @@ function CharacterAvatar({ curve, stage, travelling, offset, character, state, o
     return () => { next.fadeOut(.18); };
   }, [actions, clip, desiredState]);
 
-  useFrame((state, delta) => {
-    const target = THREE.MathUtils.clamp(stage / (journeyStages.length - 1) + offset, 0, .996);
-    progress.current = THREE.MathUtils.damp(progress.current, target, travelling ? .62 : 3.4, delta);
-    const point = curve.getPointAt(progress.current);
-    const tangent = curve.getTangentAt(Math.min(.996, progress.current + .014));
+  useFrame((frame, delta) => {
+    if (travelling && travelStartAt.current === null) travelStartAt.current = frame.clock.elapsedTime + (character === "nova" ? .34 : 0);
+    const released = travelling && frame.clock.elapsedTime >= (travelStartAt.current ?? 0);
+    progress.current = THREE.MathUtils.damp(progress.current, released ? 1 : progress.current, released ? .78 : 3.4, delta);
+    const shouldMove = released && progress.current < .996;
+    if (moving !== shouldMove) setMoving(shouldMove);
+    const destination = destinations[stage];
+    const point = route.current?.getPointAt(progress.current) ?? new THREE.Vector3(...destination.interaction[character]);
+    const nextPoint = route.current?.getPointAt(Math.min(.996, progress.current + .014)) ?? new THREE.Vector3(...destination.interaction[character]);
     const group = root.current;
     if (!group) return;
     const distance = previousPoint.current?.distanceTo(point) ?? 0;
     previousPoint.current = point.clone();
-    const targetPace = travelling ? THREE.MathUtils.clamp(distance / Math.max(delta, .001) / .86, .72, 1.35) : 0;
+    const targetPace = shouldMove ? THREE.MathUtils.clamp(distance / Math.max(delta, .001) / .86, .72, 1.35) : 0;
     walkMotion.current.pace = THREE.MathUtils.damp(walkMotion.current.pace, targetPace, 8, delta);
     walkMotion.current.phase += delta * 7.2 * walkMotion.current.pace;
     if (desiredState === "walk") activeAction.current?.setEffectiveTimeScale(Math.max(.72, walkMotion.current.pace));
-    group.position.set(point.x, point.y, point.z + (character === "wise" ? .38 : -.25));
-    group.lookAt(point.x + tangent.x, point.y, point.z + tangent.z);
-    if (travelling && onArrival && Math.abs(progress.current - target) < .004) {
+    group.position.copy(point);
+    const focus = shouldMove
+      ? nextPoint
+      : state === "listening"
+        ? new THREE.Vector3(...destination.interaction[character === "wise" ? "nova" : "wise"])
+        : new THREE.Vector3(...destination.facing);
+    orientation.current.position.copy(group.position);
+    orientation.current.lookAt(focus.x, group.position.y, focus.z);
+    group.quaternion.slerp(orientation.current.quaternion, 1 - Math.exp(-delta * 8));
+    if (released && Math.abs(progress.current - 1) < .004) {
       if (!arrived.current) onArrival();
       arrived.current = true;
-    } else if (!travelling) arrived.current = false;
+    } else if (!shouldMove) arrived.current = false;
   });
 
   return <group ref={root}>
     <group position={[0, modelPlacement.groundOffset, 0]} scale={modelPlacement.scale}>
       <primitive object={scene} rotation={[0, Math.PI, 0]} castShadow receiveShadow />
       {usingFallback && <CharacterPlaceholderStyle character={character} />}
-      <CharacterMotionOverlay scene={scene} state={desiredState} moving={travelling} motion={walkMotion} />
+      <CharacterMotionOverlay scene={scene} state={desiredState} moving={moving} motion={walkMotion} />
     </group>
     {character === "wise" && state === "talking" && <group position={[0, .78, 0]}>
       <pointLight color="#aee8ff" intensity={1.25} distance={2.2} />

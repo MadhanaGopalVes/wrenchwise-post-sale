@@ -87,11 +87,23 @@ export function historicReviewDraftValidationError(value: ReviewDraft) {
 /** The release gate deliberately contains only the facts needed for a usable permanent ticket. */
 export function historicTicketReleaseError(value: ReviewDraft) {
   const d = normalizeHistoricReviewDraft(value);
-  if (![d.learnerName, d.email, d.programme, d.batchName, d.agreedFee].every((field) => field.trim())) return "Add the learner name, email, programme, historic batch, and agreed course fee before creating the ticket.";
+  const isDroppedOff = d.lifecycle === "Dropped off";
+  const isFutureOnboarding = d.lifecycle === "Future onboarding";
+  if (![d.learnerName, d.email, d.programme, d.agreedFee].every((field) => field.trim())) return "Add the learner name, email, programme, and agreed course fee before creating the ticket.";
+  if (!isDroppedOff && !isFutureOnboarding && !d.batchName.trim()) return "Add the historic batch before creating the ticket.";
   if (!/^\S+@\S+\.\S+$/.test(d.email)) return "Enter a valid learner email address.";
   const toPaise = (amount: string) => Math.round(Number(amount.replace(/[₹,\s]/g, "")) * 100);
   if (!Number.isFinite(toPaise(d.agreedFee)) || toPaise(d.agreedFee) <= 0) return "Enter a valid agreed fee.";
-  if (d.paymentPlan === "EMI" && (!Number.isFinite(toPaise(d.monthlyEmi)) || toPaise(d.monthlyEmi) <= 0)) return "Enter the agreed monthly EMI amount before creating the ticket.";
+  const hasHistoricEmiPayments = d.payments.some((payment) => payment.receivedAmount.trim());
+  const monthlyEmiPaise = toPaise(d.monthlyEmi);
+  const tenure = Number(d.emiTenureMonths);
+  const completeEmiSchedule = Number.isFinite(monthlyEmiPaise) && monthlyEmiPaise > 0 && Number.isInteger(tenure) && tenure >= 1 && tenure <= 120 && /^\d{4}-\d{2}-\d{2}$/.test(d.emiStartsOn);
+  if (isDroppedOff) {
+    if (!d.dropOffReason || !d.dropOffDate) return "Add the drop-off reason and date before creating this historical record.";
+    if (hasHistoricEmiPayments) return "Dropped-off learners retain only the confirmed initial payment; remove historic EMI collections.";
+  } else if (d.paymentPlan === "EMI" && !isFutureOnboarding && (!Number.isFinite(monthlyEmiPaise) || monthlyEmiPaise <= 0)) return "Enter the agreed monthly EMI amount before creating the ticket.";
+  if (isFutureOnboarding && (d.onboardingStatus !== "Onboarded" || !d.onboardingCompletedDate)) return "Future onboarding learners need a completed onboarding status and date.";
+  if (hasHistoricEmiPayments && !completeEmiSchedule) return "Historic EMI collections need the monthly EMI, tenure, and first EMI month so they can be retained against the correct installments.";
   if (!getProgram(historicProgrammeKey(d.programme))) return "Select a WrenchWise programme or bundle.";
   return undefined;
 }
@@ -309,22 +321,25 @@ export async function createHistoricReviewTicket(id: string, actor: string) {
   const initial = normalizePayment(d.initialPayment, "Initial payment");
   const isEmi = d.paymentPlan === "EMI";
   const isPayAfterPlacement = d.paymentPlan === "Pay after placement";
+  const isDroppedOff = d.lifecycle === "Dropped off";
+  const isFutureOnboarding = d.lifecycle === "Future onboarding";
   const monthlyEmiPaise = isEmi ? toPaise(d.monthlyEmi) : 0;
   const emiTenureMonths = isEmi ? Number(d.emiTenureMonths) : 0;
   const validInitial = initial.receivedAmount.trim() && initial.paidOn && Number.isFinite(toPaise(initial.receivedAmount)) && toPaise(initial.receivedAmount) > 0 && toPaise(initial.receivedAmount) <= toPaise(d.agreedFee);
   const initialPaymentPaise = validInitial ? toPaise(initial.receivedAmount) : 0;
-  const completeEmiSchedule = isEmi && Number.isInteger(emiTenureMonths) && emiTenureMonths >= 1 && emiTenureMonths <= 120 && /^\d{4}-\d{2}-\d{2}$/.test(d.emiStartsOn) && monthlyEmiPaise * (emiTenureMonths - 1) < toPaise(d.agreedFee) - initialPaymentPaise;
+  const completeEmiSchedule = isEmi && !isDroppedOff && Number.isInteger(emiTenureMonths) && emiTenureMonths >= 1 && emiTenureMonths <= 120 && /^\d{4}-\d{2}-\d{2}$/.test(d.emiStartsOn) && monthlyEmiPaise * (emiTenureMonths - 1) < toPaise(d.agreedFee) - initialPaymentPaise;
+  const paymentLinks = completeEmiSchedule ? historicPaymentLinks(d, initialPaymentPaise, emiTenureMonths) : validInitial ? historicPaymentLinks({ ...d, payments: [] }, initialPaymentPaise, 1) : [];
   const ticketId = `HIST-${randomBytes(8).toString("hex").toUpperCase()}`;
-  const status = d.lifecycle === "Dropped off" ? "dropped_off" : d.lifecycle === "Future onboarding" ? "future_onboarding" : d.onboardingStatus === "Onboarded" && batch ? "onboarded" : "new";
+  const status = isDroppedOff ? "dropped_off" : isFutureOnboarding ? "future_onboarding" : d.onboardingStatus === "Onboarded" && batch ? "onboarded" : "new";
   const createdAt = d.saleDate ? `${d.saleDate}T00:00:00.000Z` : new Date().toISOString();
   const ticket: Ticket = {
     id: ticketId, reference: `WW-HIST-${d.studentId.trim() || record.id}`, studentId: d.studentId.trim() || `LEGACY-${record.id}`, status, createdAt, createdBy: actor, salesOwnerEmail: actor, opsOwnerEmail: undefined,
     studentName: d.learnerName.trim(), email: d.email.trim().toLowerCase(), phone: d.phone.trim() || "Pending confirmation", program: program.name, programKey, programFeePaise: program.feePaise, discountPaise: Math.max(0, program.feePaise - toPaise(d.agreedFee)), agreedPricePaise: toPaise(d.agreedFee), initialPaymentPaise,
     paymentId: initial.paymentReference || "", paymentPlan: completeEmiSchedule ? { kind: "emi", monthlyInstallmentPaise: monthlyEmiPaise, tenureMonths: emiTenureMonths, startsOn: d.emiStartsOn, scheduledTotalPaise: toPaise(d.agreedFee) - initialPaymentPaise } : isPayAfterPlacement ? { kind: "pay_after_placement" } : undefined,
-    paymentCommitment: completeEmiSchedule ? `EMI ₹${(monthlyEmiPaise / 100).toLocaleString("en-IN")} × ${emiTenureMonths}` : isEmi ? `Monthly EMI ₹${(monthlyEmiPaise / 100).toLocaleString("en-IN")} captured; tenure and first month pending confirmation` : isPayAfterPlacement ? "Pay after placement" : "Full payment",
-    specialInstructions: d.notes, trainerExpectations: "", batchTiming: batch ? batch.name : `Historic batch: ${d.batchName}`, prerequisiteConfirmation: "Historic migration", nextAction: "Complete historic learner record",
+    paymentCommitment: isDroppedOff ? "Dropped off · only confirmed initial payment retained" : completeEmiSchedule ? `EMI ₹${(monthlyEmiPaise / 100).toLocaleString("en-IN")} × ${emiTenureMonths}` : isEmi ? "EMI commitment confirmed; monthly amount, tenure, and first month pending confirmation" : isPayAfterPlacement ? "Pay after placement" : "Full payment",
+    specialInstructions: d.notes, trainerExpectations: "", batchTiming: isDroppedOff ? "Not applicable — learner dropped off" : batch ? batch.name : isFutureOnboarding ? "Batch confirmation pending" : `Historic batch: ${d.batchName}`, prerequisiteConfirmation: "Historic migration", nextAction: isDroppedOff ? "Historic drop-off retained" : isFutureOnboarding ? "Confirm future batch allocation" : "Complete historic learner record",
     historicMigration: { reviewId: record.id, sourceBatchName: d.batchName, paymentPlan: d.paymentPlan, monthlyEmiPaise: isEmi ? monthlyEmiPaise : undefined, sourceSaleDate: d.saleDate || undefined },
-    onboarding: { callCompleted: d.onboardingStatus === "Onboarded", callOutcome: "Historic migration", followUpAttempts: 0, batchId: batch?.id ?? "", batchAssignment: batch?.name ?? "", futureBatch: d.lifecycle === "Future onboarding", clarityRequired: false, notes: d.notes, updatedAt: d.onboardingCompletedDate || undefined, updatedBy: actor },
+    onboarding: { callCompleted: d.onboardingStatus === "Onboarded", callOutcome: "Historic migration", followUpAttempts: 0, batchId: batch?.id ?? "", batchAssignment: batch?.name ?? "", futureBatch: isFutureOnboarding, clarityRequired: false, notes: d.notes, updatedAt: d.onboardingCompletedDate || undefined, updatedBy: actor },
     trainerCentral: { status: d.trainerCentralAccess === "Granted" && batch ? "enrolled" : d.trainerCentralAccess === "Invited" && batch ? "invited" : "not_enrolled", batchId: batch?.id ?? "", courseId: batch?.trainerCentralCourseId ?? "" }, comments: [], communications: [], activity: [{ id: `historic-release-${record.id}`, type: "submitted", body: "Historic learner released as a permanent unassigned ticket. Complete remaining details from the Historic completion strip.", createdAt: new Date().toISOString(), actor }],
   };
   await sql.transaction((tx) => {
@@ -333,7 +348,7 @@ export async function createHistoricReviewTicket(id: string, actor: string) {
       tx`INSERT INTO learner_outcomes (ticket_id, status, drop_off_reason, drop_off_date, notes, updated_by, updated_at) VALUES (${ticket.id}, ${ticket.status === 'dropped_off' ? 'dropped_off' : ticket.status === 'future_onboarding' ? 'future_onboarding' : d.onboardingStatus === 'Not started' ? 'not_started' : 'active'}, ${d.lifecycle === 'Dropped off' ? d.dropOffReason || null : null}, ${d.lifecycle === 'Dropped off' ? d.dropOffDate || null : null}, ${d.notes}, ${actor}, now())`,
     ];
     if (completeEmiSchedule) queries.push(tx`INSERT INTO payment_plans (id, ticket_id, version, agreed_total_paise, scheduled_total_paise, monthly_installment_paise, tenure_months, starts_on, source, note, created_by) VALUES (${`PLAN-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 1, ${ticket.agreedPricePaise}, ${ticket.agreedPricePaise - initialPaymentPaise}, ${monthlyEmiPaise}, ${emiTenureMonths}, ${d.emiStartsOn}, 'historic_import', 'Historic schedule released from source review.', ${actor})`);
-    if (validInitial) queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, 'initial', ${initialPaymentPaise}, ${initial.paidOn}, ${initial.paymentReference || null}, 'Historic import', 'historic_import', ${initial.note || 'Confirmed initial payment from historic review.'}, ${actor})`);
+    for (const payment of paymentLinks) queries.push(tx`INSERT INTO payment_ledger_entries (id, ticket_id, installment_key, amount_paise, paid_on, payment_reference, payment_method, entry_type, note, created_by) VALUES (${`LED-${randomBytes(6).toString("hex").toUpperCase()}`}, ${ticket.id}, ${payment.installmentKey}, ${payment.amountPaise}, ${payment.paidOn}, ${payment.paymentReference || null}, 'Historic import', 'historic_import', ${payment.note}, ${actor})`);
     queries.push(tx`UPDATE historic_review_records SET state = 'created', final_ticket_id = ${ticket.id}, updated_at = now() WHERE id = ${id} AND final_ticket_id IS NULL`);
     return queries;
   });

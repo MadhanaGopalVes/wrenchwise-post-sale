@@ -72,11 +72,15 @@ Wise or Nova while its compact audio controls stay outside the cloud body.
 
 ## Visual world and narrator
 
-The training world keeps its station positions, journey curve, navigation, and
-progress behaviour. Vegetation is filtered against sampled route geometry and
-station access rings, keeping the central path and every station visible. Its
-presentation uses rounded terrain, organic vegetation, smooth destination
-buildings, a curved guidance path, and depth-aware lighting.
+The training world keeps its station positions, stage sequence, and progress
+behaviour. Each station has a stable destination ID, building ID, front
+entrance, name-sign reference, interaction positions for Wise and Nova, and
+arrival state. A front travel lane provides explicit waypoint detours between
+those anchors so characters do not cross station footprints. Vegetation is
+kept on the outer rear island and filtered against sampled route, entrance,
+sign, and interaction exclusion zones. Its presentation uses rounded terrain,
+organic vegetation, smooth destination buildings, a guidance path, and
+depth-aware lighting.
 The upper-centre narrator is a responsive comic cloud with Wise's avatar,
 caption, and compact audio controls; it stays independent from the backend
 narration delivery mechanism.

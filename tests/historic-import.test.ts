@@ -80,6 +80,13 @@ test("historic baseline release explains a missing core fact", () => {
   assert.match(historicTicketReleaseError(draft) ?? "", /historic batch/);
 });
 
+test("future onboarding and dropped-off learners bypass only inapplicable historic facts", () => {
+  const core = { learnerName: "Aarav", email: "aarav@example.test", programme: "Artificial Intelligence & Machine Learning", agreedFee: "60000", paymentPlan: "EMI" as const };
+  assert.equal(historicTicketReleaseError(normalizeHistoricReviewDraft({ ...core, lifecycle: "Future onboarding", onboardingStatus: "Onboarded", onboardingCompletedDate: "2026-10-01" })), undefined);
+  assert.equal(historicTicketReleaseError(normalizeHistoricReviewDraft({ ...core, lifecycle: "Dropped off", dropOffReason: "personal_reason", dropOffDate: "2026-10-02" })), undefined);
+  assert.match(historicTicketReleaseError(normalizeHistoricReviewDraft({ ...core, lifecycle: "Future onboarding", onboardingStatus: "Onboarded", onboardingCompletedDate: "2026-10-01", payments: [{ label: "EMI", dueAmount: "", receivedAmount: "10000", status: "paid", paidOn: "2026-10-05", paymentReference: "", note: "" }] })) ?? "", /Historic EMI collections need/);
+});
+
 test("Pay after placement requires only the current ₹1,000 initial payment and no historic EMI rows", () => {
   const base = {
     studentId: "WW-2026-PAP", learnerName: "PAP Learner", email: "pap@example.test", programme: "Artificial Intelligence & Machine Learning", batchName: "AIML OCT", saleDate: "2026-09-02", agreedFee: "85000", originalSalesEmail: "sales@example.test", paymentPlan: "Pay after placement" as const,

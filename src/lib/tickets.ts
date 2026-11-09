@@ -615,10 +615,11 @@ export async function updateHistoricLearnerContact(id: string, input: { studentN
 export function historicCompletionNeeds(ticket: Ticket) {
   const historic = ticket.historicMigration;
   if (!historic) return [] as Array<{ label: string; action: string; href: string }>;
+  if (ticket.status === "dropped_off") return [] as Array<{ label: string; action: string; href: string }>;
   const needs: Array<{ label: string; action: string; href: string }> = [];
   if (!ticket.phone || ticket.phone === 'Pending confirmation' || ticket.phone === 'Not imported') needs.push({ label: 'Confirm the learner phone number.', action: 'Update contact', href: '#historic-contact' });
-  if (!ticket.onboarding.batchId) needs.push({ label: `Map the historic batch “${historic.sourceBatchName || 'not recorded'}” to an active portal batch.`, action: 'Open onboarding', href: `?tab=onboarding` });
-  if (historic.paymentPlan === 'EMI' && ticket.paymentPlan?.kind !== 'emi') needs.push({ label: `Set the EMI tenure and first EMI month. Monthly EMI captured: ₹${((historic.monthlyEmiPaise ?? 0) / 100).toLocaleString('en-IN')}.`, action: 'Set EMI schedule', href: '?tab=collections' });
+  if (!ticket.onboarding.batchId) needs.push(ticket.status === "future_onboarding" ? { label: 'Confirm the future batch allocation before learning access is granted.', action: 'Open onboarding', href: '?tab=onboarding' } : { label: `Map the historic batch “${historic.sourceBatchName || 'not recorded'}” to an active portal batch.`, action: 'Open onboarding', href: `?tab=onboarding` });
+  if (historic.paymentPlan === 'EMI' && ticket.paymentPlan?.kind !== 'emi') needs.push(ticket.status === "future_onboarding" ? { label: 'Confirm the monthly EMI amount, tenure, and first EMI month before collections begin.', action: 'Set EMI schedule', href: '?tab=collections' } : { label: `Set the EMI tenure and first EMI month. Monthly EMI captured: ₹${((historic.monthlyEmiPaise ?? 0) / 100).toLocaleString('en-IN')}.`, action: 'Set EMI schedule', href: '?tab=collections' });
   if (!ticket.onboarding.callCompleted) needs.push({ label: 'Record the onboarding and delivery outcome.', action: 'Open onboarding', href: '?tab=onboarding' });
   if (ticket.onboarding.batchId && ticket.trainerCentral.status === 'not_enrolled') needs.push({ label: 'Confirm TrainerCentral access after the batch is mapped.', action: 'Open learning access', href: '?tab=trainercentral' });
   return needs;

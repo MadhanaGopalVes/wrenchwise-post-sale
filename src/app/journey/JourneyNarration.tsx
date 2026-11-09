@@ -9,12 +9,11 @@ type Props = {
   dialogue: JourneyDialogue;
   playing: boolean;
   onNarrationChange: (enabled: boolean) => void;
-  onSpeechStateChange: (speaking: boolean) => void;
   onFinished: () => void;
 };
 
 /** The cloud-style stage narrator. Cloud audio remains backend-only; browser speech is the safe default. */
-export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeechStateChange, onFinished }: Props) {
+export function JourneyNarration({ dialogue, playing, onNarrationChange, onFinished }: Props) {
   const [supported, setSupported] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -22,6 +21,7 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
   const [captionsVisible, setCaptionsVisible] = useState(true);
   const [speed, setSpeed] = useState(dialogue.speed);
   const [message, setMessage] = useState("Captions remain available even when device narration is off.");
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const utteranceKey = useRef(0);
   const audio = useRef<HTMLAudioElement | null>(null);
 
@@ -29,6 +29,14 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
     setSupported("speechSynthesis" in window);
     return () => stopNarration();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const syncVoices = () => setVoices(window.speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().startsWith("en")));
+    syncVoices();
+    window.speechSynthesis.addEventListener("voiceschanged", syncVoices);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", syncVoices);
   }, []);
 
   useEffect(() => {
@@ -45,26 +53,24 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
     audio.current?.pause();
     audio.current = null;
     setSpeaking(false);
-    onSpeechStateChange(false);
   }
 
   function finish(key: number, advanceAfter: boolean, fallback = false) {
     if (key !== utteranceKey.current) return;
     setSpeaking(false);
     setPaused(false);
-    onSpeechStateChange(false);
     if (fallback) setMessage("Device narration ended early. The full caption remains visible and the guide can continue.");
     if (advanceAfter) onFinished();
   }
 
   function preferredVoice() {
-    const voices = window.speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().startsWith("en"));
+    const availableVoices = voices.length ? voices : window.speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().startsWith("en"));
     const names = dialogue.speaker === "wise"
-      ? ["david", "guy", "mark", "george", "male"]
-      : ["zira", "aria", "jenny", "sonia", "female"];
-    return voices.find((voice) => names.some((name) => voice.name.toLowerCase().includes(name)))
-      ?? voices.find((voice) => voice.default)
-      ?? voices[0];
+      ? ["ravi", "david", "mark", "guy", "george"]
+      : ["heera", "zira", "aria", "jenny", "sonia"];
+    return availableVoices.find((voice) => names.some((name) => voice.name.toLowerCase().includes(name)))
+      ?? availableVoices.find((voice) => voice.default)
+      ?? availableVoices[0];
   }
 
   function playBrowserSpeech(key: number, advanceAfter: boolean) {
@@ -78,12 +84,12 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
     const voice = preferredVoice();
     utterance.lang = voice?.lang || dialogue.language;
     utterance.rate = speed;
+    if (dialogue.speaker === "nova") utterance.pitch = 1.08;
     if (voice) utterance.voice = voice;
     utterance.onstart = () => {
       if (key !== utteranceKey.current) return;
-      setMessage(`Using this device’s ${dialogue.speaker === "wise" ? "mentor" : "companion"} voice. A configured cloud narrator will take over when enabled.`);
+      setMessage(`Speaking as ${dialogue.speaker === "wise" ? "Wise" : "Nova"} with ${voice?.name ?? "this device's default voice"}.`);
       setSpeaking(true);
-      onSpeechStateChange(true);
     };
     utterance.onend = () => finish(key, advanceAfter);
     utterance.onerror = () => finish(key, advanceAfter, true);
@@ -105,7 +111,7 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
       const cloudAudio = new Audio(result.audioUrl);
       audio.current = cloudAudio;
       cloudAudio.playbackRate = speed;
-      cloudAudio.onplay = () => { setSpeaking(true); onSpeechStateChange(true); setMessage("Playing the configured cloud narrator."); };
+      cloudAudio.onplay = () => { setSpeaking(true); setMessage("Playing the configured cloud narrator."); };
       cloudAudio.onended = () => finish(key, advanceAfter);
       cloudAudio.onerror = () => playBrowserSpeech(key, advanceAfter);
       try { await cloudAudio.play(); } catch { playBrowserSpeech(key, advanceAfter); }
@@ -121,7 +127,6 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
     if (supported) window.speechSynthesis.pause();
     setPaused(true);
     setSpeaking(false);
-    onSpeechStateChange(false);
     setMessage("Narration paused. Select Play narration to hear this stage again.");
   }
 

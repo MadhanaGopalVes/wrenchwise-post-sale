@@ -384,7 +384,7 @@ export async function validateDraftHistoricReviewRecords(actor: string, limit = 
 }
 
 /** Creates a bounded batch so the browser can safely resume all reviewed historic learners. */
-export async function createReadyHistoricReviewTickets(actor: string, limit = 20) {
+export async function createReadyHistoricReviewTickets(actor: string, limit = 10) {
   const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
   const safeLimit = Math.max(1, Math.min(25, Math.floor(limit)));
   const rows = await sql`SELECT id FROM historic_review_records WHERE state = 'ready' AND final_ticket_id IS NULL ORDER BY source_filename, source_row, created_at LIMIT ${safeLimit}`;

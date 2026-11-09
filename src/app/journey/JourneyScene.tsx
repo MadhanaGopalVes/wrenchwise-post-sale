@@ -2,7 +2,7 @@
 
 import { Component, Suspense, type ErrorInfo, type MutableRefObject, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Clone, Line, Sparkles, Stars, Text, useAnimations, useGLTF } from "@react-three/drei";
+import { Clone, Line, Sparkles, Stars, useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { journeyStages, type JourneyStageIndex } from "@/lib/journey-playground";
 import { animationForCharacter, journeyCharacterManifest, type JourneyCharacter, type JourneyCharacterState } from "@/lib/journey-characters";
@@ -97,53 +97,36 @@ class JourneyAssetBoundary extends Component<JourneyAssetBoundaryProps, { failed
   }
 }
 
-export default function JourneyScene({ stage, travelling, dialogue, wiseSpeaking, onArrival }: { stage: JourneyStageIndex; travelling: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean; onArrival: () => void }) {
+export default function JourneyScene({ stage, travelling, dialogue, onArrival }: { stage: JourneyStageIndex; travelling: boolean; dialogue: JourneyDialogue; onArrival: () => void }) {
   return <div className="journeyCanvas" aria-label="Animated three-dimensional learner journey training world">
-    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 10.4, 17.2], fov: 34 }} gl={{ antialias: true, powerPreference: "high-performance" }} fallback={<div className="journeySceneFallback">3D training world is unavailable. The written guide remains available below.</div>}>
+    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 10.6, 20.6], fov: 40 }} gl={{ antialias: true, powerPreference: "high-performance" }} fallback={<div className="journeySceneFallback">3D training world is unavailable. The written guide remains available below.</div>}>
       <color attach="background" args={["#0a2042"]} />
       <fog attach="fog" args={["#0a2042", 16, 30]} />
-      <CinematicCamera stage={stage} />
+      <CinematicCamera />
       <ambientLight intensity={1.28} />
       <hemisphereLight args={["#a5c9ff", "#123c32", 1.5]} />
       <directionalLight castShadow position={[6, 12, 7]} intensity={2.4} color="#ffe7b7" shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
       <pointLight position={[-8, 5, 2]} intensity={1.25} color="#6ea8ff" distance={16} />
-      <JourneyAssetBoundary asset="the 3D journey scene" resetKey={`journey-scene-${stage}`} fallback={<EmergencyJourneyWorld stage={stage} />}>
-        <Suspense fallback={<WorldLoader />}>
-          <TrainingWorld stage={stage} travelling={travelling} dialogue={dialogue} wiseSpeaking={wiseSpeaking} onArrival={onArrival} />
-        </Suspense>
-      </JourneyAssetBoundary>
+      <Suspense fallback={<EmergencyJourneyWorld stage={stage} />}>
+        <TrainingWorld stage={stage} travelling={travelling} dialogue={dialogue} onArrival={onArrival} />
+      </Suspense>
     </Canvas>
   </div>;
 }
 
-function CinematicCamera({ stage }: { stage: JourneyStageIndex }) {
+function CinematicCamera() {
   const camera = useThree((state) => state.camera);
-  const aim = useRef(new THREE.Object3D());
+  const position = useMemo(() => new THREE.Vector3(0, 10.6, 20.6), []);
+  const target = useMemo(() => new THREE.Vector3(0, .62, 0), []);
   useFrame((_, delta) => {
-    const destination = destinations[stage];
-    const [x, , z] = destination.interaction.wise;
-    const cameraPosition = new THREE.Vector3(x * .16, 9.25, 16.3);
-    camera.position.lerp(cameraPosition, 1 - Math.exp(-delta * 2.6));
-    aim.current.position.copy(camera.position);
-    aim.current.lookAt(x * .5, .78, z - .2);
-    camera.quaternion.slerp(aim.current.quaternion, 1 - Math.exp(-delta * 3.2));
+    camera.position.lerp(position, 1 - Math.exp(-delta * 2.6));
+    camera.lookAt(target);
     camera.updateProjectionMatrix();
   });
   return null;
 }
 
-function WorldLoader() {
-  return <group>
-    <mesh rotation={[-Math.PI / 2, 0, 0]}>
-      <circleGeometry args={[8.8, 64]} />
-      <meshStandardMaterial color="#214f58" roughness={1} />
-    </mesh>
-  </group>;
-}
-
-function TrainingWorld({ stage, travelling, dialogue, wiseSpeaking, onArrival }: { stage: JourneyStageIndex; travelling: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean; onArrival: () => void }) {
-  const routeSamples = useMemo(() => navigationRouteSamples("wise"), []);
-  const perimeterTrees = useMemo(() => treePositions.filter((position) => isOutsideJourneyClearance(position, routeSamples)), [routeSamples]);
+function TrainingWorld({ stage, travelling, dialogue, onArrival }: { stage: JourneyStageIndex; travelling: boolean; dialogue: JourneyDialogue; onArrival: () => void }) {
   const arrivals = useRef(new Set<JourneyCharacter>());
   const arrivalReported = useRef(false);
   useEffect(() => {
@@ -160,33 +143,31 @@ function TrainingWorld({ stage, travelling, dialogue, wiseSpeaking, onArrival }:
   return <group>
     <Stars radius={38} depth={20} count={420} factor={1.75} saturation={0} fade speed={0.18} />
     <Sparkles count={54} scale={[18, 5, 8]} size={1.5} speed={0.22} color="#d7ecff" />
-    <JourneyAssetBoundary asset="the Blender journey world" resetKey="journey-world" fallback={<FallbackJourneyWorld stage={stage} />}>
-      <BlenderJourneyWorld />
-    </JourneyAssetBoundary>
+    <JourneyWorld stage={stage} />
     <JourneyPath stage={stage} />
-    {destinations.map((destination, index) => <Station key={destination.id} destination={destination} index={index} active={stage === index} done={stage > index} position={stops[index]} showBuilding={false} />)}
     <NovaCharacter stage={stage} travelling={travelling} state={dialogue.characterState.nova} onArrival={() => handleArrival("nova")} />
-    <WiseCharacter stage={stage} travelling={travelling} state={wiseSpeaking ? "talking" : dialogue.characterState.wise} onArrival={() => handleArrival("wise")} />
-    <SpeakerCloud stage={stage} dialogue={dialogue} />
+    <WiseCharacter stage={stage} travelling={travelling} state={dialogue.characterState.wise} onArrival={() => handleArrival("wise")} />
   </group>;
 }
 
-/** Blender owns the authored terrain, buildings, vegetation, signs, and anchors. */
-function BlenderJourneyWorld() {
-  const { scene } = useGLTF("/assets/environment/journey-world.glb");
-  return <Clone object={scene} castShadow receiveShadow />;
-}
-
-/** Keeps the training world visible if the optional authored environment cannot load. */
-function FallbackJourneyWorld({ stage }: { stage: JourneyStageIndex }) {
+/** Core geometry is procedural so an optional asset cannot leave the training world empty. */
+function JourneyWorld({ stage }: { stage: JourneyStageIndex }) {
   const routeSamples = useMemo(() => navigationRouteSamples("wise"), []);
   const perimeterTrees = useMemo(() => treePositions.filter((position) => isOutsideJourneyClearance(position, routeSamples)), [routeSamples]);
   return <>
     <IslandTerrain />
-    <FallbackWater />
+    <JourneyWaterway />
     {perimeterTrees.map((position, index) => <SwayingTree key={`${position.join("-")}-${index}`} position={position} variant={index % 3} scale={index % 3 === 0 ? 1.16 : index % 2 === 0 ? 1.02 : 1.1} />)}
     {destinations.map((destination, index) => <Station key={destination.id} destination={destination} index={index} active={stage === index} done={stage > index} position={stops[index]} />)}
   </>;
+}
+
+function JourneyWaterway() {
+  return <Suspense fallback={<FallbackWater />}>
+    <JourneyAssetBoundary asset="the journey bridge" resetKey="journey-bridge" fallback={<FallbackWater />}>
+      <RiverAndBridge />
+    </JourneyAssetBoundary>
+  </Suspense>;
 }
 
 function FallbackWater() {
@@ -364,17 +345,6 @@ function Station({ destination, index, active, done, position, showBuilding = tr
   </group>;
 }
 
-/** A small in-world cloud tracks the active narrator without covering the destination sign. */
-function SpeakerCloud({ stage, dialogue }: { stage: JourneyStageIndex; dialogue: JourneyDialogue }) {
-  const position = destinations[stage].interaction[dialogue.speaker];
-  const label = journeyCharacterManifest[dialogue.speaker].name;
-  return <group position={[position[0], 2.35, position[2] + .2]}>
-    <mesh scale={[1.05, .42, .08]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#fbfdff" roughness={.72} /></mesh>
-    <mesh position={[-.72, -.22, .01]} scale={[.34, .22, .06]}><sphereGeometry args={[1, 18, 12]} /><meshStandardMaterial color="#fbfdff" roughness={.72} /></mesh>
-    <Text position={[0, .07, .095]} anchorX="center" anchorY="middle" fontSize={.13} maxWidth={1.55} color="#10294f">{label}: {dialogue.caption}</Text>
-  </group>;
-}
-
 function DestinationStation({ colour, index, destination }: { colour: string; index: number; destination: Destination }) {
   const roof = useRef<THREE.Group>(null);
   useFrame((state) => {
@@ -387,7 +357,6 @@ function DestinationStation({ colour, index, destination }: { colour: string; in
     <mesh castShadow position={[0, .3, .615]}><boxGeometry args={[.3, .42, .08]} /><meshStandardMaterial color="#354f79" roughness={.42} /></mesh>
     <group name={destination.signReference} position={[0, 1.42, .84]}>
       <mesh castShadow receiveShadow><boxGeometry args={[1.65, .38, .09]} /><meshStandardMaterial color="#10294f" metalness={.2} roughness={.38} /></mesh>
-      <Text position={[0, 0, .055]} anchorX="center" anchorY="middle" fontSize={.16} maxWidth={1.43} color="#f5f1d9" outlineWidth={.006} outlineColor="#07162e">{journeyStages[destination.dialogueStage].title}</Text>
     </group>
     <group ref={roof} position={[0, STATION_ROOF_CENTER, 0]}>
       <mesh castShadow receiveShadow scale={[.72, .27, .72]}><sphereGeometry args={[1, 40, 24]} /><meshStandardMaterial color={colour} metalness={.22} roughness={.3} /></mesh>
@@ -441,9 +410,11 @@ function useCharacterAsset(character: JourneyCharacter) {
 
 function CharacterAvatar({ stage, travelling, character, state, onArrival }: { stage: JourneyStageIndex; travelling: boolean; character: JourneyCharacter; state: JourneyCharacterState; onArrival: () => void }) {
   const { asset, url, usingFallback, useFallback } = useCharacterAsset(character);
-  return <JourneyAssetBoundary asset={`${asset.name}'s character model`} resetKey={url} onError={usingFallback ? undefined : useFallback} fallback={<CharacterPlaceholder character={character} stage={stage} />}>
-    <LoadedCharacterAvatar asset={asset} url={url} usingFallback={usingFallback} stage={stage} travelling={travelling} character={character} state={state} onArrival={onArrival} />
-  </JourneyAssetBoundary>;
+  return <Suspense fallback={<CharacterPlaceholder character={character} stage={stage} />}>
+    <JourneyAssetBoundary asset={`${asset.name}'s character model`} resetKey={url} onError={usingFallback ? undefined : useFallback} fallback={<CharacterPlaceholder character={character} stage={stage} />}>
+      <LoadedCharacterAvatar asset={asset} url={url} usingFallback={usingFallback} stage={stage} travelling={travelling} character={character} state={state} onArrival={onArrival} />
+    </JourneyAssetBoundary>
+  </Suspense>;
 }
 
 function CharacterPlaceholder({ character, stage }: { character: JourneyCharacter; stage: JourneyStageIndex }) {

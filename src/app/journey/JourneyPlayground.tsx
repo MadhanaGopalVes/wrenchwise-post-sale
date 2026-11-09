@@ -24,7 +24,6 @@ export function JourneyPlayground({ roleLabel }: { roleLabel: string }) {
   const [travelling, setTravelling] = useState(false);
   const [dialogueLine, setDialogueLine] = useState(0);
   const [narrationEnabled, setNarrationEnabled] = useState(false);
-  const [wiseSpeaking, setWiseSpeaking] = useState(false);
   const snapshot = useMemo(() => ({ ...sample, stage, nextAction: stageNextActions[stage] }), [stage]);
   const dialogue = dialogueForJourneyStage(stage, dialogueLine);
 
@@ -70,7 +69,7 @@ export function JourneyPlayground({ roleLabel }: { roleLabel: string }) {
       <nav className="journeyStageRail" aria-label="Choose a training stage">{journeyStages.map((item, index) => <button type="button" className={index === stage ? "selected" : ""} aria-current={index === stage ? "step" : undefined} onClick={() => selectStage(index as JourneyStageIndex)} key={item.key}><span>{index + 1}</span>{item.title}</button>)}</nav>
     </section>
     <section className="journeyExperience journey3dExperience" aria-label="Animated guided learner journey">
-      <div className="journeyMap journey3dMap"><JourneyScene stage={stage} travelling={travelling} dialogue={dialogue} wiseSpeaking={wiseSpeaking} onArrival={() => setTravelling(false)} /><JourneyNarration dialogue={dialogue} playing={playing && !travelling} onNarrationChange={setNarrationEnabled} onSpeechStateChange={setWiseSpeaking} onFinished={advanceSequence} /></div>
+      <div className="journeyMap journey3dMap"><JourneyScene stage={stage} travelling={travelling} dialogue={dialogue} onArrival={() => setTravelling(false)} /><JourneyNarration dialogue={dialogue} playing={playing && !travelling} onNarrationChange={setNarrationEnabled} onFinished={advanceSequence} /></div>
       <aside className="journeyInspector"><p>Guided Operations training</p><h2>Sample learner</h2><span>Fictional training scenario</span><div className="journeyCurrentStage"><small>Current stage</small><strong>{journeyStages[stage].title}</strong><p>{journeyStages[stage].detail}</p></div><div className="journeyNextAction"><small>What the guide is teaching</small><p>{snapshot.nextAction}</p></div><p className="muted">This animation is read-only. It does not display, update, or create a learner ticket.</p></aside>
     </section>
     <section className="journeyLegend" aria-label="Journey safeguards"><span><b>◉</b> Training-only example</span><span><b>◉</b> No learner data</span><span><b>◉</b> Captions always visible</span><span><b>◉</b> Audio optional</span></section>

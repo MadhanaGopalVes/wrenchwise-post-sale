@@ -6,6 +6,8 @@ import { archiveApprovedTestTickets } from "@/lib/tickets";
 import { rejectUntrustedMutation } from "@/lib/request-security";
 
 export const runtime = "nodejs";
+// A release batch writes the learner ticket and its related operational records.
+export const maxDuration = 30;
 const permitted = ["admin", "ops_manager"];
 
 async function actor() {

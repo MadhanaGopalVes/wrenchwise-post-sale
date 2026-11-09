@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { ReviewDraft, ReviewPayment, ReviewRecord } from "@/lib/historic-review";
+import type { HistoricTicketReleaseRun, ReviewDraft, ReviewPayment, ReviewRecord } from "@/lib/historic-review";
 import { programs } from "@/lib/programs";
 
 const states: ReviewRecord["state"][] = ["draft", "needs_clarification", "ready"];
@@ -27,8 +27,9 @@ export function HistoricReviewDesk() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [releaseRun, setReleaseRun] = useState<HistoricTicketReleaseRun>();
   const reviewFormRef = useRef<HTMLDivElement>(null);
-  const load = async () => { const response = await fetch("/api/admin/historic-review"); const body = await response.json(); if (response.ok) setRecords(body.records); else setMessage(body.error); };
+  const load = async () => { const response = await fetch("/api/admin/historic-review"); const body = await response.json(); if (response.ok) { setRecords(body.records); setReleaseRun(body.releaseRun); } else setMessage(body.error); };
   useEffect(() => { void load(); }, []);
   useEffect(() => { reviewFormRef.current?.scrollTo({ top: 0 }); }, [selected?.id]);
   const filtered = useMemo(() => records.filter((record) => `${record.draft.learnerName} ${record.draft.studentId} ${record.draft.email}`.toLowerCase().includes(query.toLowerCase())), [records, query]);
@@ -48,16 +49,23 @@ export function HistoricReviewDesk() {
     setMessage(create ? "Learner ticket created with its initial payment and EMI history." : selected.finalTicketId ? "Learner and schedule corrected. Existing payments were preserved." : "Review saved. No learner ticket or notification was created.");
   };
   const createAllReady = async () => {
-    if (!confirm(`Create permanent, unassigned learner tickets for all ${reviewCounts.ready} ready historic records? They bypass the onboarding queue.`)) return;
-    setBusy(true); setMessage(""); let created = 0; let remaining = reviewCounts.ready;
+    const activeRelease = releaseRun?.status === "running";
+    if (!confirm(activeRelease ? `Resume the historic learner release with ${releaseRun.remaining} records remaining?` : `Create permanent, unassigned learner tickets for all ${reviewCounts.ready} ready historic records? They bypass the onboarding queue.`)) return;
+    setBusy(true); setMessage("");
     try {
-      while (remaining > 0) {
-        const response = await fetch("/api/admin/historic-review", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ createReady: true }) });
+      const requestRelease = async (payload: { startRelease?: true; processRelease?: string }) => {
+        const response = await fetch("/api/admin/historic-review", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
         const body = await response.json(); if (!response.ok) throw new Error(body.error || "Unable to create historic learner tickets.");
-        created += Number(body.created ?? 0); remaining = Number(body.remaining ?? 0); setRecords(body.records);
-        if (!body.created && remaining > 0) throw new Error("No historic records were created; review the remaining records before retrying.");
+        return body.releaseRun as HistoricTicketReleaseRun;
+      };
+      let run = await requestRelease({ startRelease: true }); setReleaseRun(run);
+      while (run.status === "running" && run.pendingCount > 0) {
+        const next = await requestRelease({ processRelease: run.id }); setReleaseRun(next);
+        if (next.pendingCount === run.pendingCount && next.processingCount > 0) { run = next; break; }
+        run = next;
       }
-      setMessage(`${created} permanent unassigned learner tickets created. No onboarding records were created.`);
+      await load();
+      setMessage(run.status === "completed" ? `${run.createdCount} permanent unassigned learner tickets created${run.failedCount ? `; ${run.failedCount} record${run.failedCount === 1 ? "" : "s"} need review below.` : "."} No onboarding records were created.` : `${run.createdCount} tickets are stored. ${run.remaining} release item${run.remaining === 1 ? "" : "s"} are still being processed; select Resume release after the current batch finishes.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to create historic learner tickets."); }
     finally { setBusy(false); }
   };
@@ -99,8 +107,9 @@ export function HistoricReviewDesk() {
   const discard = async (record: ReviewRecord) => { if (!confirm(`Delete the staged record for ${record.draft.learnerName || "this learner"}?`)) return; setBusy(true); const response = await fetch("/api/admin/historic-review", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: record.id }) }); const body = await response.json(); setBusy(false); if (!response.ok) return setMessage(body.error); setRecords(body.records); setSelected(null); setMessage("Staged learner removed. Its audit record remains available."); };
 
   return <section className="importWorkspace historicReviewWorkspace">
-    <article className="historicReviewHero"><div><span className="workspaceOverline">Historic learner release</span><h2>Create baseline learner tickets</h2><p>Core learner and commercial facts create permanent, unassigned tickets directly. Missing operational details are completed from the ticket and never enter the onboarding queue.</p></div><div className="buttonRow">{unresolvedCount > 0 && <button type="button" className="secondary" onClick={() => void validateAllDrafts()} disabled={busy}>{busy ? "Checking…" : reviewCounts.draft > 0 ? `Check ${reviewCounts.draft} records for release` : `Recheck ${reviewCounts.needsClarification} records`}</button>}{reviewCounts.ready > 0 && <button type="button" onClick={() => void createAllReady()} disabled={busy}>{busy ? "Creating…" : `Create ${reviewCounts.ready} baseline tickets`}</button>}<button type="button" className="secondary" onClick={() => void startManual()} disabled={busy}>Add one learner</button><label className="button secondary">Stage Excel rows<input hidden type="file" accept=".xlsx" onChange={(event) => void upload(event.target.files?.[0])} /></label><button type="button" className="textButton danger" onClick={() => void removeApprovedTests()} disabled={busy}>Remove approved test records</button></div></article>
+    <article className="historicReviewHero"><div><span className="workspaceOverline">Historic learner release</span><h2>Create baseline learner tickets</h2><p>Core learner and commercial facts create permanent, unassigned tickets directly. Missing operational details are completed from the ticket and never enter the onboarding queue.</p></div><div className="buttonRow">{unresolvedCount > 0 && <button type="button" className="secondary" onClick={() => void validateAllDrafts()} disabled={busy}>{busy ? "Checking…" : reviewCounts.draft > 0 ? `Check ${reviewCounts.draft} records for release` : `Recheck ${reviewCounts.needsClarification} records`}</button>}{(reviewCounts.ready > 0 || releaseRun?.status === "running") && <button type="button" onClick={() => void createAllReady()} disabled={busy}>{busy ? "Creating…" : releaseRun?.status === "running" ? `Resume release: ${releaseRun.remaining} remaining` : `Create ${reviewCounts.ready} baseline tickets`}</button>}<button type="button" className="secondary" onClick={() => void startManual()} disabled={busy}>Add one learner</button><label className="button secondary">Stage Excel rows<input hidden type="file" accept=".xlsx" onChange={(event) => void upload(event.target.files?.[0])} /></label><button type="button" className="textButton danger" onClick={() => void removeApprovedTests()} disabled={busy}>Remove approved test records</button></div></article>
     {message && <p className="notice">{message}</p>}
+    {releaseRun?.failedCount ? <p className="notice">{releaseRun.failedCount} historic record{releaseRun.failedCount === 1 ? " needs" : "s need"} review before a ticket can be created: {releaseRun.failures.map((failure) => `${failure.reviewId}: ${failure.error}`).join(" · ")}</p> : null}
     <section className="historicReviewMetrics" aria-label="Historic review summary"><div><span>Awaiting release check</span><strong>{reviewCounts.draft}</strong><small>not checked yet</small></div><div><span>Core information missing</span><strong>{reviewCounts.needsClarification}</strong><small>open the correction list for the exact required update</small></div><div><span>Ready to create tickets</span><strong>{reviewCounts.ready}</strong><small>creates live, unassigned learner tickets</small></div></section>
     <p className="muted">A ticket needs learner name, valid email, programme, agreed fee, and—except for future onboarding or dropped-off learners—a historic batch. Future onboarding requires completed onboarding evidence; dropped-off learners retain only their confirmed initial payment. Other delivery details are completed from the ticket.</p>
     {clarificationRecords.length > 0 && <section className="tablePanel historicReviewList"><div className="historicReviewListHeader"><div><span className="sectionLabel">Correction list</span><h2>{clarificationRecords.length} learners need an update</h2><p>Correct the listed field, save the learner, then select Validate unresolved records again.</p></div></div><div className="tableScroll historicReviewTable"><table><thead><tr><th>Learner</th><th>What is missing or invalid</th><th>What to update</th><th /></tr></thead><tbody>{clarificationRecords.map((record) => <tr key={`issue-${record.id}`}><td><strong>{record.draft.learnerName || "Unnamed learner"}</strong><small>{record.draft.studentId || record.id}</small></td><td>{record.draft.validationIssues.length ? record.draft.validationIssues.map((issue) => <p key={issue}>{issue}</p>) : "Revalidate this learner to identify the required correction."}</td><td>{record.draft.validationIssues.map((issue) => <p key={issue}>{correctionInstruction(issue)}</p>)}</td><td><button className="secondary" type="button" onClick={() => setSelected(record)}>Correct learner</button></td></tr>)}</tbody></table></div></section>}

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 
 import { readSession } from "@/lib/auth";
-import { createHistoricReviewTicket, createManualHistoricReviewRecord, createReadyHistoricReviewTickets, discardHistoricReviewRecord, listHistoricReviewRecords, saveHistoricReviewRecord, stageHistoricWorkbook, updateCreatedHistoricLearner, validateDraftHistoricReviewRecords, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
+import { createHistoricReviewTicket, createManualHistoricReviewRecord, discardHistoricReviewRecord, getHistoricTicketReleaseRun, listHistoricReviewRecords, processHistoricTicketRelease, saveHistoricReviewRecord, stageHistoricWorkbook, startHistoricTicketRelease, updateCreatedHistoricLearner, validateDraftHistoricReviewRecords, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
 import { archiveApprovedTestTickets } from "@/lib/tickets";
 import { rejectUntrustedMutation } from "@/lib/request-security";
 
@@ -18,7 +18,7 @@ async function actor() {
 
 export async function GET() {
   if (!(await actor())) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
-  return Response.json({ records: await listHistoricReviewRecords() });
+  return Response.json({ records: await listHistoricReviewRecords(), releaseRun: await getHistoricTicketReleaseRun() });
 }
 
 export async function POST(request: Request) {
@@ -42,7 +42,7 @@ export async function PATCH(request: Request) {
   const rejected = rejectUntrustedMutation(request); if (rejected) return rejected;
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
   try {
-    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; createReady?: boolean; validateDrafts?: boolean; revalidateNeeds?: boolean; validationLimit?: number; updateCreated?: boolean };
+    const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; startRelease?: boolean; processRelease?: string; validateDrafts?: boolean; revalidateNeeds?: boolean; validationLimit?: number; updateCreated?: boolean };
     if (body.validateDrafts) {
       const result = await validateDraftHistoricReviewRecords(user.email);
       return Response.json({ ...result, records: await listHistoricReviewRecords() });
@@ -51,10 +51,8 @@ export async function PATCH(request: Request) {
       const result = await validateDraftHistoricReviewRecords(user.email, body.validationLimit ?? 250, "needs_clarification");
       return Response.json({ ...result, records: await listHistoricReviewRecords() });
     }
-    if (body.createReady) {
-      const result = await createReadyHistoricReviewTickets(user.email);
-      return Response.json({ ...result, records: await listHistoricReviewRecords() });
-    }
+    if (body.startRelease) return Response.json({ releaseRun: await startHistoricTicketRelease(user.email) });
+    if (body.processRelease) return Response.json({ releaseRun: await processHistoricTicketRelease(body.processRelease, user.email) });
     if (body.create && body.id && body.draft) {
       await saveHistoricReviewRecord(body.id, body.draft, "ready", user.email);
       return Response.json({ ticketId: await createHistoricReviewTicket(body.id, user.email), records: await listHistoricReviewRecords() });

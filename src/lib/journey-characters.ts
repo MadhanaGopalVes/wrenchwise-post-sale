@@ -28,8 +28,8 @@ export const journeyCharacterManifest: Record<JourneyCharacter, JourneyCharacter
     targetHeight: 1.86,
     animationCandidates: {
       idle: ["Idle", "idle", "stand", "idle-01"],
-      walk: ["Walk", "walk", "sprint", "walk-forward"],
-      talking: ["Talk", "talk", "emote-yes", "Wave", "wave", "Idle", "idle"],
+      walk: ["Walk", "walk", "FastWalk", "fast_walk", "sprint", "walk-forward"],
+      talking: ["Talk", "talk", "Explain", "explain", "emote-yes", "Wave", "wave", "Idle", "idle"],
       listening: ["Listen", "listen", "Idle", "idle", "emote-no"],
       pointing: ["Point", "point", "interact-right", "emote-yes", "Wave", "wave"],
       waving: ["Wave", "wave", "emote-yes", "Idle", "idle"],
@@ -48,7 +48,7 @@ export const journeyCharacterManifest: Record<JourneyCharacter, JourneyCharacter
     targetHeight: 1.62,
     animationCandidates: {
       idle: ["Idle", "idle", "stand", "idle-01"],
-      walk: ["Walk", "walk", "sprint", "walk-forward"],
+      walk: ["Walk", "walk", "FastWalk", "fast_walk", "sprint", "walk-forward"],
       talking: ["Talk", "talk", "emote-yes", "Wave", "wave", "Idle", "idle"],
       listening: ["Listen", "listen", "Idle", "idle", "emote-no"],
       pointing: ["Point", "point", "interact-right", "emote-yes", "Wave", "wave"],

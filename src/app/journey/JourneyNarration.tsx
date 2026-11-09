@@ -58,8 +58,13 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
   }
 
   function preferredVoice() {
-    return window.speechSynthesis.getVoices().find((voice) => voice.default && voice.lang.toLowerCase().startsWith("en"))
-      ?? window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("en"));
+    const voices = window.speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().startsWith("en"));
+    const names = dialogue.speaker === "wise"
+      ? ["david", "guy", "mark", "george", "male"]
+      : ["zira", "aria", "jenny", "sonia", "female"];
+    return voices.find((voice) => names.some((name) => voice.name.toLowerCase().includes(name)))
+      ?? voices.find((voice) => voice.default)
+      ?? voices[0];
   }
 
   function playBrowserSpeech(key: number, advanceAfter: boolean) {
@@ -76,7 +81,7 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onSpeec
     if (voice) utterance.voice = voice;
     utterance.onstart = () => {
       if (key !== utteranceKey.current) return;
-      setMessage("Using this device’s voice. A configured cloud narrator will take over when enabled.");
+      setMessage(`Using this device’s ${dialogue.speaker === "wise" ? "mentor" : "companion"} voice. A configured cloud narrator will take over when enabled.`);
       setSpeaking(true);
       onSpeechStateChange(true);
     };

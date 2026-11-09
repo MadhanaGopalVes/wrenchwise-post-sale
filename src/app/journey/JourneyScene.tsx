@@ -64,7 +64,7 @@ const rockPositions: Vec3[] = [[-6.9, 0, -3.3], [-4.1, 0, -3.1], [-1.4, 0, -3.45
 
 const STATION_ROOF_CENTER = 1.18;
 
-for (const model of ["/journey-assets/learner.glb", "/journey-assets/guide.glb", "/journey-assets/bridge.glb", "/journey-assets/rock.glb"]) {
+for (const model of ["/journey-assets/learner.glb", "/journey-assets/guide.glb", "/journey-assets/bridge.glb", "/journey-assets/rock.glb", "/assets/environment/journey-world.glb"]) {
   useGLTF.preload(model);
 }
 
@@ -129,15 +129,19 @@ function TrainingWorld({ stage, travelling, dialogue, wiseSpeaking, onArrival }:
   return <group>
     <Stars radius={38} depth={20} count={420} factor={1.75} saturation={0} fade speed={0.18} />
     <Sparkles count={54} scale={[18, 5, 8]} size={1.5} speed={0.22} color="#d7ecff" />
-    <IslandTerrain />
-    <RiverAndBridge />
+    <BlenderJourneyWorld />
     <JourneyPath stage={stage} />
-    {perimeterTrees.map((position, index) => <SwayingTree key={`${position.join("-")}-${index}`} position={position} variant={index % 3} scale={index % 3 === 0 ? 1.16 : index % 2 === 0 ? 1.02 : 1.1} />)}
-    {rockPositions.map((position, index) => <StaticModel key={`${position.join("-")}-${index}`} url="/journey-assets/rock.glb" position={position} scale={index % 2 ? 1.7 : 1.35} rotation={[0, index * 0.68, 0]} />)}
-    {destinations.map((destination, index) => <Station key={destination.id} destination={destination} index={index} active={stage === index} done={stage > index} position={stops[index]} />)}
+    {destinations.map((destination, index) => <Station key={destination.id} destination={destination} index={index} active={stage === index} done={stage > index} position={stops[index]} showBuilding={false} />)}
     <NovaCharacter stage={stage} travelling={travelling} state={dialogue.characterState.nova} onArrival={() => handleArrival("nova")} />
     <WiseCharacter stage={stage} travelling={travelling} state={wiseSpeaking ? "talking" : dialogue.characterState.wise} onArrival={() => handleArrival("wise")} />
+    <SpeakerCloud stage={stage} dialogue={dialogue} />
   </group>;
+}
+
+/** Blender owns the authored terrain, buildings, vegetation, signs, and anchors. */
+function BlenderJourneyWorld() {
+  const { scene } = useGLTF("/assets/environment/journey-world.glb");
+  return <Clone object={scene} castShadow receiveShadow />;
 }
 
 /** Keeps all vegetation behind the camera-side travel lane and away from every destination anchor. */
@@ -258,7 +262,7 @@ function GuidanceMarker({ position, complete }: { position: Vec3; complete: bool
   </mesh>;
 }
 
-function Station({ destination, index, active, done, position }: { destination: Destination; index: number; active: boolean; done: boolean; position: Vec3 }) {
+function Station({ destination, index, active, done, position, showBuilding = true }: { destination: Destination; index: number; active: boolean; done: boolean; position: Vec3; showBuilding?: boolean }) {
   const halo = useRef<THREE.Mesh>(null);
   const light = useRef<THREE.PointLight>(null);
   useFrame((state) => {
@@ -275,12 +279,23 @@ function Station({ destination, index, active, done, position }: { destination: 
       <torusGeometry args={[1.08, active ? .075 : .045, 10, 48]} />
       <meshBasicMaterial color={active ? "#ffca59" : done ? "#5fe7a0" : "#7897c9"} transparent opacity={active ? .95 : done ? .8 : .42} />
     </mesh>
-    <DestinationStation colour={colour} index={index} destination={destination} />
+    {showBuilding && <DestinationStation colour={colour} index={index} destination={destination} />}
     <pointLight ref={light} position={[0, 1.85, .45]} distance={4.4} color={active ? "#ffd16a" : colour} />
     {active && <mesh position={[0, 1.88, 0]}>
       <sphereGeometry args={[.12, 18, 12]} />
       <meshBasicMaterial color="#fff1b9" />
     </mesh>}
+  </group>;
+}
+
+/** A small in-world cloud tracks the active narrator without covering the destination sign. */
+function SpeakerCloud({ stage, dialogue }: { stage: JourneyStageIndex; dialogue: JourneyDialogue }) {
+  const position = destinations[stage].interaction[dialogue.speaker];
+  const label = journeyCharacterManifest[dialogue.speaker].name;
+  return <group position={[position[0], 2.35, position[2] + .2]}>
+    <mesh scale={[1.05, .42, .08]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#fbfdff" roughness={.72} /></mesh>
+    <mesh position={[-.72, -.22, .01]} scale={[.34, .22, .06]}><sphereGeometry args={[1, 18, 12]} /><meshStandardMaterial color="#fbfdff" roughness={.72} /></mesh>
+    <Text position={[0, .07, .095]} anchorX="center" anchorY="middle" fontSize={.13} maxWidth={1.55} color="#10294f">{label}: {dialogue.caption}</Text>
   </group>;
 }
 
@@ -475,14 +490,14 @@ function CharacterMotionOverlay({ scene, state, moving, motion }: { scene: THREE
       // rig joints complete each stride without translating the character root.
       apply("pelvis", .018 * Math.sin(motion.current.phase * 2), 0, .022 * stride);
       apply("spine", -.028 * Math.abs(stride), 0, -.018 * stride);
-      apply("shoulderL", 0, 0, -.08 * stride);
-      apply("shoulderR", 0, 0, .08 * stride);
-      apply("hipL", .14 * stride);
-      apply("hipR", -.14 * stride);
-      apply("lowerLegL", -.58 * leftLift);
-      apply("footL", .36 * leftLift);
-      apply("lowerLegR", -.58 * rightLift);
-      apply("footR", .36 * rightLift);
+      apply("shoulder.L", 0, 0, -.08 * stride);
+      apply("shoulder.R", 0, 0, .08 * stride);
+      apply("hip.L", .14 * stride);
+      apply("hip.R", -.14 * stride);
+      apply("lowerLeg.L", -.58 * leftLift);
+      apply("foot.L", .36 * leftLift);
+      apply("lowerLeg.R", -.58 * rightLift);
+      apply("foot.R", .36 * rightLift);
       apply("neck", .012 * Math.sin(motion.current.phase * 2.2), 0, -.018 * stride);
       return;
     }
@@ -491,11 +506,11 @@ function CharacterMotionOverlay({ scene, state, moving, motion }: { scene: THREE
       const gesture = Math.sin(frame.clock.elapsedTime * 4.2);
       apply("pelvis", .012 * Math.sin(frame.clock.elapsedTime * 1.9));
       apply("spine", -.018 + Math.sin(frame.clock.elapsedTime * 1.9) * .012);
-      apply("shoulderR", 0, 0, -.08);
-      apply("shoulderL", 0, 0, .05);
-      apply("upperArmR", -.22 - Math.max(0, gesture) * .22, 0, -.1);
-      apply("foreArmR", -.22 - Math.max(0, gesture) * .28);
-      apply("upperArmL", -.08 - Math.max(0, -gesture) * .14, 0, .06);
+      apply("shoulder.R", 0, 0, -.08);
+      apply("shoulder.L", 0, 0, .05);
+      apply("upperArm.R", -.22 - Math.max(0, gesture) * .22, 0, -.1);
+      apply("foreArm.R", -.22 - Math.max(0, gesture) * .28);
+      apply("upperArm.L", -.08 - Math.max(0, -gesture) * .14, 0, .06);
       return;
     }
 
@@ -505,9 +520,9 @@ function CharacterMotionOverlay({ scene, state, moving, motion }: { scene: THREE
       apply("spine", -.018 + Math.sin(frame.clock.elapsedTime * 1.6) * .012);
       apply("neck", 0, 0, .012 * Math.sin(frame.clock.elapsedTime * 1.1));
     } else {
-      for (const name of ["pelvis", "spine", "shoulderL", "shoulderR", "hipL", "hipR", "neck"]) apply(name);
+      for (const name of ["pelvis", "spine", "shoulder.L", "shoulder.R", "hip.L", "hip.R", "neck"]) apply(name);
     }
-    for (const name of ["lowerLegL", "lowerLegR", "footL", "footR"]) apply(name);
+    for (const name of ["lowerLeg.L", "lowerLeg.R", "foot.L", "foot.R"]) apply(name);
   });
   return null;
 }

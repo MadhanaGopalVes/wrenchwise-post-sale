@@ -92,7 +92,10 @@ export function JourneyNarration({ dialogue, playing, onNarrationChange, onFinis
       setSpeaking(true);
     };
     utterance.onend = () => finish(key, advanceAfter);
-    utterance.onerror = () => finish(key, advanceAfter, true);
+    utterance.onerror = (event) => {
+      if (event.error === "canceled" || event.error === "interrupted") return;
+      finish(key, advanceAfter, true);
+    };
     synth.speak(utterance);
   }
 

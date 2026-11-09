@@ -184,6 +184,66 @@ def make_station(index, stage):
     empty(f"{key}_building_collision", (x, .7, z))
 
 
+def make_distinct_station(index, stage):
+    """Purpose-shaped destination architecture while keeping the existing route anchors."""
+    key, title, x, z, accent = stage
+    ivory = material("Architecture ivory", "#edf1e8", roughness=.52)
+    navy = material("Architecture navy", "#14365d", metallic=.15, roughness=.34)
+    glass = material("Architecture glass", "#4cb9d7", metallic=.28, roughness=.14, emission=.22)
+    trim = material(f"{key}_accent", accent, metallic=.2, roughness=.32)
+    sign = material("Sign ivory", "#fff3cc", roughness=.42, emission=.1)
+    cylinder(f"{key}_foundation", (x, .12, z), 1.1 if index in (1, 4, 6) else .94, .24, ivory)
+    if index == 0:  # reception and handover counter
+        cube(f"{key}_reception", (x, .65, z), (.7, .52, .48), ivory, .15)
+        cube(f"{key}_canopy", (x, 1.3, z + .38), (.88, .12, .3), trim, .08)
+        cube(f"{key}_counter", (x, .46, z + .58), (.52, .2, .13), navy, .06)
+        for offset in (-.32, 0, .32): cube(f"{key}_document_{offset}", (x + offset, 1.28, z), (.1, .05, .24), glass, .02)
+    elif index == 1:  # wide onboarding hub and terminals
+        cube(f"{key}_hall", (x, .7, z), (1.0, .56, .5), ivory, .16)
+        cube(f"{key}_roof", (x, 1.34, z), (1.16, .14, .64), trim, .12)
+        for offset in (-.58, 0, .58):
+            cube(f"{key}_terminal_{offset}", (x + offset, .54, z + .57), (.12, .26, .06), glass, .025)
+            cube(f"{key}_entry_{offset}", (x + offset, .36, z + .55), (.16, .3, .04), navy, .02)
+    elif index == 2:  # communications tower and call pods
+        cylinder(f"{key}_tower", (x, .82, z), .48, 1.22, ivory, 40)
+        cylinder(f"{key}_signal", (x, 1.55, z), .1, .52, trim, 20)
+        for offset in (-.64, .64):
+            cylinder(f"{key}_pod_{offset}", (x + offset, .52, z + .12), .28, .66, navy, 28)
+            sphere(f"{key}_screen_{offset}", (x + offset, .62, z + .37), (.17, .13, .025), glass)
+        bpy.ops.mesh.primitive_torus_add(major_radius=.42, minor_radius=.055, location=(x, 1.67, z), rotation=(math.pi / 2, 0, 0))
+        finish(bpy.context.object, f"{key}_signal_ring", trim)
+    elif index == 3:  # helpdesk with front-facing service counter
+        cube(f"{key}_support_hall", (x, .68, z), (.88, .55, .5), ivory, .14)
+        cube(f"{key}_support_desk", (x, .5, z + .62), (.72, .22, .13), navy, .06)
+        cube(f"{key}_ticket_display", (x, 1.2, z + .52), (.34, .2, .04), glass, .02)
+        for offset in (-.45, .45): cube(f"{key}_service_pillar_{offset}", (x + offset, 1.08, z + .48), (.07, .44, .07), trim, .03)
+    elif index == 4:  # academy with a broad classroom roofline
+        cube(f"{key}_academy", (x, .68, z), (1.08, .52, .52), ivory, .12)
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=1.22, radius2=.82, depth=.48, location=(x, 1.42, z), rotation=(0, math.pi / 4, 0))
+        finish(bpy.context.object, f"{key}_academy_roof", trim)
+        for offset in (-.62, -.2, .2, .62): cube(f"{key}_class_window_{offset}", (x + offset, .82, z + .54), (.14, .16, .025), glass, .02)
+    elif index == 5:  # finance service hall and payment terminals
+        cube(f"{key}_finance_hall", (x, .68, z), (.82, .56, .52), ivory, .15)
+        cube(f"{key}_finance_roof", (x, 1.38, z), (.94, .14, .64), navy, .1)
+        for offset in (-.34, .34):
+            cube(f"{key}_payment_terminal_{offset}", (x + offset, .58, z + .58), (.16, .3, .06), glass, .025)
+            cylinder(f"{key}_receipt_{offset}", (x + offset, 1.24, z), .08, .28, trim, 16)
+    else:  # landmark completion plaza
+        for offset in (-.62, .62): cylinder(f"{key}_gateway_pillar_{offset}", (x + offset, .82, z), .18, 1.38, ivory, 28)
+        bpy.ops.mesh.primitive_torus_add(major_radius=.63, minor_radius=.14, location=(x, 1.32, z), rotation=(math.pi / 2, 0, 0))
+        finish(bpy.context.object, f"{key}_completion_gateway", trim)
+        cylinder(f"{key}_milestone", (x, .62, z + .22), .16, .74, navy, 24)
+        sphere(f"{key}_milestone_light", (x, 1.08, z + .22), (.2, .2, .2), material("Completion glow", "#ffd76b", roughness=.2, emission=1.7))
+    cube(f"{key}_sign_frame", (x, 1.72, z + .78), (1.08, .2, .055), navy, .06)
+    text_sign(f"{key}_sign", title, (x, 1.72, z + .845), sign)
+    empty(f"{key}_approach", (x, .22, 2.62))
+    empty(f"{key}_entrance", (x, .22, z + .98))
+    empty(f"{key}_wise_interaction", (x - .62, .22, z + 1.42))
+    empty(f"{key}_nova_interaction", (x + .72, .22, z + 1.58))
+    empty(f"{key}_departure", (x, .22, 2.62))
+    empty(f"{key}_building_collision", (x, .7, z))
+
+
 def make_world():
     reset_scene()
     grass = material("Island grass", "#4e9f64", roughness=.92)
@@ -220,7 +280,7 @@ def make_world():
     for index, (x, z) in enumerate(tree_data):
         tree(f"perimeter_tree_{index}", x, z, index % 3)
     for index, stage in enumerate(STAGES):
-        make_station(index, stage)
+        make_distinct_station(index, stage)
     for index, (_, _, x, _, _) in enumerate(STAGES):
         cylinder(f"journey_marker_{index + 1}", (x, .075, 2.62), .13, .03, glow, 20)
     bpy.context.scene.world.color = (0.015, .05, .12)
@@ -228,6 +288,11 @@ def make_world():
     bpy.context.scene["vegetation_exclusion"] = "foreground, route, signs, station entrances and interaction anchors"
     SOURCE.mkdir(parents=True, exist_ok=True)
     ENVIRONMENT.mkdir(parents=True, exist_ok=True)
+    BACKUP.mkdir(parents=True, exist_ok=True)
+    output = ENVIRONMENT / "journey-world.glb"
+    backup = BACKUP / "journey-world-before-architecture-refinement.glb"
+    if output.exists() and not backup.exists():
+        shutil.copy2(output, backup)
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "Journey_World.blend"))
     bpy.ops.export_scene.gltf(filepath=str(ENVIRONMENT / "journey-world.glb"), export_format="GLB", export_yup=True, export_materials="EXPORT")
 

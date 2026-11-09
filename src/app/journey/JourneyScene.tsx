@@ -2,7 +2,7 @@
 
 import { Component, Suspense, type ErrorInfo, type MutableRefObject, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Clone, Line, Sparkles, Stars, useAnimations, useGLTF } from "@react-three/drei";
+import { Clone, Html, Line, Sparkles, Stars, useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { journeyStages, type JourneyStageIndex } from "@/lib/journey-playground";
 import { animationForCharacter, journeyCharacterManifest, type JourneyCharacter, type JourneyCharacterState } from "@/lib/journey-characters";
@@ -62,8 +62,6 @@ const treePositions: Vec3[] = [
 ];
 const rockPositions: Vec3[] = [[-6.9, 0, -3.3], [-4.1, 0, -3.1], [-1.4, 0, -3.45], [1.7, 0, -3.25], [4.2, 0, -3.35], [6.7, 0, -3.1], [-7.45, 0, .25], [7.45, 0, .15]];
 
-const STATION_ROOF_CENTER = 1.18;
-
 for (const model of ["/journey-assets/learner.glb", "/journey-assets/guide.glb", "/journey-assets/bridge.glb", "/journey-assets/rock.glb"]) {
   useGLTF.preload(model);
 }
@@ -99,7 +97,7 @@ class JourneyAssetBoundary extends Component<JourneyAssetBoundaryProps, { failed
 
 export default function JourneyScene({ stage, travelling, dialogue, onArrival }: { stage: JourneyStageIndex; travelling: boolean; dialogue: JourneyDialogue; onArrival: () => void }) {
   return <div className="journeyCanvas" aria-label="Animated three-dimensional learner journey training world">
-    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 10.6, 20.6], fov: 40 }} gl={{ antialias: true, powerPreference: "high-performance" }} fallback={<div className="journeySceneFallback">3D training world is unavailable. The written guide remains available below.</div>}>
+    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 10.4, 17.2], fov: 34 }} gl={{ antialias: true, powerPreference: "high-performance" }} fallback={<div className="journeySceneFallback">3D training world is unavailable. The written guide remains available below.</div>}>
       <color attach="background" args={["#0a2042"]} />
       <fog attach="fog" args={["#0a2042", 16, 30]} />
       <CinematicCamera />
@@ -116,7 +114,7 @@ export default function JourneyScene({ stage, travelling, dialogue, onArrival }:
 
 function CinematicCamera() {
   const camera = useThree((state) => state.camera);
-  const position = useMemo(() => new THREE.Vector3(0, 10.6, 20.6), []);
+  const position = useMemo(() => new THREE.Vector3(0, 10.4, 17.2), []);
   const target = useMemo(() => new THREE.Vector3(0, .62, 0), []);
   useFrame((_, delta) => {
     camera.position.lerp(position, 1 - Math.exp(-delta * 2.6));
@@ -152,6 +150,11 @@ function TrainingWorld({ stage, travelling, dialogue, onArrival }: { stage: Jour
 
 /** Core geometry is procedural so an optional asset cannot leave the training world empty. */
 function JourneyWorld({ stage }: { stage: JourneyStageIndex }) {
+  return <ProceduralJourneyWorld stage={stage} />;
+}
+
+/** The runtime world stays procedural until the authored environment has been visually approved. */
+function ProceduralJourneyWorld({ stage }: { stage: JourneyStageIndex }) {
   const routeSamples = useMemo(() => navigationRouteSamples("wise"), []);
   const perimeterTrees = useMemo(() => treePositions.filter((position) => isOutsideJourneyClearance(position, routeSamples)), [routeSamples]);
   return <>
@@ -319,7 +322,7 @@ function GuidanceMarker({ position, complete }: { position: Vec3; complete: bool
   </mesh>;
 }
 
-function Station({ destination, index, active, done, position, showBuilding = true }: { destination: Destination; index: number; active: boolean; done: boolean; position: Vec3; showBuilding?: boolean }) {
+function Station({ destination, index, active, done, position }: { destination: Destination; index: number; active: boolean; done: boolean; position: Vec3 }) {
   const halo = useRef<THREE.Mesh>(null);
   const light = useRef<THREE.PointLight>(null);
   useFrame((state) => {
@@ -336,7 +339,7 @@ function Station({ destination, index, active, done, position, showBuilding = tr
       <torusGeometry args={[1.08, active ? .075 : .045, 10, 48]} />
       <meshBasicMaterial color={active ? "#ffca59" : done ? "#5fe7a0" : "#7897c9"} transparent opacity={active ? .95 : done ? .8 : .42} />
     </mesh>
-    {showBuilding && <DestinationStation colour={colour} index={index} destination={destination} />}
+    <DestinationStation colour={colour} index={index} destination={destination} />
     <pointLight ref={light} position={[0, 1.85, .45]} distance={4.4} color={active ? "#ffd16a" : colour} />
     {active && <mesh position={[0, 1.88, 0]}>
       <sphereGeometry args={[.12, 18, 12]} />
@@ -346,21 +349,21 @@ function Station({ destination, index, active, done, position, showBuilding = tr
 }
 
 function DestinationStation({ colour, index, destination }: { colour: string; index: number; destination: Destination }) {
-  const roof = useRef<THREE.Group>(null);
-  useFrame((state) => {
-    if (roof.current) roof.current.position.y = STATION_ROOF_CENTER + Math.sin(state.clock.elapsedTime * 1.4 + index) * .025;
-  });
+  const ivory = "#edf3ea"; const navy = "#15375f"; const glass = "#75d7f4";
   return <group name={destination.buildingId}>
-    <mesh castShadow receiveShadow position={[0, .13, 0]}><cylinderGeometry args={[.72, .88, .25, 40]} /><meshStandardMaterial color="#d5e4d0" roughness={.68} /></mesh>
-    <mesh castShadow receiveShadow position={[0, .53, 0]}><cylinderGeometry args={[.56, .63, .63, 40]} /><meshStandardMaterial color="#f4f0e6" roughness={.53} /></mesh>
-    <mesh castShadow receiveShadow position={[0, .58, .59]} scale={[.34, .39, .07]}><sphereGeometry args={[1, 24, 16]} /><meshStandardMaterial color="#80cffa" emissive="#2f9ad4" emissiveIntensity={.42} metalness={.25} roughness={.2} /></mesh>
-    <mesh castShadow position={[0, .3, .615]}><boxGeometry args={[.3, .42, .08]} /><meshStandardMaterial color="#354f79" roughness={.42} /></mesh>
-    <group name={destination.signReference} position={[0, 1.42, .84]}>
-      <mesh castShadow receiveShadow><boxGeometry args={[1.65, .38, .09]} /><meshStandardMaterial color="#10294f" metalness={.2} roughness={.38} /></mesh>
-    </group>
-    <group ref={roof} position={[0, STATION_ROOF_CENTER, 0]}>
-      <mesh castShadow receiveShadow scale={[.72, .27, .72]}><sphereGeometry args={[1, 40, 24]} /><meshStandardMaterial color={colour} metalness={.22} roughness={.3} /></mesh>
-      <mesh position={[0, .08, 0]}><sphereGeometry args={[.16, 20, 14]} /><meshStandardMaterial color="#fff3b3" emissive="#ffca52" emissiveIntensity={.8} /></mesh>
+    <mesh castShadow receiveShadow position={[0, .12, 0]}><cylinderGeometry args={[1.02, 1.14, .24, 48]} /><meshStandardMaterial color="#d5e5d4" roughness={.74} /></mesh>
+    {index === 0 && <><mesh castShadow position={[0, .62, 0]}><boxGeometry args={[1.3, .86, .8]} /><meshStandardMaterial color={ivory} roughness={.45} /></mesh><mesh castShadow position={[0, 1.18, .46]}><boxGeometry args={[1.62, .17, .34]} /><meshStandardMaterial color={colour} metalness={.18} roughness={.3} /></mesh><mesh castShadow position={[0, .43, .48]}><boxGeometry args={[.86, .24, .16]} /><meshStandardMaterial color={navy} /></mesh></>}
+    {index === 1 && <><mesh castShadow position={[0, .64, 0]}><boxGeometry args={[1.84, .92, .82]} /><meshStandardMaterial color={ivory} roughness={.42} /></mesh><mesh castShadow position={[0, 1.23, 0]}><boxGeometry args={[2.08, .18, 1.04]} /><meshStandardMaterial color={colour} metalness={.18} roughness={.28} /></mesh>{[-.62, 0, .62].map((x) => <mesh key={x} castShadow position={[x, .48, .48]}><boxGeometry args={[.22, .42, .1]} /><meshStandardMaterial color={glass} emissive="#1a9cd0" emissiveIntensity={.35} /></mesh>)}</>}
+    {index === 2 && <><mesh castShadow position={[0, .76, 0]}><cylinderGeometry args={[.64, .75, 1.28, 40]} /><meshStandardMaterial color={ivory} roughness={.4} /></mesh><mesh castShadow position={[0, 1.54, 0]}><cylinderGeometry args={[.11, .12, .5, 18]} /><meshStandardMaterial color={colour} metalness={.35} roughness={.22} /></mesh>{[-.68, .68].map((x) => <mesh key={x} castShadow position={[x, .46, .05]}><cylinderGeometry args={[.3, .34, .62, 28]} /><meshStandardMaterial color={navy} roughness={.4} /></mesh>)}</>}
+    {index === 3 && <><mesh castShadow position={[0, .64, 0]}><boxGeometry args={[1.68, .9, .86]} /><meshStandardMaterial color={ivory} roughness={.42} /></mesh><mesh castShadow position={[0, .43, .54]}><boxGeometry args={[1.28, .32, .17]} /><meshStandardMaterial color={navy} /></mesh><mesh castShadow position={[0, 1.14, .47]}><boxGeometry args={[.54, .28, .08]} /><meshStandardMaterial color={glass} emissive="#177bb4" emissiveIntensity={.32} /></mesh></>}
+    {index === 4 && <><mesh castShadow position={[0, .66, 0]}><boxGeometry args={[2.05, .9, .86]} /><meshStandardMaterial color={ivory} roughness={.45} /></mesh><mesh castShadow position={[0, 1.34, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[1.28, .56, 4]} /><meshStandardMaterial color={colour} metalness={.15} roughness={.32} /></mesh>{[-.72, -.24, .24, .72].map((x) => <mesh key={x} castShadow position={[x, .76, .47]}><boxGeometry args={[.24, .25, .06]} /><meshStandardMaterial color={glass} emissive="#187bac" emissiveIntensity={.3} /></mesh>)}</>}
+    {index === 5 && <><mesh castShadow position={[0, .66, 0]}><boxGeometry args={[1.58, .94, .86]} /><meshStandardMaterial color={ivory} roughness={.42} /></mesh><mesh castShadow position={[0, 1.28, 0]}><boxGeometry args={[1.86, .18, 1.05]} /><meshStandardMaterial color={navy} metalness={.22} roughness={.26} /></mesh>{[-.38, .38].map((x) => <mesh key={x} castShadow position={[x, .54, .51]}><boxGeometry args={[.25, .48, .11]} /><meshStandardMaterial color={glass} emissive="#2198ce" emissiveIntensity={.34} /></mesh>)}</>}
+    {index === 6 && <><mesh castShadow position={[-.6, .74, 0]}><cylinderGeometry args={[.2, .24, 1.35, 28]} /><meshStandardMaterial color={ivory} roughness={.42} /></mesh><mesh castShadow position={[.6, .74, 0]}><cylinderGeometry args={[.2, .24, 1.35, 28]} /><meshStandardMaterial color={ivory} roughness={.42} /></mesh><mesh castShadow position={[0, 1.3, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.62, .14, 18, 42]} /><meshStandardMaterial color={colour} metalness={.3} roughness={.2} /></mesh><mesh position={[0, .75, .28]}><sphereGeometry args={[.18, 24, 18]} /><meshStandardMaterial color="#ffd36b" emissive="#ffc852" emissiveIntensity={.8} /></mesh></>}
+    <group name={destination.signReference} position={[0, 1.72, .57]}>
+      <mesh castShadow receiveShadow><boxGeometry args={[1.72, .34, .09]} /><meshStandardMaterial color="#10294f" metalness={.2} roughness={.34} /></mesh>
+      <Html transform position={[0, 0, .06]} distanceFactor={7} style={{ pointerEvents: "none" }}>
+        <div className="journey3dLabel"><b>{index + 1}</b><span>{journeyStages[index].title}</span></div>
+      </Html>
     </group>
   </group>;
 }

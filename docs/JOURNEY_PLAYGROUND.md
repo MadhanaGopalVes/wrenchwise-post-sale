@@ -88,6 +88,14 @@ The upper-centre narrator is a responsive comic cloud with Wise's avatar,
 caption, and compact audio controls; it stays independent from the backend
 narration delivery mechanism.
 
+The Journey Playground uses the full content width for the world. The former
+right-side training information panel is intentionally removed; the stage rail,
+caption controls, and application navigation remain. `Journey_World.blend`
+keeps the same seven route anchors but gives every destination its own authored
+building composition: reception, onboarding hub, call centre, support desk,
+academy, collections hall, and completion plaza. Each has an integrated
+front-facing sign, entrance, and independent Wise/Nova interaction anchors.
+
 The manifest accepts common animation names and falls back safely when a clip
 is absent or a production GLB cannot be loaded.
 

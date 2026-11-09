@@ -1583,7 +1583,7 @@ tbody tr:hover { background: var(--surface-muted); }
 .journeyMode button.selected, .journeyPlayback button:first-child { border-color: #5c83ff; background: #315fd7; color: white; }
 .journeyControls label { display: grid; gap: .35rem; min-width: min(100%, 340px); font-size: .82rem; font-weight: 700; }
 .journeyControls select { min-height: 38px; padding: 0 .65rem; border: 1px solid #3c5480; border-radius: 8px; color: inherit; background: var(--surface, #121c2d); }
-.journeyExperience { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 350px); border: 1px solid var(--border, #2d405e); border-top: 0; background: var(--surface, #121c2d); }
+.journeyExperience { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--border, #2d405e); border-top: 0; background: var(--surface, #121c2d); }
 .journeyMap { position: relative; min-height: 490px; overflow: hidden; background: radial-gradient(circle at 75% 18%, rgba(95, 158, 255, .27), transparent 26%), linear-gradient(155deg, #142b55 0%, #0d1831 50%, #101b2c 100%); }
 .journeySky { position: absolute; inset: 0 0 42%; background: linear-gradient(180deg, rgba(110, 164, 255, .17), transparent); }
 .journeySun { position: absolute; top: 12%; right: 11%; width: 62px; aspect-ratio: 1; border-radius: 50%; background: #f8cc69; box-shadow: 0 0 55px 14px rgba(248, 204, 105, .25); }
@@ -1645,8 +1645,8 @@ tbody tr:hover { background: var(--surface-muted); }
 .journeyStageRail button span { display: grid; flex: 0 0 auto; width: 18px; height: 18px; place-items: center; border-radius: 50%; background: #274a80; color: #bdd1f4; font-size: .62rem; }
 .journeyStageRail button.selected { border-color: #ffc455; background: #684919; color: #fff0c5; box-shadow: 0 0 0 1px rgba(255, 191, 69, .16), 0 9px 22px rgba(0, 0, 0, .2); }
 .journeyStageRail button.selected span { background: #c57b13; color: white; }
-.journey3dMap { min-height: 650px; background: radial-gradient(circle at 50% 18%, #1b4777 0%, #0c254b 43%, #07172f 100%); }
-.journeyCanvas, .journeyCanvas canvas { height: 650px; min-height: 650px; }
+.journey3dMap { min-height: 690px; background: radial-gradient(circle at 50% 18%, #1b4777 0%, #0c254b 43%, #07172f 100%); }
+.journeyCanvas, .journeyCanvas canvas { height: 690px; min-height: 690px; }
 .journeyCanvas canvas { outline: 0; }
 .journeyCaptionBar { right: 1.1rem; bottom: 1.1rem; left: 1.1rem; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; border-color: rgba(159, 196, 255, .72); border-radius: 14px; padding: 1rem 1.1rem; background: linear-gradient(115deg, rgba(5, 20, 43, .94), rgba(9, 35, 65, .9)); box-shadow: 0 18px 44px rgba(0, 0, 0, .38); }
 .journeyCaptionBar .journeyNarrationCopy { min-width: 0; }

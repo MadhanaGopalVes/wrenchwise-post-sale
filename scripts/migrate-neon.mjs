@@ -87,6 +87,30 @@ await sql`CREATE TABLE IF NOT EXISTS historic_review_events (
   actor TEXT NOT NULL REFERENCES users(email),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`;
+await sql`CREATE TABLE IF NOT EXISTS historic_ticket_release_runs (
+  id TEXT PRIMARY KEY,
+  status TEXT NOT NULL CHECK (status IN ('running', 'completed')),
+  requested_by TEXT NOT NULL REFERENCES users(email),
+  target_count INTEGER NOT NULL,
+  created_count INTEGER NOT NULL DEFAULT 0,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  completed_at TIMESTAMPTZ
+)`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_running_historic_ticket_release ON historic_ticket_release_runs ((status)) WHERE status = 'running'`;
+await sql`CREATE TABLE IF NOT EXISTS historic_ticket_release_items (
+  run_id TEXT NOT NULL REFERENCES historic_ticket_release_runs(id),
+  review_id TEXT NOT NULL REFERENCES historic_review_records(id),
+  state TEXT NOT NULL CHECK (state IN ('pending', 'processing', 'created', 'failed')),
+  ticket_id TEXT REFERENCES tickets(id),
+  error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  lease_expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (run_id, review_id)
+)`;
+await sql`CREATE INDEX IF NOT EXISTS historic_ticket_release_items_run_state ON historic_ticket_release_items(run_id, state, lease_expires_at)`;
 await sql`CREATE INDEX IF NOT EXISTS historic_review_state_updated ON historic_review_records(state, updated_at DESC)`;
 await sql`ALTER TABLE historic_review_records DROP CONSTRAINT IF EXISTS historic_review_records_state_check`;
 await sql`ALTER TABLE historic_review_records ADD CONSTRAINT historic_review_records_state_check CHECK (state IN ('draft', 'needs_clarification', 'ready', 'created', 'discarded'))`;

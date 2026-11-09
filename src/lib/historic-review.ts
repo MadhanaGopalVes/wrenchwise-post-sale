@@ -13,6 +13,7 @@ import { getTicket, saveTicket, type Ticket } from "./tickets.ts";
 export type ReviewPayment = { label: string; dueAmount: string; receivedAmount: string; status: "pending" | "paid" | "part_paid"; paidOn: string; collectionMonth?: string; paymentReference: string; note: string };
 export type ReviewDraft = { studentId: string; learnerName: string; email: string; phone: string; programme: string; batchName: string; saleDate: string; agreedFee: string; paymentPlan: "EMI" | "Full payment" | "Pay after placement"; initialPayment: ReviewPayment; monthlyEmi: string; emiTenureMonths: string; emiStartsOn: string; onboardingStatus: "Not started" | "Pending" | "Onboarded"; onboardingCompletedDate: string; trainerCentralAccess: "Not granted" | "Invited" | "Granted"; lifecycle: "Active" | "Future onboarding" | "Dropped off"; dropOffReason: string; dropOffDate: string; originalSalesEmail: string; operationsOwnerEmail: string; notes: string; payments: ReviewPayment[]; validationIssues: string[] };
 export type ReviewRecord = { id: string; sourceFilename: string; sourceRow: number; state: "draft" | "needs_clarification" | "ready" | "created" | "discarded"; draft: ReviewDraft; createdAt: string; updatedAt: string; finalTicketId?: string };
+export type HistoricTicketReleaseRun = { id: string; status: "running" | "completed"; targetCount: number; createdCount: number; failedCount: number; pendingCount: number; processingCount: number; remaining: number; failures: Array<{ reviewId: string; error: string }> };
 
 const blankPayment = (label = "EMI installment"): ReviewPayment => ({ label, dueAmount: "", receivedAmount: "", status: "pending", paidOn: "", collectionMonth: "", paymentReference: "", note: "" });
 const historicProgrammeAliases: Record<string, string> = {
@@ -383,13 +384,70 @@ export async function validateDraftHistoricReviewRecords(actor: string, limit = 
   return { validated, issues, remaining: Number(remaining[0]?.count ?? 0) };
 }
 
-/** Creates a bounded batch so the browser can safely resume all reviewed historic learners. */
-export async function createReadyHistoricReviewTickets(actor: string, limit = 10) {
+async function releaseRunSummary(id: string): Promise<HistoricTicketReleaseRun | undefined> {
   const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
-  const safeLimit = Math.max(1, Math.min(25, Math.floor(limit)));
-  const rows = await sql`SELECT id FROM historic_review_records WHERE state = 'ready' AND final_ticket_id IS NULL ORDER BY source_filename, source_row, created_at LIMIT ${safeLimit}`;
-  const ticketIds: string[] = [];
-  for (const row of rows) ticketIds.push(await createHistoricReviewTicket(String(row.id), actor));
-  const remaining = await sql`SELECT count(*)::int AS count FROM historic_review_records WHERE state = 'ready' AND final_ticket_id IS NULL`;
-  return { created: ticketIds.length, ticketIds, remaining: Number(remaining[0]?.count ?? 0) };
+  const runRows = await sql`SELECT id, status, target_count FROM historic_ticket_release_runs WHERE id = ${id}`;
+  if (!runRows[0]) return undefined;
+  const stateRows = await sql`SELECT state, count(*)::int AS count FROM historic_ticket_release_items WHERE run_id = ${id} GROUP BY state`;
+  const counts = Object.fromEntries(stateRows.map((row) => [String(row.state), Number(row.count)]));
+  const createdCount = counts.created ?? 0;
+  const failedCount = counts.failed ?? 0;
+  const pendingCount = counts.pending ?? 0;
+  const processingCount = counts.processing ?? 0;
+  const remaining = pendingCount + processingCount;
+  const status = remaining ? "running" : "completed";
+  await sql`UPDATE historic_ticket_release_runs SET status = ${status}, created_count = ${createdCount}, failed_count = ${failedCount}, completed_at = CASE WHEN ${status} = 'completed' THEN COALESCE(completed_at, now()) ELSE NULL END WHERE id = ${id}`;
+  const failures = await sql`SELECT review_id, error FROM historic_ticket_release_items WHERE run_id = ${id} AND state = 'failed' ORDER BY updated_at DESC LIMIT 10`;
+  return { id, status, targetCount: Number(runRows[0].target_count), createdCount, failedCount, pendingCount, processingCount, remaining, failures: failures.map((row) => ({ reviewId: String(row.review_id), error: String(row.error || "Ticket creation needs review.") })) };
+}
+
+export async function getHistoricTicketReleaseRun() {
+  const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
+  const rows = await sql`SELECT id FROM historic_ticket_release_runs ORDER BY created_at DESC LIMIT 1`;
+  return rows[0] ? releaseRunSummary(String(rows[0].id)) : undefined;
+}
+
+/** Stores release progress in Neon so a browser refresh cannot lose the release work. */
+export async function startHistoricTicketRelease(actor: string) {
+  const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
+  const active = await sql`SELECT id FROM historic_ticket_release_runs WHERE status = 'running' ORDER BY created_at DESC LIMIT 1`;
+  if (active[0]) return (await releaseRunSummary(String(active[0].id)))!;
+  const id = `HRR-${randomBytes(8).toString("hex").toUpperCase()}`;
+  await sql.transaction((tx) => [
+    tx`INSERT INTO historic_ticket_release_runs (id, status, requested_by, target_count) SELECT ${id}, 'running', ${actor}, count(*)::int FROM historic_review_records WHERE state = 'ready' AND final_ticket_id IS NULL`,
+    tx`INSERT INTO historic_ticket_release_items (run_id, review_id, state) SELECT ${id}, id, 'pending' FROM historic_review_records WHERE state = 'ready' AND final_ticket_id IS NULL`,
+  ]);
+  return (await releaseRunSummary(id))!;
+}
+
+/** Processes ten independently claimed records. A later request safely resumes an interrupted run. */
+export async function processHistoricTicketRelease(id: string, actor: string, limit = 10) {
+  const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
+  const existing = await releaseRunSummary(id);
+  if (!existing) throw new Error("Historic ticket release not found.");
+  if (existing.status === "completed") return existing;
+  const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
+  const claimed = await sql`WITH selected AS (
+    SELECT review_id FROM historic_ticket_release_items
+    WHERE run_id = ${id} AND (state = 'pending' OR (state = 'processing' AND lease_expires_at < now()))
+    ORDER BY created_at
+    LIMIT ${safeLimit}
+    FOR UPDATE SKIP LOCKED
+  )
+  UPDATE historic_ticket_release_items AS item
+  SET state = 'processing', attempts = item.attempts + 1, lease_expires_at = now() + interval '2 minutes', error = NULL, updated_at = now()
+  FROM selected
+  WHERE item.run_id = ${id} AND item.review_id = selected.review_id
+  RETURNING item.review_id`;
+  for (const item of claimed) {
+    const reviewId = String(item.review_id);
+    try {
+      const ticketId = await createHistoricReviewTicket(reviewId, actor);
+      await sql`UPDATE historic_ticket_release_items SET state = 'created', ticket_id = ${ticketId}, lease_expires_at = NULL, updated_at = now() WHERE run_id = ${id} AND review_id = ${reviewId}`;
+    } catch (error) {
+      const message = error instanceof Error ? error.message.slice(0, 500) : "Ticket creation needs review.";
+      await sql`UPDATE historic_ticket_release_items SET state = 'failed', error = ${message}, lease_expires_at = NULL, updated_at = now() WHERE run_id = ${id} AND review_id = ${reviewId}`;
+    }
+  }
+  return (await releaseRunSummary(id))!;
 }

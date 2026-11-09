@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "characters": {
+    "wise": { "asset": "/assets/characters/wise.glb", "clips": ["Idle", "Walk", "FastWalk", "TurnLeft", "TurnRight", "Talk", "Listen", "Wave", "Point", "Explain", "Celebrate"] },
+    "nova": { "asset": "/assets/characters/nova.glb", "clips": ["Idle", "Walk", "FastWalk", "TurnLeft", "TurnRight", "Talk", "Listen", "Think", "Curious", "React", "Wave", "Celebrate"] }
+  },
+  "rootMotion": "disabled",
+  "navigation": "Three.js controls world position; authored clips remain in place."
+}

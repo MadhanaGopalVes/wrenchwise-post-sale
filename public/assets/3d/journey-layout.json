@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "routeLane": { "z": 2.62, "height": 0.22 },
+  "vegetationExclusion": ["foreground", "journey route", "station entrances", "station signs", "Wise and Nova interaction anchors"],
+  "destinations": [
+    { "stage": 0, "id": "sales-handover", "building": "journey-station-1", "approach": [-6.25, 0.22, 2.62], "entrance": [-6.25, 0.22, 1.93], "wise": [-6.87, 0.22, 2.37], "nova": [-5.53, 0.22, 2.53], "facing": [-6.25, 0.72, 1.15] },
+    { "stage": 1, "id": "onboarding-queue", "building": "journey-station-2", "approach": [-4.15, 0.22, 2.62], "entrance": [-4.15, 0.22, 0.20], "wise": [-4.77, 0.22, 0.70], "nova": [-3.43, 0.22, 0.86], "facing": [-4.15, 0.72, -0.52] },
+    { "stage": 2, "id": "operations-call", "building": "journey-station-3", "approach": [-2.05, 0.22, 2.62], "entrance": [-2.05, 0.22, 1.38], "wise": [-2.67, 0.22, 1.82], "nova": [-1.33, 0.22, 1.98], "facing": [-2.05, 0.72, 0.60] },
+    { "stage": 3, "id": "learner-ticket", "building": "journey-station-4", "approach": [0, 0.22, 2.62], "entrance": [0, 0.22, 0.30], "wise": [-0.62, 0.22, 0.80], "nova": [0.72, 0.22, 0.96], "facing": [0, 0.72, -0.42] },
+    { "stage": 4, "id": "training-access", "building": "journey-station-5", "approach": [2.05, 0.22, 2.62], "entrance": [2.05, 0.22, 1.26], "wise": [1.43, 0.22, 1.76], "nova": [2.77, 0.22, 1.92], "facing": [2.05, 0.72, 0.54] },
+    { "stage": 5, "id": "emi-collections", "building": "journey-station-6", "approach": [4.15, 0.22, 2.62], "entrance": [4.15, 0.22, 0.30], "wise": [3.53, 0.22, 0.74], "nova": [4.87, 0.22, 0.90], "facing": [4.15, 0.72, -0.48] },
+    { "stage": 6, "id": "journey-complete", "building": "journey-station-7", "approach": [6.25, 0.22, 2.62], "entrance": [6.25, 0.22, 1.90], "wise": [5.63, 0.22, 2.34], "nova": [6.97, 0.22, 2.50], "facing": [6.25, 0.72, 1.12] }
+  ]
+}

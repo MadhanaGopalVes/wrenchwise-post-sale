@@ -66,7 +66,10 @@ been approved/configured. Do not add provider keys to client code. A future
 adapter must keep secrets server-side and return only a short-lived audio URL.
 
 The current browser fallback supports play, pause, replay, mute, captions, and
-speed. Captions always remain available if narration fails or is muted. The
+speed. It selects a mature English voice candidate for Wise and a distinct,
+youthful English voice candidate for Nova when the device provides them; a
+single system voice remains a device limitation until a cloud provider is
+approved. Captions always remain available if narration fails or is muted. The
 comic speech cloud displays only the active speaker and is repositioned for
 Wise or Nova while its compact audio controls stay outside the cloud body.
 
@@ -87,3 +90,18 @@ narration delivery mechanism.
 
 The manifest accepts common animation names and falls back safely when a clip
 is absent or a production GLB cannot be loaded.
+
+## Blender-authored production assets
+
+The editable Blender sources are `assets/blender/source/Wise.blend`,
+`assets/blender/source/Nova.blend`, and `assets/blender/source/Journey_World.blend`.
+Their runtime exports remain modular: the two character GLBs stay in
+`public/assets/characters/`, while the environment is
+`public/assets/environment/journey-world.glb`. The original character files are
+retained under `assets/blender/backups/` before replacement.
+
+`public/assets/3d/journey-layout.json` records the unchanged seven-stage route,
+front entrances, independent Wise/Nova interaction anchors, and vegetation
+exclusion zones. `animation-manifest.json` records the authored in-place action
+library. Three.js controls world position and arrival choreography; Blender
+clips control the articulated character body.

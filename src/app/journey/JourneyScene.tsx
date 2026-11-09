@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
+import { Component, Suspense, type ErrorInfo, type MutableRefObject, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Clone, Line, Sparkles, Stars, Text, useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -64,8 +64,37 @@ const rockPositions: Vec3[] = [[-6.9, 0, -3.3], [-4.1, 0, -3.1], [-1.4, 0, -3.45
 
 const STATION_ROOF_CENTER = 1.18;
 
-for (const model of ["/journey-assets/learner.glb", "/journey-assets/guide.glb", "/journey-assets/bridge.glb", "/journey-assets/rock.glb", "/assets/environment/journey-world.glb"]) {
+for (const model of ["/journey-assets/learner.glb", "/journey-assets/guide.glb", "/journey-assets/bridge.glb", "/journey-assets/rock.glb"]) {
   useGLTF.preload(model);
+}
+
+type JourneyAssetBoundaryProps = {
+  asset: string;
+  resetKey: string;
+  fallback: ReactNode;
+  children: ReactNode;
+  onError?: () => void;
+};
+
+class JourneyAssetBoundary extends Component<JourneyAssetBoundaryProps, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error(`[Journey Playground] Could not load ${this.props.asset}.`, error, info.componentStack);
+    this.props.onError?.();
+  }
+
+  componentDidUpdate(previous: JourneyAssetBoundaryProps) {
+    if (previous.resetKey !== this.props.resetKey && this.state.failed) this.setState({ failed: false });
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
 export default function JourneyScene({ stage, travelling, dialogue, wiseSpeaking, onArrival }: { stage: JourneyStageIndex; travelling: boolean; dialogue: JourneyDialogue; wiseSpeaking: boolean; onArrival: () => void }) {
@@ -129,7 +158,9 @@ function TrainingWorld({ stage, travelling, dialogue, wiseSpeaking, onArrival }:
   return <group>
     <Stars radius={38} depth={20} count={420} factor={1.75} saturation={0} fade speed={0.18} />
     <Sparkles count={54} scale={[18, 5, 8]} size={1.5} speed={0.22} color="#d7ecff" />
-    <BlenderJourneyWorld />
+    <JourneyAssetBoundary asset="the Blender journey world" resetKey="journey-world" fallback={<FallbackJourneyWorld stage={stage} />}>
+      <BlenderJourneyWorld />
+    </JourneyAssetBoundary>
     <JourneyPath stage={stage} />
     {destinations.map((destination, index) => <Station key={destination.id} destination={destination} index={index} active={stage === index} done={stage > index} position={stops[index]} showBuilding={false} />)}
     <NovaCharacter stage={stage} travelling={travelling} state={dialogue.characterState.nova} onArrival={() => handleArrival("nova")} />
@@ -142,6 +173,25 @@ function TrainingWorld({ stage, travelling, dialogue, wiseSpeaking, onArrival }:
 function BlenderJourneyWorld() {
   const { scene } = useGLTF("/assets/environment/journey-world.glb");
   return <Clone object={scene} castShadow receiveShadow />;
+}
+
+/** Keeps the training world visible if the optional authored environment cannot load. */
+function FallbackJourneyWorld({ stage }: { stage: JourneyStageIndex }) {
+  const routeSamples = useMemo(() => navigationRouteSamples("wise"), []);
+  const perimeterTrees = useMemo(() => treePositions.filter((position) => isOutsideJourneyClearance(position, routeSamples)), [routeSamples]);
+  return <>
+    <IslandTerrain />
+    <FallbackWater />
+    {perimeterTrees.map((position, index) => <SwayingTree key={`${position.join("-")}-${index}`} position={position} variant={index % 3} scale={index % 3 === 0 ? 1.16 : index % 2 === 0 ? 1.02 : 1.1} />)}
+    {destinations.map((destination, index) => <Station key={destination.id} destination={destination} index={index} active={stage === index} done={stage > index} position={stops[index]} />)}
+  </>;
+}
+
+function FallbackWater() {
+  return <mesh receiveShadow position={[0, -.04, -3.25]} rotation={[-Math.PI / 2, 0, 0]}>
+    <planeGeometry args={[18.5, 2.35]} />
+    <meshStandardMaterial color="#147db9" roughness={.16} metalness={.52} emissive="#073f74" emissiveIntensity={.42} />
+  </mesh>;
 }
 
 /** Keeps all vegetation behind the camera-side travel lane and away from every destination anchor. */
@@ -360,10 +410,22 @@ function useCharacterAsset(character: JourneyCharacter) {
       .catch(() => { /* The bundled temporary rig remains the safe fallback. */ });
     return () => { active = false; };
   }, [asset]);
-  return { asset, url, usingFallback: url === asset.fallbackPath };
+  return { asset, url, usingFallback: url === asset.fallbackPath, useFallback: () => setUrl(asset.fallbackPath) };
 }
 
 function CharacterAvatar({ stage, travelling, character, state, onArrival }: { stage: JourneyStageIndex; travelling: boolean; character: JourneyCharacter; state: JourneyCharacterState; onArrival: () => void }) {
+  const { asset, url, usingFallback, useFallback } = useCharacterAsset(character);
+  return <JourneyAssetBoundary asset={`${asset.name}'s character model`} resetKey={url} onError={usingFallback ? undefined : useFallback} fallback={<CharacterPlaceholder character={character} stage={stage} />}>
+    <LoadedCharacterAvatar asset={asset} url={url} usingFallback={usingFallback} stage={stage} travelling={travelling} character={character} state={state} onArrival={onArrival} />
+  </JourneyAssetBoundary>;
+}
+
+function CharacterPlaceholder({ character, stage }: { character: JourneyCharacter; stage: JourneyStageIndex }) {
+  const position = destinations[stage].interaction[character];
+  return <group position={position}><CharacterPlaceholderStyle character={character} /></group>;
+}
+
+function LoadedCharacterAvatar({ asset, url, usingFallback, stage, travelling, character, state, onArrival }: { asset: (typeof journeyCharacterManifest)[JourneyCharacter]; url: string; usingFallback: boolean; stage: JourneyStageIndex; travelling: boolean; character: JourneyCharacter; state: JourneyCharacterState; onArrival: () => void }) {
   const root = useRef<THREE.Group>(null);
   const progress = useRef(1);
   const activeAction = useRef<THREE.AnimationAction | null>(null);
@@ -374,7 +436,6 @@ function CharacterAvatar({ stage, travelling, character, state, onArrival }: { s
   const route = useRef<THREE.Curve<THREE.Vector3> | null>(null);
   const travelStartAt = useRef<number | null>(null);
   const orientation = useRef(new THREE.Object3D());
-  const { asset, url, usingFallback } = useCharacterAsset(character);
   const { scene, animations } = useGLTF(url);
   const { actions } = useAnimations(animations, root);
   const modelPlacement = useMemo(() => {

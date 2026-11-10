@@ -134,6 +134,13 @@ After completing a task, provide only:
 
 Keep implementation reports brief and factual.
 
+### Complete experience gate
+
+- Treat every approved portal update as a request for the complete role-specific experience, not only the literal control or layout named by the user.
+- Before implementation, assess information density, hierarchy, responsive behaviour, empty states, accessibility, role visibility, and whether displayed actions contradict the record's workflow state.
+- Reuse the existing business classification and permissions; improve presentation without changing data, history, or workflow unless the user explicitly approves that behavioural change.
+- Deliver the smallest finished UI: remove repeated information that does not support the next decision, make the primary action obvious, and use distinct presentations when live work and monitoring have different purposes.
+
 ### Journey choreography rules
 
 - Keep Journey dialogue in an ordered, stage-specific queue; only one speaker

@@ -10,6 +10,7 @@ import { recordManualCollection, reviseEmiPlan } from "@/lib/ticket-collections"
 import { cancelRazorpayPaymentLink, createRazorpayPaymentLink, sendRazorpayPaymentLinkEmail } from "@/lib/razorpay";
 import { hasZohoConnection } from "@/lib/zoho";
 import { refreshLearningSnapshot } from "@/lib/trainercentral-learning";
+import { assertActionRateLimit, routeRateLimits } from "@/lib/request-rate-limit";
 
 export async function commentOnTicket(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
@@ -107,6 +108,7 @@ export async function sendRazorpayPaymentLinkEmailAction(formData: FormData) {
   const ticketId = String(formData.get("ticketId") ?? "");
   if (!user) redirect("/login");
   try {
+    await assertActionRateLimit("razorpay-link-email", user.email, routeRateLimits.outboundEmail);
     if (!(await hasZohoConnection(user.email))) throw new Error("Connect your Zoho mailbox before sending a payment-link email.");
     await sendRazorpayPaymentLinkEmail({ ticketId, linkId: String(formData.get("linkId") ?? ""), reminder: formData.get("reminder") === "on", sendAttemptId: randomBytes(16).toString("hex") }, user);
   } catch (error) {
@@ -121,6 +123,7 @@ export async function sendTicketEmail(formData: FormData) {
   if (!user) redirect("/login");
   if (user.role !== "admin" && !(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
   try {
+    await assertActionRateLimit("ticket-email", user.email, routeRateLimits.outboundEmail);
     const files = formData.getAll("attachments").filter((item): item is File => item instanceof File && item.size > 0);
     await sendCommunication({ ticketId, toAddress: String(formData.get("toAddress") ?? ""), subject: String(formData.get("subject") ?? ""), bodyHtml: String(formData.get("bodyHtml") ?? ""), files, sendAttemptId: String(formData.get("sendAttemptId") ?? "") }, user);
   } catch (error) {
@@ -190,7 +193,7 @@ export async function enrollTrainerCentral(formData: FormData) {
   const ticketId = String(formData.get("ticketId") ?? "");
   if (!user) redirect("/login");
   let status: "enrolled" | "invited";
-  try { status = await enrollTicketInTrainerCentral(ticketId, user); }
+  try { await assertActionRateLimit("trainercentral-enrollment", user.email, routeRateLimits.trainerCentral); status = await enrollTicketInTrainerCentral(ticketId, user); }
   catch (error) {
     redirect(`/tickets/${ticketId}?trainerCentralError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to grant TrainerCentral access.")}`);
   }

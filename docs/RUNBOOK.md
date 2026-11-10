@@ -100,6 +100,14 @@ For local OAuth testing, register `http://localhost:3000/api/zoho/callback` on t
 
 No authentication environment variables are required for local development. Never place a Zoho secret or TrainerCentral secret in a variable beginning with `NEXT_PUBLIC_`.
 
+## API abuse and upload protection
+
+The application applies durable Neon-backed limits to historic workbook intake, historic-review operations, narration, reply refresh, signed webhooks, outbound email, and TrainerCentral enrollment. IP addresses and user emails are hashed before they are written to the rate-limit event table. Run `npm run migrate:neon` before releasing this change so limits are shared across serverless instances; the in-memory fallback is only a short availability guard.
+
+Also configure one project-wide edge rule in **Vercel → Project → Firewall → Configure → New Rule**: match **all requests**, choose **Rate Limit**, use a fixed 60-second window with **100 requests per IP**, use the default 429 action, then **Review changes → Publish**. Start with **Log** if the team needs to observe normal traffic first. Vercel currently permits one rate-limit rule per Hobby project, so use this broad baseline while the application limits protect the costly routes. See [Vercel WAF rate limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting).
+
+Historic `.xlsx` uploads are parsed only in request memory, never stored as files. Before ExcelJS reads them, the portal rejects non-OOXML data, macros, unsafe archive paths, more than 1,000 archive entries, and workbooks expanding beyond 25 MB. Learner email attachments continue to require allowed extensions, size limits, and matching byte signatures before forwarding to Zoho. This is intake hardening, not antivirus scanning: add a server-compatible malware/quarantine service before accepting arbitrary external files if full malware detection is required.
+
 ## Razorpay Payment Links
 
 1. Add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and a long random `RAZORPAY_WEBHOOK_SECRET` as private Vercel environment variables. Never use `NEXT_PUBLIC_` names and never commit them.

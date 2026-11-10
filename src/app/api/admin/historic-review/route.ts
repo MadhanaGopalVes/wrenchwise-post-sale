@@ -4,6 +4,8 @@ import { readSession } from "@/lib/auth";
 import { createHistoricReviewTicket, createManualHistoricReviewRecord, discardHistoricReviewRecord, getHistoricTicketReleaseRun, listHistoricReviewRecords, processHistoricTicketRelease, saveHistoricReviewRecord, stageHistoricWorkbook, startHistoricTicketRelease, updateCreatedHistoricLearner, validateDraftHistoricReviewRecords, type ReviewDraft, type ReviewRecord } from "@/lib/historic-review";
 import { archiveApprovedTestTickets } from "@/lib/tickets";
 import { rejectUntrustedMutation } from "@/lib/request-security";
+import { rejectRateLimitedRequest, routeRateLimits } from "@/lib/request-rate-limit";
+import { assertSafeXlsxWorkbook } from "@/lib/workbook-upload-security";
 
 export const runtime = "nodejs";
 // A release batch writes the learner ticket and its related operational records.
@@ -24,6 +26,10 @@ export async function GET() {
 export async function POST(request: Request) {
   const rejected = rejectUntrustedMutation(request); if (rejected) return rejected;
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
+  const limited = await rejectRateLimitedRequest(request, "historic-review", routeRateLimits.historicReview); if (limited) return limited;
+  if (!request.headers.get("content-type")?.includes("application/json")) {
+    const uploadLimited = await rejectRateLimitedRequest(request, "historic-upload", routeRateLimits.historicUpload); if (uploadLimited) return uploadLimited;
+  }
   try {
     if (request.headers.get("content-type")?.includes("application/json")) {
       const body = await request.json() as { manual?: boolean };
@@ -32,8 +38,10 @@ export async function POST(request: Request) {
       return Response.json({ id, records: await listHistoricReviewRecords() });
     }
     const form = await request.formData(); const workbook = form.get("workbook");
-    if (!(workbook instanceof File) || !workbook.name.toLowerCase().endsWith(".xlsx") || workbook.size > 5 * 1024 * 1024) return Response.json({ error: "Choose an approved .xlsx workbook up to 5 MB." }, { status: 400 });
-    const count = await stageHistoricWorkbook(Buffer.from(await workbook.arrayBuffer()), workbook.name, user.email);
+    if (!(workbook instanceof File) || !workbook.name.toLowerCase().endsWith(".xlsx") || !workbook.size || workbook.size > 5 * 1024 * 1024) return Response.json({ error: "Choose an approved .xlsx workbook up to 5 MB." }, { status: 400 });
+    const bytes = Buffer.from(await workbook.arrayBuffer());
+    assertSafeXlsxWorkbook(bytes);
+    const count = await stageHistoricWorkbook(bytes, workbook.name, user.email);
     return Response.json({ count, records: await listHistoricReviewRecords() });
   } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Unable to stage historic learners." }, { status: 400 }); }
 }
@@ -41,6 +49,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const rejected = rejectUntrustedMutation(request); if (rejected) return rejected;
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
+  const limited = await rejectRateLimitedRequest(request, "historic-review", routeRateLimits.historicReview); if (limited) return limited;
   try {
     const body = await request.json() as { id?: string; draft?: ReviewDraft; state?: ReviewRecord["state"]; create?: boolean; startRelease?: boolean; processRelease?: string; validateDrafts?: boolean; revalidateNeeds?: boolean; validationLimit?: number; updateCreated?: boolean };
     if (body.validateDrafts) {
@@ -67,6 +76,7 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const rejected = rejectUntrustedMutation(request); if (rejected) return rejected;
   const user = await actor(); if (!user) return Response.json({ error: "Operations Manager access is required." }, { status: 403 });
+  const limited = await rejectRateLimitedRequest(request, "historic-review", routeRateLimits.historicReview); if (limited) return limited;
   try {
     const body = await request.json() as { id?: string; archiveApprovedTests?: boolean };
     if (body.archiveApprovedTests) return Response.json({ archivedTicketIds: await archiveApprovedTestTickets(user), records: await listHistoricReviewRecords() });

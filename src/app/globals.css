@@ -448,8 +448,24 @@ tbody tr:hover { background: var(--surface-muted); }
 .learnerQueueTable .statusBadge { margin-bottom: 5px; }
 .learnerQueueTable .customerWaiting, .learnerQueueTable .slaWarning { display: block; width: fit-content; border-radius: 999px; padding: 3px 7px; font-size: .72rem; font-weight: 700; }
 .learnerQueueSplit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.learnerQueuePanel .tableScroll { overflow-x: auto; }
-.learnerQueuePanel table { min-width: 920px; }
+.learnerQueuePanel { margin: 0; padding: 0; overflow: hidden; }
+.learnerQueuePanel .tableHeading { align-items: flex-end; margin: 0; border-bottom: 1px solid var(--line); padding: 19px 20px; }
+.learnerQueuePanel .tableHeading h2 { margin: 0; font-size: 1.15rem; }
+.learnerQueueList { display: grid; }
+.learnerQueueItem { display: grid; grid-template-columns: minmax(180px, 1.45fr) minmax(125px, .9fr) minmax(115px, .85fr); align-items: center; gap: 14px; border-bottom: 1px solid var(--line); padding: 15px 16px 15px 20px; color: var(--text); text-decoration: none; transition: background-color .16s ease; }
+.learnerQueueItem:last-child { border-bottom: 0; }
+.learnerQueueItem:hover { background: var(--surface-muted); }
+.learnerQueueItem:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 42%, transparent); outline-offset: -3px; }
+.learnerQueueItem-risk { box-shadow: inset 3px 0 var(--danger); }
+.learnerQueueItem-waiting { box-shadow: inset 3px 0 var(--warning); }
+.learnerQueueIdentity { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.learnerQueueIdentity > span:last-child, .learnerQueueState, .learnerQueueAction { display: grid; min-width: 0; gap: 3px; }
+.learnerQueueIdentity strong, .learnerQueueAction strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.learnerQueueIdentity small, .learnerQueueIdentity em, .learnerQueueState small, .learnerQueueAction small { overflow: hidden; color: var(--muted); font-size: .74rem; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.learnerQueueBatch { overflow: hidden; width: fit-content; max-width: 100%; border-radius: 999px; padding: 3px 7px; background: var(--surface-muted); color: var(--text); font-size: .72rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.learnerQueueState .statusBadge { width: fit-content; margin-top: 2px; }
+.learnerQueueAction strong { color: var(--primary); font-size: .82rem; }
+@media (max-width: 1100px) { .learnerQueueItem { grid-template-columns: minmax(0, 1fr) minmax(130px, .8fr); } .learnerQueueAction { grid-column: 1 / -1; padding-left: 42px; } }
 .workloadPanel { margin-bottom: 18px; }
 .workloadHeading, .agentWorkbenchHeader, .agentPanelHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .workloadHeading h2, .agentWorkbenchHeader h1, .agentPanelHeading h2 { margin: 0; }

@@ -111,9 +111,10 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 ## Learner Queue
 
 - The queue answers one question first: which learner needs the user's next action. The worklist appears before manager summaries.
-- Five saved views are count filters, not decorative cards: live work, learner waiting, ownership recovery or all learners, personal work, and monitoring. Their counts are calculated from the same visible ticket set as the table.
-- Refinement controls use a compact, labelled row. Search supports the learner identity fields already accepted by the route; clearing filters returns to live work.
-- The table keeps the learner identity, work state, next action, owner, and one lifecycle status mark. Risk and waiting states are visible in text as well as colour.
+- Five saved views remain count links for live work, learner waiting, ownership recovery or all learners, personal work, and monitoring. Their counts are calculated from the same visible ticket set as the two queue panels.
+- The desktop queue presents live work on the left and resolved / monitoring records on the right, using the existing next-action classification. On smaller screens the panels stack without changing their contents.
+- Refinement controls use a compact, labelled row. Search supports the learner identity fields already accepted by the route, and batch filtering is available alongside status, ownership, and reply state.
+- Each table keeps the learner identity, batch, work state, next action, owner, and one lifecycle status mark. Risk and waiting states are visible in text as well as colour.
 - Operations Associates retain a dedicated personal worklist, but use the same count-strip, list-first, and compact panel language as management roles.
 - The visual scan order is role context, saved view, refinement controls, current worklist, then manager decision support. This keeps the next learner action ahead of summaries and reporting.
 - Each row behaves as a learner case: identity and references, delivery state, the permitted next action, ownership, and status stay in fixed columns. A thin risk edge is only a secondary cue; text remains the primary signal.

@@ -1,6 +1,7 @@
 import { database } from "@/lib/database";
 import { ingestSharedOperationsInboxMessage } from "@/lib/tickets";
 import { verifyWebhookBootstrapSecret, verifyZohoWebhookSignature } from "@/lib/zoho-webhook";
+import { rejectRateLimitedRequest, routeRateLimits } from "@/lib/request-rate-limit";
 
 async function hasValidZohoWebhook(request: Request, body: Buffer) {
   const sql = database();
@@ -55,6 +56,7 @@ function webhookMessage(body: Buffer) {
 export async function POST(request: Request) {
   const body = Buffer.from(await request.arrayBuffer());
   if (!(await hasValidZohoWebhook(request, body))) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = await rejectRateLimitedRequest(request, "zoho-inbox-webhook", routeRateLimits.signedWebhook); if (limited) return limited;
   const message = webhookMessage(body);
 
   // The Zoho event already contains the email. Never poll the mailbox here: a

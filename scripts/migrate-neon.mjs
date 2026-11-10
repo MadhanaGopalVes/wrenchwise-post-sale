@@ -43,6 +43,13 @@ await sql`CREATE TABLE IF NOT EXISTS login_rate_limit_events (
   attempted_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`;
 await sql`CREATE INDEX IF NOT EXISTS login_rate_limit_events_key_time ON login_rate_limit_events(key_hash, attempted_at DESC)`;
+await sql`CREATE TABLE IF NOT EXISTS request_rate_limit_events (
+  id BIGSERIAL PRIMARY KEY,
+  scope TEXT NOT NULL,
+  key_hash TEXT NOT NULL,
+  requested_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`;
+await sql`CREATE INDEX IF NOT EXISTS request_rate_limit_events_scope_key_time ON request_rate_limit_events(scope, key_hash, requested_at DESC)`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_sales_manager ON users(role) WHERE role = 'sales_manager' AND active = true`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_ops_manager ON users(role) WHERE role = 'ops_manager' AND active = true`;
 await sql`CREATE TABLE IF NOT EXISTS former_staff (

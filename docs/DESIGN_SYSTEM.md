@@ -118,6 +118,7 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 - Operations Associates retain a dedicated personal worklist, but use the same count-strip, list-first, and compact panel language as management roles.
 - The visual scan order is role context, saved view, refinement controls, current worklist, then manager decision support. This keeps the next learner action ahead of summaries and reporting.
 - Each row behaves as a learner case: identity and references, delivery state, the permitted next action, ownership, and status stay in fixed columns. A thin risk edge is only a secondary cue; text remains the primary signal.
+- The shared learner-case summary deliberately shows only identity, programme, reference, delivery state, batch, owner, lifecycle status, and the one permitted next action. Full contact, payment, message, and history detail stays in the learner record rather than crowding the worklist.
 
 ## Learner Ticket Workspace
 
@@ -127,6 +128,7 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 - Escalating a comment to Sales is a dedicated confirmation dialog, not a persistent checkbox. Delivery decisions use compact selected/not-selected controls that preserve their existing server fields when saved.
 - Learner Brief, Messages, Delivery, Collections, and Learning are independent routes within one stable layout. A tab never duplicates the context rail or changes the underlying ticket permissions.
 - The desktop record uses a main work surface and a narrow sticky context rail for identity, responsibility, collections, and learning access. At tablet and phone widths, the rail moves into the content flow without losing any facts.
+- The record header is visually distinguished as a case file, while the context rail uses grouped facts rather than repeating the full learner profile.
 - The brief and learning summaries use divided fact strips, while operational actions remain in their relevant tab. Status is always named in text as well as shown with colour.
 
 ## Performance

@@ -73,6 +73,11 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 - Attention Centre is a live exception list, not a dashboard. Its summary differentiates act-now, review-today, and update signals, and every alert links directly to its learner record and existing action.
 - Both views render missing or empty data as an explicit empty state and do not infer message, payment, learning, or ownership facts.
 
+## Operations learner-case scan
+
+- Inbox, Attention Centre, Collections, Historic Records, and Learning Access preserve their specialised workflows, but use the same visual scan order: learner identity first, then current state and context, then one permitted next action.
+- Dense registers keep learner identity as a short multi-line case summary and keep the permitted action at the far edge. This is presentation-only; it does not change records, routing, permissions, payment logic, or workflow transitions.
+
 ## Historic Records
 
 - Historic Records is a controlled migration desk. The visual sequence is: stage or add a learner, verify the private review record, then create or repair a live learner ticket only through the existing server-authorized action.
@@ -113,8 +118,8 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 - The queue answers one question first: which learner needs the user's next action. The worklist appears before manager summaries.
 - Five saved views remain count links for live work, learner waiting, ownership recovery or all learners, personal work, and monitoring. Their counts are calculated from the same visible ticket set as the two queue panels.
 - The desktop queue presents live work on the left and resolved / monitoring records on the right, using the existing next-action classification. On smaller screens the panels stack without changing their contents.
-- Refinement controls use a compact, labelled row. Search supports the learner identity fields already accepted by the route, and batch filtering is available alongside status, ownership, and reply state.
-- Each queue uses compact learner cards rather than a compressed spreadsheet: identity and programme, a batch/status summary, and one context-appropriate action. The monitoring panel intentionally presents record access rather than an action that would contradict its no-action-due classification. Risk and waiting states are visible in text as well as colour.
+- Search remains visible as the primary refinement control. Batch, status, ownership, and reply-state controls sit behind a native Filters disclosure and remain open whenever a filter is active.
+- Each learner card has three fixed layers: identity and lifecycle status, Delivery / Batch / Owner facts, then one context-appropriate action. The monitoring panel intentionally presents record access rather than an action that would contradict its no-action-due classification. Risk and waiting states are visible in text as well as colour.
 - Operations Associates retain a dedicated personal worklist, but use the same count-strip, list-first, and compact panel language as management roles.
 - The visual scan order is role context, saved view, refinement controls, current worklist, then manager decision support. This keeps the next learner action ahead of summaries and reporting.
 - Each row behaves as a learner case: identity and references, delivery state, the permitted next action, ownership, and status stay in fixed columns. A thin risk edge is only a secondary cue; text remains the primary signal.

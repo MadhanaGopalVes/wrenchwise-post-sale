@@ -6,7 +6,7 @@ Internal EdTech post-sale operations platform for moving a confirmed sale throug
 
 - The application is the source of truth; email is notification and communication.
 - Sales submits structured data through the application. There is no AI email parser.
-- Payments are entered manually. There is no Razorpay integration.
+- Payments use an append-only manual ledger. Authorized Operations users may also create controlled Razorpay Payment Links for an active EMI; only a verified Razorpay webhook records a gateway receipt.
 - TrainerCentral remains the LMS; this application provisions and tracks access.
 - Zoho remains the mail provider; this application sends and records communication.
 - Build as one modular application and one PostgreSQL database.
@@ -19,4 +19,4 @@ copy .env.example .env.local
 npm run dev
 ```
 
-See [Product](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), [Rules](docs/RULES.md), [Runbook](docs/RUNBOOK.md), and [Changelog](docs/CHANGELOG.md).
+See [Product](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), [Rules](docs/RULES.md), [Runbook](docs/RUNBOOK.md), [Pilot rollout](docs/PILOT_ROLLOUT.md), and [Changelog](docs/CHANGELOG.md).

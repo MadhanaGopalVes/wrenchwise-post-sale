@@ -38,7 +38,7 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
     { href: "/collections", title: "Collections worklist", icon: "analytics", show: canAccessCollections(user.role), group: "Insights" },
     { href: "/search", title: "Learner search", icon: "search", show: true, group: "Insights" },
     { href: "/analytics", title: "Performance", icon: "analytics", show: canAccessAnalytics(user.role), group: "Insights" },
-    { href: "/journey", title: "Journey playground", icon: "journey", show: canAccessOperations(user.role), group: "Insights" },
+    { href: "/journey", title: "Journey playground", icon: "journey", show: user.role === "admin", group: "Insights" },
     { href: "/admin/batches", title: "Delivery calendar", icon: "batches", show: canAccessOperations(user.role), group: "Delivery" },
     { href: "/trainercentral", title: "Learning access", icon: "learning", show: canAccessOperations(user.role), group: "Delivery" },
     { href: "/admin/users", title: "Team & roles", icon: "team", show: canManageOperationsTeam(user.role), group: "Control room" },

@@ -84,6 +84,12 @@
 
 ## Unreleased
 
+- Made learner collections action-first: the active contractual EMI is surfaced as a compact collection brief and highlighted in the schedule, while agreed EMI values, actual receipts, and append-only payment history remain unchanged.
+
+- Refined the shared portal presentation without changing any workflow: navigation is now grouped by operator intent, control targets and content gutters are more consistent, and shared operational surfaces use quieter, more legible elevation and spacing.
+
+- Clarified the operational handoff path without changing its rules: Sales Intake now explains the required handover details and pre-ticket outcome; the Onboarding call desk shows the saved conversion checklist for the permanent learner ticket; and Learner and Onboarding Analytics identifies unavailable learning sources, unassigned Operations ownership, and absent payment plans rather than silently treating those records as complete.
+
 - Added the Wise/Nova Journey character manifest, generic-rig fallback, visual identity placeholders, data-driven stage dialogue, a cloud-style Wise narrator, independent reactions, and backend-only cloud-audio boundary with controllable browser-speech fallback. The existing island, stations, path, progress, and training-only safeguards are preserved.
 - Replaced the Journey Playground’s mixed illustration and primitive-mesh scene with a cohesive local-asset 3D training world: animated learner and guide avatars, seven GLB station landmarks, a moving river, bridge, trees, rocks, fixed cinematic framing, and one external stage rail. Device narration now has an interruption-safe caption fallback, so the guided journey cannot stall if browser speech stops unexpectedly. The security policy permits `blob:` only for the local GLB texture decoder’s image display and in-memory fetch; script, frame, worker, and external connection policies remain restricted. The asset origin, CC0 license, source path, and checksum for each bundled model are recorded in `docs/THIRD_PARTY_ASSETS.md`.
 - Rebuilt the Journey Playground scene as an original 3D island journey with distinct stage landmarks and visible learner and Operations-guide characters. Added deterministic, optional browser narration with captions and voice controls; it is read-only and sends no learner data to an AI or speech service.

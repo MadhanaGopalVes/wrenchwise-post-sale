@@ -32,7 +32,9 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 - Midnight Black (`#0A0D12`) is the dark workspace ground; Electric Cobalt Blue (`#2563FF`) is the action, current-navigation, link, and keyboard-focus colour; Acid Lime (`#B7F34A`) is reserved for positive readiness and completion states. Light mode uses quiet off-white surfaces with the same Cobalt and Lime meanings.
 - The shell uses one readable system font, a 16px default reading size, a consistent 8px spacing rhythm, quiet surface steps, and one Cobalt focus ring. No workflow meaning is carried by colour alone.
 - The persistent module rail is the primary desktop navigation. Its first destination names the current role's workspace rather than using a generic dashboard label.
+- Navigation is grouped by intent: Daily work, Insights, Delivery, and Control room. Grouping improves scanning only; it never changes the role-based visibility or server-side permission model.
 - A workspace bar is present on every authenticated page. It groups the current role context, learner search, permitted quick enrolment, a labelled light/dark control, and notifications in one predictable location.
+- Shared controls use a consistent minimum target size, clear keyboard focus, reduced-motion-safe transitions, and restrained card elevation so dense operational screens remain readable without altering their workflow meaning.
 - Quick enrolment is shown only to roles that can already submit sales records; the navigation never grants access that server-side rules do not allow.
 - On smaller screens, the module rail remains available through the existing menu control while the workspace bar preserves search, theme, and notification access without overflowing the page.
 - Global controls belong in the workspace bar, not as detached floating controls in page content. Page modules own only their local actions.
@@ -128,6 +130,8 @@ This document defines the visual-only CRM/helpdesk refresh. It does not change l
 ## Learner Ticket Workspace
 
 - A learner record is a case file: identity and current ownership appear once in the header; section navigation sits in a persistent, accessible tab rail.
+- The first case-file view shows only current stage, next action, and batch. Learning access, payment plan, and time in workflow remain available in an explicit More record details disclosure instead of competing with the next action.
+- In Collections, one current contractual EMI is visually identified as the collection action. The complete schedule and its append-only receipt history remain available below it; highlighting never changes which payment is recorded or rewrites a past receipt.
 - Collections presents each contractual amount, actual receipt, and month-specific shortfall or excess side by side. Later EMI cards do not change after a receipt; changing future commitments is an explicit schedule-revision action.
 - Internal work ownership is scoped to its chosen team. Sales clarification lists only active Sales members; Operations and Collections follow-up list only active Operations members, with the same boundary enforced on the server.
 - Escalating a comment to Sales is a dedicated confirmation dialog, not a persistent checkbox. Delivery decisions use compact selected/not-selected controls that preserve their existing server fields when saved.

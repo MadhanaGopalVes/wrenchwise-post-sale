@@ -29,22 +29,22 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
   if (["/login", "/setup", "/set-password"].includes(pathname)) return null;
   const workspaceName = user.role === "admin" ? "Organisation control" : user.role === "ops_manager" || user.role === "operations" ? "Operations control" : user.role === "ops_associate" ? "My Operations work" : user.role === "sales_manager" || user.role === "management" ? "Sales recovery" : "Sales work";
   const links = [
-    { href: "/dashboard", title: workspaceName, icon: "dashboard", show: true, group: "Work" },
-    { href: "/sales", title: "New enrolment", icon: "sales", show: canSubmitSales(user.role), group: "Work" },
-    { href: "/onboarding-queue", title: "Onboarding queue", icon: "tickets", show: canAccessOperations(user.role), group: "Work" },
-    { href: "/tickets", title: "Learner queue", icon: "tickets", show: true, group: "Work" },
-    { href: "/tickets/inbox", title: "Learner inbox", icon: "inbox", show: canAccessOperations(user.role), group: "Work" },
-    { href: "/collections", title: "Collections worklist", icon: "analytics", show: canAccessCollections(user.role), group: "Work" },
-    { href: "/operations/alerts", title: "Attention centre", icon: "alerts", show: canAccessOperations(user.role), group: "Work" },
-    { href: "/journey", title: "Journey playground", icon: "journey", show: canAccessOperations(user.role), group: "Work" },
-    { href: "/search", title: "Learner search", icon: "search", show: true, group: "Work" },
-    { href: "/analytics", title: "Performance", icon: "analytics", show: canAccessAnalytics(user.role), group: "Work" },
+    { href: "/dashboard", title: workspaceName, icon: "dashboard", show: true, group: "Daily work" },
+    { href: "/sales", title: "New enrolment", icon: "sales", show: canSubmitSales(user.role), group: "Daily work" },
+    { href: "/onboarding-queue", title: "Onboarding queue", icon: "tickets", show: canAccessOperations(user.role), group: "Daily work" },
+    { href: "/tickets", title: "Learner queue", icon: "tickets", show: true, group: "Daily work" },
+    { href: "/tickets/inbox", title: "Learner inbox", icon: "inbox", show: canAccessOperations(user.role), group: "Daily work" },
+    { href: "/operations/alerts", title: "Attention centre", icon: "alerts", show: canAccessOperations(user.role), group: "Daily work" },
+    { href: "/collections", title: "Collections worklist", icon: "analytics", show: canAccessCollections(user.role), group: "Insights" },
+    { href: "/search", title: "Learner search", icon: "search", show: true, group: "Insights" },
+    { href: "/analytics", title: "Performance", icon: "analytics", show: canAccessAnalytics(user.role), group: "Insights" },
+    { href: "/journey", title: "Journey playground", icon: "journey", show: canAccessOperations(user.role), group: "Insights" },
     { href: "/admin/batches", title: "Delivery calendar", icon: "batches", show: canAccessOperations(user.role), group: "Delivery" },
     { href: "/trainercentral", title: "Learning access", icon: "learning", show: canAccessOperations(user.role), group: "Delivery" },
     { href: "/admin/users", title: "Team & roles", icon: "team", show: canManageOperationsTeam(user.role), group: "Control room" },
     { href: "/admin/data-import", title: "Historic records", icon: "import", show: ["admin", "ops_manager"].includes(user.role), group: "Control room" },
     { href: "/admin/integrations", title: "Connections", icon: "dashboard", show: user.role === "admin", group: "Control room" },
   ].filter((link) => link.show && (connected || link.href === "/dashboard"));
-  const groups = ["Work", "Delivery", "Control room"] as const;
+  const groups = ["Daily work", "Insights", "Delivery", "Control room"] as const;
   return <aside className="portalNav"><div className="portalNavHeader"><Link href="/dashboard" className="portalBrand"><img src="/wrenchwise-logo.png" alt="WrenchWise" width="1990" height="640" /></Link><button type="button" className="mobileNavToggle secondary" aria-expanded={mobileMenuOpen} aria-controls="workspace-navigation" onClick={() => setMobileMenuOpen((open) => !open)}>{mobileMenuOpen ? "Close" : "Menu"}</button></div><div className="workspaceLabel"><span>Workspace</span><strong>{workspaceName}</strong></div><nav id="workspace-navigation" className={mobileMenuOpen ? "mobileNavOpen" : undefined} aria-label="Workspace navigation">{groups.map((group) => { const groupedLinks = links.filter((link) => link.group === group); return groupedLinks.length ? <div className="navGroup" key={group}><span className="navGroupLabel">{group}</span>{groupedLinks.map((link) => <Link key={link.href} href={link.href} onClick={() => setMobileMenuOpen(false)} aria-current={pathname === link.href || (link.href === "/tickets" && pathname.startsWith("/tickets/")) ? "page" : undefined}><PortalIcon name={link.icon} />{link.title}</Link>)}</div> : null; })}</nav><div className="navIdentity"><span className="avatar">{(user.fullName || user.email).slice(0, 1).toUpperCase()}</span><div><strong>{user.fullName || user.email}</strong><small>{labelForRole(user.role)}</small></div></div></aside>;
 }

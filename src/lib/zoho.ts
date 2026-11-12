@@ -175,7 +175,7 @@ function inlineImageBody(bodyHtml: string, images: ZohoAttachment[]) {
     return html.replace(token, `<img src="${src}" alt="" />`);
   }, bodyHtml);
 }
-async function send(input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; replyToMessageId?: string }, email?: string) {
+async function send(input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; replyToMessageId?: string; ccAddresses?: string[]; bccAddresses?: string[] }, email?: string) {
   const inlineImages = input.inlineImages ?? [];
   validateAttachments([...input.files, ...inlineImages]);
   const { accountId, fromAddress } = await accessToken(email);
@@ -184,7 +184,7 @@ async function send(input: { toAddress: string; subject: string; bodyHtml: strin
     uploadAttachments(accountId, inlineImages, true, email),
   ]);
   const bodyHtml = inlineImageBody(input.bodyHtml, inlineAttachments);
-  const message = { fromAddress, toAddress: input.toAddress, subject: input.subject, content: bodyHtml, mailFormat: "html", ...(input.replyToMessageId ? { action: "reply" } : {}), ...([...attachments, ...inlineAttachments].length ? { attachments: [...attachments, ...inlineAttachments] } : {}) };
+  const message = { fromAddress, toAddress: input.toAddress, subject: input.subject, content: bodyHtml, mailFormat: "html", ...(input.ccAddresses?.length ? { ccAddress: input.ccAddresses.join(",") } : {}), ...(input.bccAddresses?.length ? { bccAddress: input.bccAddresses.join(",") } : {}), ...(input.replyToMessageId ? { action: "reply" } : {}), ...([...attachments, ...inlineAttachments].length ? { attachments: [...attachments, ...inlineAttachments] } : {}) };
   const path = input.replyToMessageId ? `/api/accounts/${accountId}/messages/${input.replyToMessageId}` : `/api/accounts/${accountId}/messages`;
   const response = await zohoFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(message) }, email);
   const data = response.data as { messageId?: string; threadId?: string } | undefined;
@@ -193,7 +193,7 @@ async function send(input: { toAddress: string; subject: string; bodyHtml: strin
 
 /** System-only mail from operations@; never use this for learner communication. */
 export async function sendZohoEmail(input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[] }) { return (await send(input)).messageId; }
-export async function sendZohoEmailAs(email: string, input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; replyToMessageId?: string }) { return send(input, email.toLowerCase()); }
+export async function sendZohoEmailAs(email: string, input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; replyToMessageId?: string; ccAddresses?: string[]; bccAddresses?: string[] }) { return send(input, email.toLowerCase()); }
 
 function millisToIso(value: unknown) { const number = Number(value); return Number.isFinite(number) ? new Date(number).toISOString() : new Date().toISOString(); }
 async function inboxMessages(email?: string, knownMessageIds = new Set<string>()) {

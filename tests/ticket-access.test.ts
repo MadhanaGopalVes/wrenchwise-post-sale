@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canCommentTicket, canManageTicketCommunication, canViewTicket, canViewTicketCommunication, communicationSubject, deduplicateCommunications, groupEmailRecipients, isOnboardingSlaBreached, ticketReplyMailboxes, type Ticket } from "../src/lib/tickets.ts";
+import { canCommentTicket, canManageTicketCommunication, canViewTicket, canViewTicketCommunication, communicationSubject, deduplicateCommunications, groupEmailRecipients, isOnboardingSlaBreached, maximumMailCentreRecipients, ticketReplyMailboxes, type Ticket } from "../src/lib/tickets.ts";
 import { buildTicketIntelligence } from "../src/lib/ticket-intelligence.ts";
 import type { LocalUser } from "../src/lib/auth.ts";
 
@@ -38,7 +38,8 @@ test("group email preserves the individual Operations communication boundary", (
   const other = { ...ticket, id: "other", opsOwnerEmail: "other@example.com", email: "other@example.com" } as Ticket;
   assert.deepEqual(groupEmailRecipients([owned, other], ["owned"], user("ops@example.com", "ops_associate")).map((item) => item.id), ["owned"]);
   assert.throws(() => groupEmailRecipients([owned, other], ["other"], user("ops@example.com", "ops_associate")), /outside your Operations email scope/);
-  assert.throws(() => groupEmailRecipients(Array.from({ length: 11 }, (_, index) => ({ ...owned, id: String(index) })), Array.from({ length: 11 }, (_, index) => String(index)), user("ops@example.com", "ops_associate")), /no more than 10 learners/);
+  assert.equal(maximumMailCentreRecipients, 50);
+  assert.throws(() => groupEmailRecipients(Array.from({ length: 51 }, (_, index) => ({ ...owned, id: String(index) })), Array.from({ length: 51 }, (_, index) => String(index)), user("ops@example.com", "ops_associate")), /no more than 50 learners/);
 });
 
 test("reply sync includes manager and previous agent mailboxes once, excluding failed sends", () => {

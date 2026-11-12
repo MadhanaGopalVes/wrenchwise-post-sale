@@ -11,6 +11,10 @@ import { canAccessOperations } from "@/lib/roles";
 import { canManageTicketCommunication, groupEmailRecipients, listTickets, sendCommunication, validateCommunicationFiles } from "@/lib/tickets";
 import { hasZohoConnection } from "@/lib/zoho";
 
+function internalAddresses(value: FormDataEntryValue | null) {
+  return String(value ?? "").split(/[;,\n]/).map((address) => address.trim()).filter(Boolean);
+}
+
 export async function sendGroupLearnerEmail(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   if (!user) redirect("/login");
@@ -24,6 +28,8 @@ export async function sendGroupLearnerEmail(formData: FormData) {
     const inlineImages = formData.getAll("inlineImages").filter((item): item is File => item instanceof File && item.size > 0);
     const subject = String(formData.get("subject") ?? "");
     const bodyHtml = String(formData.get("bodyHtml") ?? "");
+    const ccAddresses = internalAddresses(formData.get("ccAddresses"));
+    const bccAddresses = internalAddresses(formData.get("bccAddresses"));
     if (!subject.trim() || !bodyHtml.replace(/<[^>]+>/g, "").trim()) throw new Error("Subject and email body are required.");
     await validateCommunicationFiles(bodyHtml, files, inlineImages);
     const sendId = randomBytes(12).toString("hex");
@@ -32,7 +38,7 @@ export async function sendGroupLearnerEmail(formData: FormData) {
     for (const ticket of tickets) {
       try {
         await assertActionRateLimit("outbound-email", user.email, routeRateLimits.outboundEmail);
-        await sendCommunication({ ticketId: ticket.id, toAddress: ticket.email, subject, bodyHtml, files, inlineImages, sendAttemptId: randomBytes(16).toString("hex"), origin: "mail_centre", mailCentreSendId: sendId }, user);
+        await sendCommunication({ ticketId: ticket.id, toAddress: ticket.email, subject, bodyHtml, files, inlineImages, sendAttemptId: randomBytes(16).toString("hex"), origin: "mail_centre", mailCentreSendId: sendId, ccAddresses, bccAddresses }, user);
         sent += 1;
       } catch {
         failed += 1;
@@ -59,7 +65,7 @@ export async function retryMailCentreDelivery(formData: FormData) {
     if (message.status !== "failed") throw new Error("Only a failed delivery can be retried.");
     if (message.attachmentNames.length) throw new Error("Attachments are not retained by WrenchWise. Re-compose this learner update to retry it with files.");
     await assertActionRateLimit("outbound-email", user.email, routeRateLimits.outboundEmail);
-    await sendCommunication({ ticketId: ticket.id, toAddress: message.toAddress, subject: message.subject, bodyHtml: message.bodyHtml, bodyAlreadySigned: true, files: [], sendAttemptId: randomBytes(16).toString("hex"), origin: "mail_centre", mailCentreSendId: message.mailCentreSendId ?? message.id }, user);
+    await sendCommunication({ ticketId: ticket.id, toAddress: message.toAddress, subject: message.subject, bodyHtml: message.bodyHtml, bodyAlreadySigned: true, files: [], sendAttemptId: randomBytes(16).toString("hex"), origin: "mail_centre", mailCentreSendId: message.mailCentreSendId ?? message.id, ccAddresses: message.ccAddresses, bccAddresses: message.bccAddresses }, user);
   } catch (error) {
     redirect(`/mail-centre?deliveryError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to retry the learner update.")}`);
   }

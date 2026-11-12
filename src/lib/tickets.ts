@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
-import { listUsers, type LocalUser } from "./auth.ts";
+import { isWrenchWiseEmail, listUsers, type LocalUser } from "./auth.ts";
 import { listBatches } from "./batches.ts";
 import { database } from "./database.ts";
 import { getProgram, programs, resolveProgramKey } from "./programs.ts";
@@ -26,7 +26,7 @@ export function isWorkItemTeamMember(type: TicketWorkItem["type"], role: LocalUs
 }
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
-export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string; origin?: "mail_centre"; mailCentreSendId?: string };
+export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string; origin?: "mail_centre"; mailCentreSendId?: string; ccAddresses?: string[]; bccAddresses?: string[] };
 export type TicketPaymentPlan = { kind: "full_payment" | "emi" | "pay_after_placement"; monthlyInstallmentPaise?: number; tenureMonths?: number; startsOn?: string; scheduledTotalPaise?: number };
 export type HistoricMigrationContext = { reviewId: string; sourceBatchName: string; paymentPlan: "EMI" | "Full payment" | "Pay after placement"; monthlyEmiPaise?: number; sourceSaleDate?: string };
 export type SharedInboxItem = { id: string; messageId: string; fromAddress: string; toAddress: string; subject: string; bodyHtml: string; receivedAt: string; hasAttachment: boolean; ticketId?: string; assignedTo?: string; matchStatus: "matched" | "needs_matching" | "ignored"; matchReason: string };
@@ -715,10 +715,12 @@ export function canManageTicketCommunication(ticket: Ticket, user: LocalUser) {
 }
 
 /** A group mail is still one separate learner communication per selected ticket. */
+export const maximumMailCentreRecipients = 50;
+
 export function groupEmailRecipients(tickets: Ticket[], ticketIds: string[], user: LocalUser) {
   const uniqueIds = [...new Set(ticketIds.filter(Boolean))];
   if (!uniqueIds.length) throw new Error("Choose at least one learner.");
-  if (uniqueIds.length > 10) throw new Error("Send to no more than 10 learners at a time.");
+  if (uniqueIds.length > maximumMailCentreRecipients) throw new Error(`Send to no more than ${maximumMailCentreRecipients} learners at a time.`);
   const selected = uniqueIds.map((id) => tickets.find((ticket) => ticket.id === id));
   if (selected.some((ticket) => !ticket || !canManageTicketCommunication(ticket, user))) {
     throw new Error("One or more selected learners are outside your Operations email scope.");
@@ -738,7 +740,7 @@ export async function searchMailCentreRecipients(input: { query?: string; batch?
   const batch = input.batch?.trim() ?? "";
   const program = input.program?.trim() ?? "";
   const page = Math.max(0, Math.floor(input.page ?? 0));
-  const pageSize = Math.min(25, Math.max(1, Math.floor(input.pageSize ?? 12)));
+  const pageSize = Math.min(maximumMailCentreRecipients, Math.max(1, Math.floor(input.pageSize ?? 12)));
   const matches = (ticket: Ticket) => canManageTicketCommunication(ticket, user)
     && (!query || [ticket.studentName, ticket.email, ticket.studentId, ticket.reference].some((value) => value.toLowerCase().includes(query)))
     && (!batch || ticket.onboarding.batchAssignment === batch)
@@ -846,25 +848,28 @@ export async function validateCommunicationFiles(bodyHtml: string, files: File[]
   validateInlineImages(bodyHtml, inlineImages);
 }
 
-export async function sendCommunication(input: { ticketId: string; toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; sendAttemptId: string; origin?: "mail_centre"; mailCentreSendId?: string; bodyAlreadySigned?: boolean }, user: LocalUser) {
+export async function sendCommunication(input: { ticketId: string; toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; sendAttemptId: string; origin?: "mail_centre"; mailCentreSendId?: string; bodyAlreadySigned?: boolean; ccAddresses?: string[]; bccAddresses?: string[] }, user: LocalUser) {
   const tickets = await readTickets();
   const ticket = tickets.find((item) => item.id === input.ticketId);
   if (!ticket || !canManageTicketCommunication(ticket, user)) throw new Error("Only the assigned Operations team can send ticket email.");
   const toAddress = input.toAddress.trim().toLowerCase();
+  const ccAddresses = [...new Set((input.ccAddresses ?? []).map((address) => address.trim().toLowerCase()).filter(Boolean))];
+  const bccAddresses = [...new Set((input.bccAddresses ?? []).map((address) => address.trim().toLowerCase()).filter(Boolean))];
   const subject = communicationSubject(ticket.reference, input.subject);
   const bodyHtml = `${cleanEmailHtml(input.bodyHtml)}${input.bodyAlreadySigned ? "" : signature(user)}`;
   if (!toAddress.includes("@") || !subject || !emailText(bodyHtml)) throw new Error("Recipient, subject, and email body are required.");
+  if ([...ccAddresses, ...bccAddresses].some((address) => !isWrenchWiseEmail(address))) throw new Error("Cc and Bcc recipients must use an active WrenchWise company email address.");
   if (!/^[a-f0-9-]{12,80}$/i.test(input.sendAttemptId)) throw new Error("Invalid send request. Refresh the ticket and try again.");
   const inlineImages = input.inlineImages ?? [];
   await validateCommunicationFiles(bodyHtml, input.files, inlineImages);
   if (!(await claimSendAttempt(input.sendAttemptId, ticket.id))) throw new Error("This email is already being sent. Check the timeline before retrying.");
   const now = new Date().toISOString();
-  const communication: TicketCommunication = { id: randomBytes(5).toString("hex"), direction: "outbound", status: "sending", fromAddress: user.email, toAddress, subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: [...input.files, ...inlineImages].map((file) => file.name), createdAt: now, actor: user.email, sendAttemptId: input.sendAttemptId, origin: input.origin, mailCentreSendId: input.mailCentreSendId };
+  const communication: TicketCommunication = { id: randomBytes(5).toString("hex"), direction: "outbound", status: "sending", fromAddress: user.email, toAddress, subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: [...input.files, ...inlineImages].map((file) => file.name), createdAt: now, actor: user.email, sendAttemptId: input.sendAttemptId, origin: input.origin, mailCentreSendId: input.mailCentreSendId, ccAddresses, bccAddresses };
   ticket.communications.push(communication);
   await saveTicket(ticket);
   try {
     const replyToMessageId = ticket.communications.slice(0, -1).reverse().find((message) => message.direction === "inbound" && message.toAddress.toLowerCase() === user.email.toLowerCase() && message.externalMessageId)?.externalMessageId;
-    const sent = await sendZohoEmailAs(user.email, { toAddress, subject, bodyHtml, files: input.files, inlineImages, replyToMessageId });
+    const sent = await sendZohoEmailAs(user.email, { toAddress, subject, bodyHtml, files: input.files, inlineImages, replyToMessageId, ccAddresses, bccAddresses });
     communication.status = "sent";
     communication.externalMessageId = sent.messageId;
     communication.threadId = sent.threadId;

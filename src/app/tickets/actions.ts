@@ -123,9 +123,10 @@ export async function sendTicketEmail(formData: FormData) {
   if (!user) redirect("/login");
   if (user.role !== "admin" && !(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
   try {
-    await assertActionRateLimit("ticket-email", user.email, routeRateLimits.outboundEmail);
+    await assertActionRateLimit("outbound-email", user.email, routeRateLimits.outboundEmail);
     const files = formData.getAll("attachments").filter((item): item is File => item instanceof File && item.size > 0);
-    await sendCommunication({ ticketId, toAddress: String(formData.get("toAddress") ?? ""), subject: String(formData.get("subject") ?? ""), bodyHtml: String(formData.get("bodyHtml") ?? ""), files, sendAttemptId: String(formData.get("sendAttemptId") ?? "") }, user);
+    const inlineImages = formData.getAll("inlineImages").filter((item): item is File => item instanceof File && item.size > 0);
+    await sendCommunication({ ticketId, toAddress: String(formData.get("toAddress") ?? ""), subject: String(formData.get("subject") ?? ""), bodyHtml: String(formData.get("bodyHtml") ?? ""), files, inlineImages, sendAttemptId: String(formData.get("sendAttemptId") ?? "") }, user);
   } catch (error) {
     redirect(`/tickets/${ticketId}?emailError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to send email.")}`);
   }

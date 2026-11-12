@@ -648,6 +648,17 @@ tbody tr:hover { background: var(--surface-muted); }
 .timelineItem strong { font-size: .88rem; }
 .timelineItem p { margin: 0; color: var(--muted); }
 .commentComposer, .composerPanel { display: grid; gap: 10px; margin-top: 14px; border-top: 1px solid var(--line); padding-top: 16px; }
+.groupMailPanel { display: grid; gap: 16px; margin-top: 22px; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; background: var(--surface); }
+.groupMailForm { display: grid; gap: 14px; }
+.groupRecipientControls, .groupMailUploads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.groupRecipientControls > label, .groupMailUploads > label { display: grid; gap: 6px; color: var(--faint); font-size: .78rem; font-weight: 750; }
+.groupRecipientControls > button { align-self: end; }
+.groupRecipients { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-muted); }
+.groupRecipients > span { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center; padding: 7px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); }
+.groupRecipients strong { font-size: .8rem; }
+.groupRecipients small { grid-column: 1 / -1; color: var(--muted); font-size: .72rem; }
+.groupRecipients button { grid-column: 2; grid-row: 1; padding: 3px 6px; color: var(--danger); font-size: .72rem; }
+@media (max-width: 760px) { .groupRecipientControls, .groupMailUploads { grid-template-columns: 1fr; }.groupRecipientControls > button { justify-self: start; } }
 .workItemForm { display: grid; grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(150px, .8fr)) auto; gap: 12px; align-items: end; margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; background: var(--surface-muted); }
 .workItemFormHeading, .workItemTitle { grid-column: 1 / -1; }
 .workItemFormHeading h3 { margin: 0; font-size: 1rem; }

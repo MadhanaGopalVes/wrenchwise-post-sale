@@ -714,6 +714,18 @@ export function canManageTicketCommunication(ticket: Ticket, user: LocalUser) {
   return canEditOperationsTicket(user.role, user.email, ticket.opsOwnerEmail);
 }
 
+/** A group mail is still one separate learner communication per selected ticket. */
+export function groupEmailRecipients(tickets: Ticket[], ticketIds: string[], user: LocalUser) {
+  const uniqueIds = [...new Set(ticketIds.filter(Boolean))];
+  if (!uniqueIds.length) throw new Error("Choose at least one learner.");
+  if (uniqueIds.length > 10) throw new Error("Send to no more than 10 learners at a time.");
+  const selected = uniqueIds.map((id) => tickets.find((ticket) => ticket.id === id));
+  if (selected.some((ticket) => !ticket || !canManageTicketCommunication(ticket, user))) {
+    throw new Error("One or more selected learners are outside your Operations email scope.");
+  }
+  return selected as Ticket[];
+}
+
 export function canViewTicketCommunication(user: LocalUser) {
   return ["admin", "ops_manager", "ops_associate", "operations"].includes(user.role);
 }
@@ -759,6 +771,7 @@ function signature(user: LocalUser) {
 const maximumAttachmentCount = 5;
 const maximumAttachmentBytes = 10 * 1024 * 1024;
 const approvedAttachmentExtensions = new Set(["pdf", "doc", "docx", "xls", "xlsx", "png", "jpg", "jpeg", "txt", "csv"]);
+const inlineImageToken = /data-ww-inline\s*=\s*(["'])(\d+)\1/gi;
 
 function hasBytes(bytes: Uint8Array, expected: number[]) {
   return expected.every((value, index) => bytes[index] === value);
@@ -788,7 +801,20 @@ async function validateAttachments(files: File[]) {
   }
 }
 
-export async function sendCommunication(input: { ticketId: string; toAddress: string; subject: string; bodyHtml: string; files: File[]; sendAttemptId: string }, user: LocalUser) {
+function validateInlineImages(bodyHtml: string, files: File[]) {
+  if (files.some((file) => !["image/png", "image/jpeg"].includes(file.type))) throw new Error("Only PNG and JPG images can be embedded in the email body.");
+  const indexes = [...bodyHtml.matchAll(inlineImageToken)].map((match) => Number(match[2]));
+  if (indexes.length !== files.length || new Set(indexes).size !== files.length || indexes.some((index) => index < 0 || index >= files.length)) {
+    throw new Error("Choose the inline images again before sending this email.");
+  }
+}
+
+export async function validateCommunicationFiles(bodyHtml: string, files: File[], inlineImages: File[] = []) {
+  await validateAttachments([...files, ...inlineImages]);
+  validateInlineImages(bodyHtml, inlineImages);
+}
+
+export async function sendCommunication(input: { ticketId: string; toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; sendAttemptId: string }, user: LocalUser) {
   const tickets = await readTickets();
   const ticket = tickets.find((item) => item.id === input.ticketId);
   if (!ticket || !canManageTicketCommunication(ticket, user)) throw new Error("Only the assigned Operations team can send ticket email.");
@@ -797,15 +823,16 @@ export async function sendCommunication(input: { ticketId: string; toAddress: st
   const bodyHtml = `${cleanEmailHtml(input.bodyHtml)}${signature(user)}`;
   if (!toAddress.includes("@") || !subject || !emailText(bodyHtml)) throw new Error("Recipient, subject, and email body are required.");
   if (!/^[a-f0-9-]{12,80}$/i.test(input.sendAttemptId)) throw new Error("Invalid send request. Refresh the ticket and try again.");
-  await validateAttachments(input.files);
+  const inlineImages = input.inlineImages ?? [];
+  await validateCommunicationFiles(bodyHtml, input.files, inlineImages);
   if (!(await claimSendAttempt(input.sendAttemptId, ticket.id))) throw new Error("This email is already being sent. Check the timeline before retrying.");
   const now = new Date().toISOString();
-  const communication: TicketCommunication = { id: randomBytes(5).toString("hex"), direction: "outbound", status: "sending", fromAddress: user.email, toAddress, subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: input.files.map((file) => file.name), createdAt: now, actor: user.email, sendAttemptId: input.sendAttemptId };
+  const communication: TicketCommunication = { id: randomBytes(5).toString("hex"), direction: "outbound", status: "sending", fromAddress: user.email, toAddress, subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: [...input.files, ...inlineImages].map((file) => file.name), createdAt: now, actor: user.email, sendAttemptId: input.sendAttemptId };
   ticket.communications.push(communication);
   await saveTicket(ticket);
   try {
     const replyToMessageId = ticket.communications.slice(0, -1).reverse().find((message) => message.direction === "inbound" && message.toAddress.toLowerCase() === user.email.toLowerCase() && message.externalMessageId)?.externalMessageId;
-    const sent = await sendZohoEmailAs(user.email, { toAddress, subject, bodyHtml, files: input.files, replyToMessageId });
+    const sent = await sendZohoEmailAs(user.email, { toAddress, subject, bodyHtml, files: input.files, inlineImages, replyToMessageId });
     communication.status = "sent";
     communication.externalMessageId = sent.messageId;
     communication.threadId = sent.threadId;

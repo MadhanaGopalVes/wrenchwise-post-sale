@@ -10,7 +10,7 @@ const localConnectionPath = `${process.cwd()}/.data/zoho.json`;
 const localUserConnectionsPath = `${process.cwd()}/.data/zoho-users.json`;
 
 type Connection = { refresh_token: string; account_id: string; sender_address: string; connected_at?: string; last_verified_at?: string };
-type ZohoAttachment = { storeName: string; attachmentName: string; attachmentPath: string };
+type ZohoAttachment = { storeName: string; attachmentName: string; attachmentPath: string; url?: string };
 type Access = { token: string; accountId: string; fromAddress: string; expiresAt: number };
 type ZohoPayload = { status?: { code?: number; description?: string }; data?: unknown };
 export type ZohoInboxMessage = { messageId: string; threadId?: string; folderId: string; fromAddress: string; toAddress: string; subject: string; bodyHtml: string; receivedAt: string; hasAttachment: boolean };
@@ -156,18 +156,31 @@ function validateAttachments(files: File[]) {
   if (files.length > 5 || files.some((file) => file.size > 10 * 1024 * 1024)) throw new Error("Use up to 5 attachments, each 10 MB or smaller.");
   if (files.some((file) => !safeAttachmentTypes.has(file.type))) throw new Error("Attachments must be PDF, Word, Excel, PNG, JPG, TXT, CSV, or ZIP files.");
 }
-async function uploadAttachments(accountId: string, files: File[], email?: string) {
+async function uploadAttachments(accountId: string, files: File[], inline: boolean, email?: string) {
   if (!files.length) return [] as ZohoAttachment[];
   const form = new FormData();
   for (const file of files) form.append("attach", file, file.name);
-  const response = await zohoFetch(`/api/accounts/${accountId}/messages/attachments?uploadType=multipart&isInline=false`, { method: "POST", body: form }, email);
+  const response = await zohoFetch(`/api/accounts/${accountId}/messages/attachments?uploadType=multipart&isInline=${inline}`, { method: "POST", body: form }, email);
   return Array.isArray(response.data) ? response.data as ZohoAttachment[] : [];
 }
-async function send(input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; replyToMessageId?: string }, email?: string) {
-  validateAttachments(input.files);
+function inlineImageBody(bodyHtml: string, images: ZohoAttachment[]) {
+  return images.reduce((html, image, index) => {
+    if (!image.url) throw new Error("Zoho Mail did not return a usable inline-image URL.");
+    const src = new URL(image.url, mailBase).toString();
+    const token = new RegExp(`<span[^>]*data-ww-inline\\s*=\\s*(["'])${index}\\1[^>]*>[\\s\\S]*?<\\/span>`, "gi");
+    return html.replace(token, `<img src="${src}" alt="" />`);
+  }, bodyHtml);
+}
+async function send(input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; replyToMessageId?: string }, email?: string) {
+  const inlineImages = input.inlineImages ?? [];
+  validateAttachments([...input.files, ...inlineImages]);
   const { accountId, fromAddress } = await accessToken(email);
-  const attachments = await uploadAttachments(accountId, input.files, email);
-  const message = { fromAddress, toAddress: input.toAddress, subject: input.subject, content: input.bodyHtml, mailFormat: "html", ...(input.replyToMessageId ? { action: "reply" } : {}), ...(attachments.length ? { attachments } : {}) };
+  const [attachments, inlineAttachments] = await Promise.all([
+    uploadAttachments(accountId, input.files, false, email),
+    uploadAttachments(accountId, inlineImages, true, email),
+  ]);
+  const bodyHtml = inlineImageBody(input.bodyHtml, inlineAttachments);
+  const message = { fromAddress, toAddress: input.toAddress, subject: input.subject, content: bodyHtml, mailFormat: "html", ...(input.replyToMessageId ? { action: "reply" } : {}), ...([...attachments, ...inlineAttachments].length ? { attachments: [...attachments, ...inlineAttachments] } : {}) };
   const path = input.replyToMessageId ? `/api/accounts/${accountId}/messages/${input.replyToMessageId}` : `/api/accounts/${accountId}/messages`;
   const response = await zohoFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(message) }, email);
   const data = response.data as { messageId?: string; threadId?: string } | undefined;
@@ -175,8 +188,8 @@ async function send(input: { toAddress: string; subject: string; bodyHtml: strin
 }
 
 /** System-only mail from operations@; never use this for learner communication. */
-export async function sendZohoEmail(input: { toAddress: string; subject: string; bodyHtml: string; files: File[] }) { return (await send(input)).messageId; }
-export async function sendZohoEmailAs(email: string, input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; replyToMessageId?: string }) { return send(input, email.toLowerCase()); }
+export async function sendZohoEmail(input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[] }) { return (await send(input)).messageId; }
+export async function sendZohoEmailAs(email: string, input: { toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; replyToMessageId?: string }) { return send(input, email.toLowerCase()); }
 
 function millisToIso(value: unknown) { const number = Number(value); return Number.isFinite(number) ? new Date(number).toISOString() : new Date().toISOString(); }
 async function inboxMessages(email?: string, knownMessageIds = new Set<string>()) {

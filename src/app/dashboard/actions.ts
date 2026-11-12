@@ -15,7 +15,7 @@ export async function sendGroupLearnerEmail(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   if (!user) redirect("/login");
   if (!canAccessOperations(user.role)) redirect("/dashboard");
-  if (!(await hasZohoConnection(user.email))) redirect("/dashboard?zohoRequired=1");
+  if (!(await hasZohoConnection(user.email))) redirect("/mail-centre?zohoRequired=1");
 
   let result = { sent: 0, failed: 0 };
   try {
@@ -39,7 +39,7 @@ export async function sendGroupLearnerEmail(formData: FormData) {
     }
     result = { sent, failed };
   } catch (error) {
-    redirect(`/dashboard?groupEmailError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to send group email.")}`);
+    redirect(`/mail-centre?groupEmailError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to send group email.")}`);
   }
-  redirect(`/dashboard?groupEmail=sent&groupSent=${result.sent}&groupFailed=${result.failed}`);
+  redirect(`/mail-centre?groupEmail=sent&groupSent=${result.sent}&groupFailed=${result.failed}`);
 }

@@ -34,6 +34,7 @@ export function PortalNav({ user, connected }: { user: { fullName: string; email
     { href: "/onboarding-queue", title: "Onboarding queue", icon: "tickets", show: canAccessOperations(user.role), group: "Daily work" },
     { href: "/tickets", title: "Learner queue", icon: "tickets", show: true, group: "Daily work" },
     { href: "/tickets/inbox", title: "Learner inbox", icon: "inbox", show: canAccessOperations(user.role), group: "Daily work" },
+    { href: "/mail-centre", title: "Mail Centre", icon: "inbox", show: canAccessOperations(user.role), group: "Daily work" },
     { href: "/operations/alerts", title: "Attention centre", icon: "alerts", show: canAccessOperations(user.role), group: "Daily work" },
     { href: "/collections", title: "Collections worklist", icon: "analytics", show: canAccessCollections(user.role), group: "Insights" },
     { href: "/search", title: "Learner search", icon: "search", show: true, group: "Insights" },

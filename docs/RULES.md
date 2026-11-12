@@ -90,7 +90,7 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 9. Send attempts are idempotent, record sending/sent/failed state, and are never silently repeated. The portal does not save email drafts.
 10. Inbound replies are synchronized when an Operations user opens a ticket, by an explicit Refresh replies action, and by the daily reconciliation route.
 11. Outbound attachments are streamed to Zoho, limited to five approved files of 10 MB each, and are never retained by the portal. PNG and JPG images selected for the email body are sent as Zoho inline images; they are included in the same file limit and are not stored or served by WrenchWise.
-12. Operations Home group mail selects only learner tickets the sender is authorized to email. It sends separate learner-specific messages to at most ten selected learners, applies the normal outbound-mail limit to each message, and records each result on that learner's communication timeline.
+12. Mail Centre selects only learner tickets the sender is authorized to email. It sends separate learner-specific messages to at most ten selected learners, applies the normal outbound-mail limit to each message, and records each result on that learner's communication timeline.
 13. New tickets are assigned automatically to Operations Associates in round-robin order. No manager approval is required for initial assignment.
 14. If four hours pass without an onboarding update, the Operations Manager receives one alert for that ticket. The manager may then reassign it; reassignment is never automatic.
 

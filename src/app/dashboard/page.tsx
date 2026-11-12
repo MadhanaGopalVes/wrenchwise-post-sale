@@ -2,16 +2,14 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { logout } from "@/app/auth/actions";
-import { GroupMailComposer } from "@/app/dashboard/GroupMailComposer";
 import { listUsers, readSession } from "@/lib/auth";
-import { canAccessOperations } from "@/lib/roles";
-import { canManageTicketCommunication, canViewTicket, checkOnboardingSla, communicationHealth, isCustomerWaiting, isOnboardingSlaBreached, listTickets } from "@/lib/tickets";
+import { canViewTicket, checkOnboardingSla, communicationHealth, isCustomerWaiting, isOnboardingSlaBreached, listTickets } from "@/lib/tickets";
 import { isTrainerCentralConfigured } from "@/lib/trainercentral";
 import { hasSharedZohoConnection, hasZohoConnection } from "@/lib/zoho";
 
 type WorkspaceCard = { title: string; detail: string; href: string; action: string };
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ zoho?: string; zohoError?: string; zohoRequired?: string; trainerCentral?: string; trainerCentralError?: string; groupEmail?: string; groupEmailError?: string; groupSent?: string; groupFailed?: string }> }) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ zoho?: string; zohoError?: string; zohoRequired?: string; trainerCentral?: string; trainerCentralError?: string }> }) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   if (!user) redirect("/login");
   if (user.role === "admin" || user.role === "ops_manager") await checkOnboardingSla();
@@ -25,12 +23,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const connected = (await Promise.all(agents.map((agent) => hasZohoConnection(agent.email)))).filter(Boolean).length;
     return { agents: agents.length, connected, ...(await communicationHealth()) };
   })() : null;
-  const { zoho, zohoError, zohoRequired, trainerCentral, trainerCentralError, groupEmail, groupEmailError, groupSent, groupFailed } = await searchParams;
+  const { zoho, zohoError, zohoRequired, trainerCentral, trainerCentralError } = await searchParams;
   const needsZoho = user.role !== "admin" && !(await hasZohoConnection(user.email));
   if (needsZoho) return <main className="shell"><header className="topbar"><div><p className="homeKicker">WrenchWise Post-Sale</p><h1>Connect Zoho Mail to continue</h1><p className="muted">This is mandatory before any workspace tab is available.</p></div><form action={logout}><button className="secondary" type="submit">Sign out</button></form></header><section className="card mandatoryGate"><p className="homeKicker">Action required</p><h2>Connect your Zoho Mail account now</h2><p>Your account is active, but Operations access stays locked until your company Zoho Mail identity is connected.</p>{(zohoError || zohoRequired) && <p className="error">{zohoError ?? "Zoho connection is required before continuing."}</p>}<a className="button" href="/api/zoho/connect">Connect Zoho Mail</a></section></main>;
   const visible = tickets.filter((ticket) => canViewTicket(ticket, user));
-  const groupMailReady = canAccessOperations(user.role) && await hasZohoConnection(user.email);
-  const groupRecipients = groupMailReady ? visible.filter((ticket) => canManageTicketCommunication(ticket, user)).map((ticket) => ({ id: ticket.id, name: ticket.studentName, email: ticket.email, batch: ticket.onboarding.batchAssignment })) : [];
   const mine = visible.filter((ticket) => ticket.opsOwnerEmail === user.email || ticket.salesOwnerEmail === user.email);
   const unassigned = visible.filter((ticket) => !ticket.opsOwnerEmail);
   const waiting = visible.filter(isCustomerWaiting);
@@ -76,8 +72,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {zohoError && <p className="error">Zoho setup could not continue: {zohoError}</p>}
       {trainerCentral === "connected" && <p className="notice">TrainerCentral is connected. Operations can now grant course access.</p>}
       {trainerCentralError && <p className="error">TrainerCentral setup could not continue: {trainerCentralError}</p>}
-      {groupEmail === "sent" && <p className="notice">Group email completed: {Number(groupSent ?? 0)} sent{Number(groupFailed ?? 0) ? `, ${Number(groupFailed)} not sent` : ""}. Review an individual learner record for any failed send.</p>}
-      {groupEmailError && <p className="error">Group email was not sent: {groupEmailError}</p>}
       <section className="homeEvidence" aria-label="Current learner evidence">
         <span>{visible.length} learner record{visible.length === 1 ? "" : "s"} in your view</span>
         <span>{waiting.length} waiting for a response</span>
@@ -97,7 +91,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <dl><div><dt>Learner waiting</dt><dd>{waiting.length}</dd></div><div><dt>Onboarding risk</dt><dd>{overdue.length}</dd></div><div><dt>Learning access</dt><dd>{accessPending.length}</dd></div></dl>
         </article>
       </section>
-      {canAccessOperations(user.role) && (groupMailReady ? <GroupMailComposer recipients={groupRecipients} /> : <section className="groupMailPanel"><div className="workspaceSectionHeading"><div><p className="eyebrow">Operations communication</p><h2>Message a learner group</h2><p>Connect your own Zoho mailbox before sending a learner group message.</p></div><a className="button" href="/api/zoho/connect?returnTo=/dashboard">Connect Zoho Mail</a></div></section>)}
       <section className="homeToolsHeading">
         <div><h2>Choose a work area</h2><p>Open the area that matches the decision or action in front of you.</p></div>
         <a className="button secondary" href="/tickets">Open learner queue</a>

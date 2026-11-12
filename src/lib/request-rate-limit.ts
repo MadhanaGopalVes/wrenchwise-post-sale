@@ -11,6 +11,7 @@ export const routeRateLimits = {
   replySync: { limit: 12, windowMs: 60 * 1000 },
   signedWebhook: { limit: 120, windowMs: 60 * 1000 },
   outboundEmail: { limit: 10, windowMs: 10 * 60 * 1000 },
+  recipientSearch: { limit: 60, windowMs: 60 * 1000 },
   trainerCentral: { limit: 10, windowMs: 10 * 60 * 1000 },
 } satisfies Record<string, RequestRateLimit>;
 

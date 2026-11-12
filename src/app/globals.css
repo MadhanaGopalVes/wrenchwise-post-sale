@@ -658,6 +658,34 @@ tbody tr:hover { background: var(--surface-muted); }
 .groupRecipients strong { font-size: .8rem; }
 .groupRecipients small { grid-column: 1 / -1; color: var(--muted); font-size: .72rem; }
 .groupRecipients button { grid-column: 2; grid-row: 1; padding: 3px 6px; color: var(--danger); font-size: .72rem; }
+.mailCentre { display: grid; gap: 20px; }
+.mailCentreHeader { align-items: end; }
+.mailCentreHeader nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.mailCentreHeader nav a { border: 1px solid var(--line-strong); border-radius: 999px; padding: 8px 11px; color: var(--text); font-size: .8rem; font-weight: 750; text-decoration: none; }
+.mailCentreHeader nav a:hover { border-color: var(--primary); color: var(--primary); }
+.mailCentreCompose { margin-top: 0; }
+.mailRecipientWorkspace { display: grid; gap: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 14px; background: var(--surface-muted); }
+.mailRecipientWorkspace > div:first-child { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
+.mailRecipientWorkspace p { margin: 4px 0 0; }
+.mailRecipientSearch { display: grid; gap: 6px; }
+.mailSearchResults { display: grid; gap: 8px; max-height: 308px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px; background: var(--surface); }
+.mailSearchResults > .secondary { justify-self: start; }
+.mailRecipientResult { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding: 8px 4px; }
+.mailRecipientResult:last-child { border-bottom: 0; }
+.mailRecipientResult > div { display: grid; min-width: 0; gap: 2px; }
+.mailRecipientResult span, .mailRecipientResult small { overflow: hidden; color: var(--muted); font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
+.mailCentreEditor { min-height: 190px; }
+.mailAttachmentList { display: flex; flex-wrap: wrap; gap: 8px; }
+.mailAttachmentList > span { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong); border-radius: 999px; padding: 5px 8px; font-size: .78rem; }
+.mailAttachmentList button { color: var(--danger); font-size: .72rem; }
+.mailCentreHistory { display: grid; gap: 14px; }
+.mailCentreHistory > header { display: flex; align-items: end; justify-content: space-between; gap: 18px; }
+.mailCentreHistory h2 { margin: 2px 0 4px; }
+.mailCentreHistory header p { margin: 0; color: var(--muted); }
+.mailHistorySearch { display: flex; align-items: end; gap: 8px; }
+.mailHistorySearch label { display: grid; min-width: min(100%, 280px); gap: 5px; }
+.deliveryError { display: block; max-width: 240px; margin-top: 5px; color: var(--danger); }
+@media (max-width: 760px) { .mailCentreHeader, .mailCentreHistory > header, .mailRecipientWorkspace > div:first-child { align-items: stretch; flex-direction: column; }.mailHistorySearch { align-items: stretch; flex-direction: column; }.mailHistorySearch label { min-width: 0; }.mailRecipientResult { align-items: stretch; flex-direction: column; } }
 @media (max-width: 760px) { .groupRecipientControls, .groupMailUploads { grid-template-columns: 1fr; }.groupRecipientControls > button { justify-self: start; } }
 .workItemForm { display: grid; grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(150px, .8fr)) auto; gap: 12px; align-items: end; margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; background: var(--surface-muted); }
 .workItemFormHeading, .workItemTitle { grid-column: 1 / -1; }

@@ -26,7 +26,7 @@ export function isWorkItemTeamMember(type: TicketWorkItem["type"], role: LocalUs
 }
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
 export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
-export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string };
+export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string; origin?: "mail_centre"; mailCentreSendId?: string };
 export type TicketPaymentPlan = { kind: "full_payment" | "emi" | "pay_after_placement"; monthlyInstallmentPaise?: number; tenureMonths?: number; startsOn?: string; scheduledTotalPaise?: number };
 export type HistoricMigrationContext = { reviewId: string; sourceBatchName: string; paymentPlan: "EMI" | "Full payment" | "Pay after placement"; monthlyEmiPaise?: number; sourceSaleDate?: string };
 export type SharedInboxItem = { id: string; messageId: string; fromAddress: string; toAddress: string; subject: string; bodyHtml: string; receivedAt: string; hasAttachment: boolean; ticketId?: string; assignedTo?: string; matchStatus: "matched" | "needs_matching" | "ignored"; matchReason: string };
@@ -726,6 +726,38 @@ export function groupEmailRecipients(tickets: Ticket[], ticketIds: string[], use
   return selected as Ticket[];
 }
 
+export type MailCentreRecipient = { id: string; name: string; email: string; studentId: string; reference: string; batch: string; program: string };
+
+function mailCentreRecipient(ticket: Ticket): MailCentreRecipient {
+  return { id: ticket.id, name: ticket.studentName, email: ticket.email, studentId: ticket.studentId, reference: ticket.reference, batch: ticket.onboarding.batchAssignment, program: ticket.program };
+}
+
+/** Recipient search remains server-side and only returns learner facts the sender may email. */
+export async function searchMailCentreRecipients(input: { query?: string; batch?: string; program?: string; page?: number; pageSize?: number }, user: LocalUser) {
+  const query = input.query?.trim().toLowerCase() ?? "";
+  const batch = input.batch?.trim() ?? "";
+  const program = input.program?.trim() ?? "";
+  const page = Math.max(0, Math.floor(input.page ?? 0));
+  const pageSize = Math.min(25, Math.max(1, Math.floor(input.pageSize ?? 12)));
+  const matches = (ticket: Ticket) => canManageTicketCommunication(ticket, user)
+    && (!query || [ticket.studentName, ticket.email, ticket.studentId, ticket.reference].some((value) => value.toLowerCase().includes(query)))
+    && (!batch || ticket.onboarding.batchAssignment === batch)
+    && (!program || ticket.program === program);
+  const tickets = (await readTickets()).filter(matches);
+  const offset = page * pageSize;
+  return { recipients: tickets.slice(offset, offset + pageSize).map(mailCentreRecipient), total: tickets.length, hasMore: offset + pageSize < tickets.length };
+}
+
+export type MailCentreDelivery = MailCentreRecipient & { communicationId: string; sendId: string; subject: string; sender: string; createdAt: string; status: TicketCommunication["status"]; error?: string; attachmentNames: string[]; bodyHtml: string };
+
+/** Mail Centre retains only its own outbound records; ticket mail remains in the learner workspace. */
+export async function listMailCentreDeliveries(user: LocalUser, limit = 60): Promise<MailCentreDelivery[]> {
+  const deliveries = (await readTickets()).filter((ticket) => canManageTicketCommunication(ticket, user)).flatMap((ticket) => ticket.communications
+    .filter((communication) => communication.direction === "outbound" && communication.origin === "mail_centre")
+    .map((communication) => ({ ...mailCentreRecipient(ticket), communicationId: communication.id, sendId: communication.mailCentreSendId ?? communication.id, subject: communication.subject, sender: communication.fromAddress ?? communication.actor, createdAt: communication.createdAt, status: communication.status, error: communication.error, attachmentNames: communication.attachmentNames, bodyHtml: communication.bodyHtml })));
+  return deliveries.sort((left, right) => right.createdAt.localeCompare(left.createdAt)).slice(0, limit);
+}
+
 export function canViewTicketCommunication(user: LocalUser) {
   return ["admin", "ops_manager", "ops_associate", "operations"].includes(user.role);
 }
@@ -814,20 +846,20 @@ export async function validateCommunicationFiles(bodyHtml: string, files: File[]
   validateInlineImages(bodyHtml, inlineImages);
 }
 
-export async function sendCommunication(input: { ticketId: string; toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; sendAttemptId: string }, user: LocalUser) {
+export async function sendCommunication(input: { ticketId: string; toAddress: string; subject: string; bodyHtml: string; files: File[]; inlineImages?: File[]; sendAttemptId: string; origin?: "mail_centre"; mailCentreSendId?: string; bodyAlreadySigned?: boolean }, user: LocalUser) {
   const tickets = await readTickets();
   const ticket = tickets.find((item) => item.id === input.ticketId);
   if (!ticket || !canManageTicketCommunication(ticket, user)) throw new Error("Only the assigned Operations team can send ticket email.");
   const toAddress = input.toAddress.trim().toLowerCase();
   const subject = communicationSubject(ticket.reference, input.subject);
-  const bodyHtml = `${cleanEmailHtml(input.bodyHtml)}${signature(user)}`;
+  const bodyHtml = `${cleanEmailHtml(input.bodyHtml)}${input.bodyAlreadySigned ? "" : signature(user)}`;
   if (!toAddress.includes("@") || !subject || !emailText(bodyHtml)) throw new Error("Recipient, subject, and email body are required.");
   if (!/^[a-f0-9-]{12,80}$/i.test(input.sendAttemptId)) throw new Error("Invalid send request. Refresh the ticket and try again.");
   const inlineImages = input.inlineImages ?? [];
   await validateCommunicationFiles(bodyHtml, input.files, inlineImages);
   if (!(await claimSendAttempt(input.sendAttemptId, ticket.id))) throw new Error("This email is already being sent. Check the timeline before retrying.");
   const now = new Date().toISOString();
-  const communication: TicketCommunication = { id: randomBytes(5).toString("hex"), direction: "outbound", status: "sending", fromAddress: user.email, toAddress, subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: [...input.files, ...inlineImages].map((file) => file.name), createdAt: now, actor: user.email, sendAttemptId: input.sendAttemptId };
+  const communication: TicketCommunication = { id: randomBytes(5).toString("hex"), direction: "outbound", status: "sending", fromAddress: user.email, toAddress, subject, bodyHtml, bodyText: emailText(bodyHtml), attachmentNames: [...input.files, ...inlineImages].map((file) => file.name), createdAt: now, actor: user.email, sendAttemptId: input.sendAttemptId, origin: input.origin, mailCentreSendId: input.mailCentreSendId };
   ticket.communications.push(communication);
   await saveTicket(ticket);
   try {

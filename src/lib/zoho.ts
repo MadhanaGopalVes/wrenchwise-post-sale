@@ -44,14 +44,15 @@ async function connection(email?: string): Promise<Connection | null> {
     if (key) {
       await ensureSchema();
       const [row] = await sql`SELECT refresh_token, account_id, sender_address, connected_at, last_verified_at FROM user_zoho_connections WHERE email = ${key}`;
-      return row ? { refresh_token: String(row.refresh_token), account_id: String(row.account_id), sender_address: String(row.sender_address), connected_at: String(row.connected_at), last_verified_at: row.last_verified_at ? String(row.last_verified_at) : undefined } : null;
+      if (row) return { refresh_token: String(row.refresh_token), account_id: String(row.account_id), sender_address: String(row.sender_address), connected_at: String(row.connected_at), last_verified_at: row.last_verified_at ? String(row.last_verified_at) : undefined };
+      return key === configuredSender ? connection() : null;
     }
     const [row] = await sql`SELECT refresh_token, account_id, connected_at FROM zoho_connection WHERE id = true`;
     return row ? { refresh_token: String(row.refresh_token), account_id: String(row.account_id), sender_address: configuredSender, connected_at: String(row.connected_at) } : null;
   }
   if (process.env.NODE_ENV === "production") return null;
   try {
-    if (key) return (await localUserConnections())[key] ?? null;
+    if (key) return (await localUserConnections())[key] ?? (key === configuredSender ? connection() : null);
     const saved = JSON.parse(await readFile(localConnectionPath, "utf8")) as Omit<Connection, "sender_address"> & { sender_address?: string };
     return { ...saved, sender_address: saved.sender_address ?? configuredSender };
   } catch { return null; }
@@ -126,6 +127,9 @@ export async function checkZohoConnection(email?: string) { await accessToken(em
 export async function hasZohoConnection(email: string) { return Boolean(await connection(email)); }
 export async function hasSharedZohoConnection() { return Boolean(await connection()); }
 export function zohoConnectionReady() { return configured(); }
+export function zohoReturnPath(value: string | undefined) {
+  return value && new Set(["/dashboard", "/admin/users", "/admin/integrations", "/mail-centre"]).has(value) ? value : "/dashboard";
+}
 export function zohoStartUrl(state: string, callbackUrl: string) {
   if (!configured()) throw new Error("Add ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET to .env.local or deployment settings.");
   const url = new URL(`${accountsBase}/oauth/v2/auth`);

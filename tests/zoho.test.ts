@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { zohoStartUrl } from "../src/lib/zoho.ts";
+import { zohoReturnPath, zohoStartUrl } from "../src/lib/zoho.ts";
 
 test("Zoho OAuth uses the callback for the current environment", () => {
   process.env.ZOHO_CLIENT_ID = "test-client";
@@ -12,4 +12,10 @@ test("Zoho OAuth uses the callback for the current environment", () => {
   assert.match(url.searchParams.get("scope") ?? "", /ZohoMail\.folders\.READ/);
   delete process.env.ZOHO_CLIENT_ID;
   delete process.env.ZOHO_CLIENT_SECRET;
+});
+
+test("Zoho OAuth returns only to approved portal workspaces", () => {
+  assert.equal(zohoReturnPath("/mail-centre"), "/mail-centre");
+  assert.equal(zohoReturnPath("/admin/integrations"), "/admin/integrations");
+  assert.equal(zohoReturnPath("https://example.com"), "/dashboard");
 });

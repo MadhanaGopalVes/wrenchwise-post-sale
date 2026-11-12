@@ -2,14 +2,14 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
 import { markZohoConnected } from "@/lib/auth";
-import { finishZohoConnection } from "@/lib/zoho";
+import { finishZohoConnection, zohoReturnPath } from "@/lib/zoho";
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   const state = request.nextUrl.searchParams.get("state");
   const savedState = (await cookies()).get("ww_zoho_state")?.value;
   const savedReturn = (await cookies()).get("ww_zoho_return")?.value;
-  const returnTo = savedReturn && /^\/(?:admin\/users|dashboard)$/.test(savedReturn) ? savedReturn : "/dashboard";
+  const returnTo = zohoReturnPath(savedReturn);
   const finish = (path: string) => {
     const response = NextResponse.redirect(new URL(path, request.url));
     response.cookies.delete("ww_zoho_state");

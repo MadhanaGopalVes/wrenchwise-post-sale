@@ -8,7 +8,7 @@ import { getProgram, resolveProgramKey } from "./programs.ts";
 import { listUsers } from "./auth.ts";
 import { listFormerStaff } from "./former-staff.ts";
 import { resolveHistoricSalesOwner } from "./historic-import.ts";
-import { getTicket, saveTicket, type Ticket } from "./tickets.ts";
+import { getTicket, saveTicket, type Ticket, type TrainerCentralEnrollment } from "./tickets.ts";
 
 export type ReviewPayment = { label: string; dueAmount: string; receivedAmount: string; status: "pending" | "paid" | "part_paid"; paidOn: string; collectionMonth?: string; paymentReference: string; note: string };
 export type ReviewDraft = { studentId: string; learnerName: string; email: string; phone: string; programme: string; batchName: string; saleDate: string; agreedFee: string; paymentPlan: "EMI" | "Full payment" | "Pay after placement"; initialPayment: ReviewPayment; monthlyEmi: string; emiTenureMonths: string; emiStartsOn: string; onboardingStatus: "Not started" | "Pending" | "Onboarded"; onboardingCompletedDate: string; trainerCentralAccess: "Not granted" | "Invited" | "Granted"; lifecycle: "Active" | "Future onboarding" | "Dropped off"; dropOffReason: string; dropOffDate: string; originalSalesEmail: string; operationsOwnerEmail: string; notes: string; payments: ReviewPayment[]; validationIssues: string[] };
@@ -266,8 +266,8 @@ export async function updateCreatedHistoricLearner(id: string, draft: ReviewDraf
   ticket.onboarding.updatedAt = normalized.onboardingCompletedDate || ticket.onboarding.updatedAt;
   ticket.onboarding.updatedBy = actor;
   ticket.onboarding.futureBatch = normalized.lifecycle === "Future onboarding";
-  const trainerCentralStatus = normalized.trainerCentralAccess === "Granted" ? "enrolled" : normalized.trainerCentralAccess === "Invited" ? "invited" : "not_enrolled";
-  const trainerCentralEnrollments = batchTrainerCentralCourseIds(batch).map((courseId) => ({ status: trainerCentralStatus, batchId: batch.id, courseId, updatedAt: new Date().toISOString() }));
+  const trainerCentralStatus: TrainerCentralEnrollment["status"] = normalized.trainerCentralAccess === "Granted" ? "enrolled" : normalized.trainerCentralAccess === "Invited" ? "invited" : "not_enrolled";
+  const trainerCentralEnrollments: TrainerCentralEnrollment[] = batchTrainerCentralCourseIds(batch).map((courseId) => ({ status: trainerCentralStatus, batchId: batch.id, courseId, updatedAt: new Date().toISOString() }));
   ticket.trainerCentral = { ...trainerCentralEnrollments[0], status: trainerCentralStatus };
   ticket.trainerCentralEnrollments = trainerCentralEnrollments;
   ticket.status = normalized.lifecycle === "Dropped off" ? "dropped_off" : normalized.lifecycle === "Future onboarding" ? "future_onboarding" : normalized.onboardingStatus === "Onboarded" ? "onboarded" : "new";

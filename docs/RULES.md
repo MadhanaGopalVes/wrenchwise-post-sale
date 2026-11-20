@@ -55,9 +55,9 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 2. Every batch belongs to one approved program or programme bundle and has Live/Pre-recorded, Online/Offline, and Morning/Evening classifications.
 3. Operations can assign only an active batch belonging to the ticket's program.
 4. Archived batches remain visible on historical onboarding records but cannot receive new learners.
-5. A batch stores its dates, trainer, college, delivery classification, and TrainerCentral course mapping. Its student list is derived from assigned tickets so learner ownership is not duplicated.
-6. Administrators and Operations Managers may map a batch only to a published course from the latest synchronized TrainerCentral catalogue.
-7. The batch trainer is copied from the course's assigned TrainerCentral speaker and is never typed separately in the portal. When the API returns no separate speaker, the academy default `ComputerScience Webinars` is used.
+5. A batch stores its dates, trainer, college, delivery classification, and one or more TrainerCentral course mappings. Its student list is derived from assigned tickets so learner ownership is not duplicated.
+6. Administrators and Operations Managers may map a batch only to published courses from the latest synchronized TrainerCentral catalogue.
+7. The batch trainer is copied from the mapped courses' assigned TrainerCentral speakers and is never typed separately in the portal. When the API returns no separate speaker, the academy default `ComputerScience Webinars` is used.
 
 ## Shared ticket
 
@@ -72,10 +72,11 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 2. Student email is the canonical TrainerCentral matching key; phone is never used to infer an LMS identity.
 3. Existing learners and course memberships are checked before invitation.
 4. Course creation, trainer assignment, content, and publication remain in TrainerCentral. The portal synchronizes the resulting published course for mapping.
-5. Multiple portal batches may map to the same TrainerCentral course. Portal batches remain separate operational cohorts; they do not create separate LMS batches.
-6. Granting access checks course membership by exact email before inviting, then verifies membership after the invitation.
-7. The login email is triggered only after successful invitation and membership verification.
-8. Failures preserve the internal record and produce a retryable exception.
+5. Multiple portal batches may map to the same TrainerCentral course, and one approved bundle batch may map to multiple published courses. Portal batches remain separate operational cohorts; they do not create separate LMS batches.
+6. Granting bundle access checks and creates membership separately for every mapped course using the same learner email. It keeps one learner ticket and never creates a second payment plan or learner record.
+7. Overall bundle access is active only when every mapped course is enrolled. A partially enrolled bundle remains visible as a partial access state; a failed course can be retried without repeating a successful course.
+8. The login email is triggered only after successful invitation and membership verification.
+9. Failures preserve the internal record and produce a retryable exception.
 
 ## Communication
 

@@ -324,6 +324,8 @@ await sql`ALTER TABLE batches ADD COLUMN IF NOT EXISTS end_date DATE`;
 await sql`ALTER TABLE batches ADD COLUMN IF NOT EXISTS trainer TEXT`;
 await sql`ALTER TABLE batches ADD COLUMN IF NOT EXISTS college TEXT`;
 await sql`ALTER TABLE batches ADD COLUMN IF NOT EXISTS trainercentral_course_id TEXT`;
+await sql`ALTER TABLE batches ADD COLUMN IF NOT EXISTS trainercentral_course_ids JSONB NOT NULL DEFAULT '[]'::jsonb`;
+await sql`UPDATE batches SET trainercentral_course_ids = jsonb_build_array(trainercentral_course_id) WHERE jsonb_array_length(trainercentral_course_ids) = 0 AND trainercentral_course_id IS NOT NULL AND trainercentral_course_id <> ''`;
 await sql`ALTER TABLE batches ADD COLUMN IF NOT EXISTS delivery_type TEXT NOT NULL DEFAULT 'live' CHECK (delivery_type IN ('live', 'pre_recorded'))`;
 await sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_batch_name_per_program ON batches(program_key, lower(name))`;
 await sql`CREATE INDEX IF NOT EXISTS batches_trainercentral_course_id ON batches(trainercentral_course_id) WHERE trainercentral_course_id IS NOT NULL AND trainercentral_course_id <> ''`;

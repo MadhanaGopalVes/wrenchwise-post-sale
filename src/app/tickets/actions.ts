@@ -193,8 +193,8 @@ export async function enrollTrainerCentral(formData: FormData) {
   const user = await readSession((await cookies()).get("ww_session")?.value);
   const ticketId = String(formData.get("ticketId") ?? "");
   if (!user) redirect("/login");
-  let status: "enrolled" | "invited";
-  try { await assertActionRateLimit("trainercentral-enrollment", user.email, routeRateLimits.trainerCentral); status = await enrollTicketInTrainerCentral(ticketId, user); }
+  let status: "not_enrolled" | "invited" | "enrolled" | "partially_enrolled" | "failed";
+  try { await assertActionRateLimit("trainercentral-enrollment", user.email, routeRateLimits.trainerCentral); status = await enrollTicketInTrainerCentral(ticketId, user, String(formData.get("courseId") ?? "").trim() || undefined); }
   catch (error) {
     redirect(`/tickets/${ticketId}?trainerCentralError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to grant TrainerCentral access.")}`);
   }

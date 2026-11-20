@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canCommentTicket, canManageTicketCommunication, canViewTicket, canViewTicketCommunication, communicationSubject, deduplicateCommunications, groupEmailRecipients, isOnboardingSlaBreached, maximumMailCentreRecipients, ticketReplyMailboxes, type Ticket } from "../src/lib/tickets.ts";
+import { canCommentTicket, canManageTicketCommunication, canViewTicket, canViewTicketCommunication, communicationSubject, deduplicateCommunications, groupEmailRecipients, isOnboardingSlaBreached, maximumMailCentreRecipients, ticketReplyMailboxes, trainerCentralOverallStatus, type Ticket } from "../src/lib/tickets.ts";
 import { buildTicketIntelligence } from "../src/lib/ticket-intelligence.ts";
 import type { LocalUser } from "../src/lib/auth.ts";
 
@@ -61,6 +61,11 @@ test("one Zoho message is retained once even when multiple mailboxes expose it",
     { id: "separate", externalMessageId: "zoho-456", direction: "inbound" },
   ] as Ticket["communications"];
   assert.deepEqual(deduplicateCommunications(messages).map((message) => message.id), ["first", "separate"]);
+});
+
+test("bundle access remains partial until every mapped TrainerCentral course is enrolled", () => {
+  assert.equal(trainerCentralOverallStatus([{ status: "enrolled", batchId: "bundle", courseId: "genai" }, { status: "failed", batchId: "bundle", courseId: "aiml" }]), "partially_enrolled");
+  assert.equal(trainerCentralOverallStatus([{ status: "enrolled", batchId: "bundle", courseId: "genai" }, { status: "enrolled", batchId: "bundle", courseId: "aiml" }]), "enrolled");
 });
 
 test("ticket intelligence prioritizes ownership before downstream onboarding work", () => {

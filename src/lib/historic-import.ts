@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import ExcelJS from "exceljs";
 
 import { listUsers, type LocalUser } from "./auth.ts";
-import { listBatches, type Batch } from "./batches.ts";
+import { batchTrainerCentralCourseIds, listBatches, type Batch } from "./batches.ts";
 import { database } from "./database.ts";
 import { listFormerStaff, type FormerStaffMember } from "./former-staff.ts";
 import { dropOffReasons, type DropOffReason, type LearnerOutcomeStatus } from "./learner-records.ts";
@@ -284,7 +284,7 @@ export async function importHistoricData(parsed: HistoricImport, filename: strin
         programFeePaise: program?.feePaise ?? learner.agreedFeePaise, discountPaise: Math.max(0, (program?.feePaise ?? learner.agreedFeePaise) - learner.agreedFeePaise), agreedPricePaise: learner.agreedFeePaise, initialPaymentPaise: learner.initialAmountPaise,
         paymentId: "", paymentPlan: learner.paymentPlan === "EMI" ? { kind: "emi", monthlyInstallmentPaise: learner.monthlyEmiPaise, tenureMonths: learner.emiTenureMonths, startsOn: learner.emiStartsOn, scheduledTotalPaise: Math.max(0, learner.agreedFeePaise - learner.initialAmountPaise) } : learner.paymentPlan === "Pay after placement" ? { kind: "pay_after_placement" } : { kind: "full_payment" }, paymentCommitment: learner.lifecycle === "Dropped off" ? "Dropped off · only confirmed initial payment retained" : learner.paymentPlan === "EMI" ? `EMI ₹${(learner.monthlyEmiPaise / 100).toLocaleString("en-IN")} × ${learner.emiTenureMonths}` : learner.paymentPlan === "Pay after placement" ? "Pay after placement · ₹1,000 initial payment recorded; no EMI is due while in progress" : "Full payment", specialInstructions: learner.notes, trainerExpectations: "", batchTiming: "Historic import", prerequisiteConfirmation: "Historic import", nextAction: learner.lifecycle === "Dropped off" ? "Historic drop-off retained" : learner.onboardingStatus === "Onboarded" ? "Historic record imported" : "Continue onboarding",
         onboarding: { callCompleted: learner.onboardingStatus === "Onboarded", callOutcome: "Historic import", followUpAttempts: 0, batchId: batch.id, batchAssignment: batch.name, futureBatch: learner.lifecycle === "Future onboarding", clarityRequired: false, notes: learner.notes, updatedAt: learner.onboardingCompletedDate, updatedBy: actorEmail },
-        trainerCentral: { status: learner.trainerCentralAccess === "Granted" ? "enrolled" : learner.trainerCentralAccess === "Invited" ? "invited" : "not_enrolled", batchId: batch.id, courseId: batch.trainerCentralCourseId },
+        trainerCentral: { status: learner.trainerCentralAccess === "Granted" ? "enrolled" : learner.trainerCentralAccess === "Invited" ? "invited" : "not_enrolled", batchId: batch.id, courseId: batchTrainerCentralCourseIds(batch)[0] ?? "" }, trainerCentralEnrollments: batchTrainerCentralCourseIds(batch).map((courseId) => ({ status: learner.trainerCentralAccess === "Granted" ? "enrolled" : learner.trainerCentralAccess === "Invited" ? "invited" : "not_enrolled", batchId: batch.id, courseId })),
         comments: [], communications: [], activity: [{ id: `import-${importId}`, type: "submitted", body: `Historic learner imported from ${filename}.${salesOwner.historicSalesOwner ? ` Original Sales owner: ${salesOwner.historicSalesOwner.fullName} (former staff); current Sales recovery owner: ${salesOwner.currentSalesOwnerEmail}.` : ""}`, createdAt: importedAt, actor: actorEmail }],
       };
       ticketByStudentId.set(learner.studentId, id);

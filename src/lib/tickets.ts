@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 import { isWrenchWiseEmail, listUsers, type LocalUser } from "./auth.ts";
-import { listBatches } from "./batches.ts";
+import { batchTrainerCentralCourseIds, listBatches } from "./batches.ts";
 import { database } from "./database.ts";
 import { getProgram, programs, resolveProgramKey } from "./programs.ts";
 import { getSharedOperationsInboxMessages, getZohoReplies, sendZohoEmail, sendZohoEmailAs, type ZohoInboxMessage } from "./zoho.ts";
@@ -25,7 +25,8 @@ export function isWorkItemTeamMember(type: TicketWorkItem["type"], role: LocalUs
   return ["ops_manager", "ops_associate", "operations"].includes(role);
 }
 export type TicketOnboarding = { callCompleted: boolean; callOutcome: string; followUpAttempts: number; batchId: string; batchAssignment: string; futureBatch: boolean; clarityRequired: boolean; notes: string; updatedAt?: string; updatedBy?: string };
-export type TrainerCentralEnrollment = { status: "not_enrolled" | "invited" | "enrolled" | "failed"; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
+export type TrainerCentralEnrollmentStatus = "not_enrolled" | "invited" | "enrolled" | "partially_enrolled" | "failed";
+export type TrainerCentralEnrollment = { status: TrainerCentralEnrollmentStatus; batchId: string; courseId: string; memberId?: string; userId?: string; updatedAt?: string; error?: string };
 export type TicketCommunication = { id: string; direction: "outbound" | "inbound"; status: "draft" | "pending_connection" | "sending" | "sent" | "received" | "failed"; toAddress: string; fromAddress?: string; subject: string; bodyHtml: string; bodyText: string; attachmentNames: string[]; createdAt: string; actor: string; externalMessageId?: string; threadId?: string; sendAttemptId?: string; error?: string; origin?: "mail_centre"; mailCentreSendId?: string; ccAddresses?: string[]; bccAddresses?: string[] };
 export type TicketPaymentPlan = { kind: "full_payment" | "emi" | "pay_after_placement"; monthlyInstallmentPaise?: number; tenureMonths?: number; startsOn?: string; scheduledTotalPaise?: number };
 export type HistoricMigrationContext = { reviewId: string; sourceBatchName: string; paymentPlan: "EMI" | "Full payment" | "Pay after placement"; monthlyEmiPaise?: number; sourceSaleDate?: string };
@@ -64,6 +65,7 @@ export type Ticket = {
   nextAction: string;
   onboarding: TicketOnboarding;
   trainerCentral: TrainerCentralEnrollment;
+  trainerCentralEnrollments?: TrainerCentralEnrollment[];
   comments: TicketComment[];
   activity: TicketActivity[];
   communications: TicketCommunication[];
@@ -113,7 +115,46 @@ function normaliseTicket(ticket: Ticket) {
     revision: ticket.revision ?? 0,
     onboarding: ticket.onboarding ? { ...ticket.onboarding, batchId: ticket.onboarding.batchId ?? "" } : { callCompleted: false, callOutcome: "", followUpAttempts: 0, batchId: "", batchAssignment: "", futureBatch: false, clarityRequired: false, notes: "" },
     trainerCentral: ticket.trainerCentral ?? { status: "not_enrolled", batchId: "", courseId: "" },
+    trainerCentralEnrollments: ticket.trainerCentralEnrollments,
   };
+}
+
+/** Keeps older one-course tickets readable while bundle batches track each course separately. */
+export function ticketTrainerCentralEnrollments(ticket: Pick<Ticket, "trainerCentral" | "trainerCentralEnrollments">, courseIds: string[] = []) {
+  const existing = ticket.trainerCentralEnrollments?.length ? ticket.trainerCentralEnrollments : [ticket.trainerCentral];
+  const targets = [...new Set(courseIds.filter(Boolean))];
+  if (!targets.length) return existing;
+  return targets.map((courseId) => existing.find((entry) => entry.courseId === courseId) ?? { status: "not_enrolled" as const, batchId: ticket.trainerCentral.batchId, courseId });
+}
+
+export function trainerCentralOverallStatus(enrollments: TrainerCentralEnrollment[]): TrainerCentralEnrollmentStatus {
+  const mapped = enrollments.filter((entry) => entry.courseId);
+  if (!mapped.length) return "not_enrolled";
+  if (mapped.every((entry) => entry.status === "enrolled")) return "enrolled";
+  if (mapped.some((entry) => entry.status === "enrolled")) return "partially_enrolled";
+  if (mapped.some((entry) => entry.status === "failed")) return "failed";
+  if (mapped.some((entry) => entry.status === "invited")) return "invited";
+  return "not_enrolled";
+}
+
+function applyTrainerCentralEnrollments(ticket: Ticket, enrollments: TrainerCentralEnrollment[]) {
+  const primary = enrollments[0] ?? { status: "not_enrolled" as const, batchId: ticket.onboarding.batchId, courseId: "" };
+  ticket.trainerCentralEnrollments = enrollments;
+  ticket.trainerCentral = { ...primary, status: trainerCentralOverallStatus(enrollments) };
+}
+
+/** Reconciles changed batch mappings without creating a second learner or commercial record. */
+export function reconcileTicketTrainerCentralMapping(ticket: Ticket, batchId: string, courseIds: string[], actor: string, updatedAt = new Date().toISOString()) {
+  const targetCourseIds = [...new Set(courseIds.filter(Boolean))];
+  const current = ticketTrainerCentralEnrollments(ticket);
+  if (current.length === targetCourseIds.length && current.every((entry, index) => entry.courseId === targetCourseIds[index])) return false;
+  const next = targetCourseIds.map((courseId) => {
+    const existing = current.find((entry) => entry.courseId === courseId);
+    return existing ? { ...existing, batchId } : { status: "not_enrolled" as const, batchId, courseId, updatedAt };
+  });
+  applyTrainerCentralEnrollments(ticket, next);
+  ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "trainercentral", body: `TrainerCentral course mapping changed. Access is now tracked for ${targetCourseIds.length} mapped course${targetCourseIds.length === 1 ? "" : "s"}.`, createdAt: updatedAt, actor });
+  return true;
 }
 
 /** Removes only identical sync duplicates; all distinct operational history is retained. */
@@ -621,7 +662,7 @@ export function historicCompletionNeeds(ticket: Ticket) {
   if (!ticket.onboarding.batchId) needs.push(ticket.status === "future_onboarding" ? { label: 'Confirm the future batch allocation before learning access is granted.', action: 'Open onboarding', href: '?tab=onboarding' } : { label: `Map the historic batch “${historic.sourceBatchName || 'not recorded'}” to an active portal batch.`, action: 'Open onboarding', href: `?tab=onboarding` });
   if (historic.paymentPlan === 'EMI' && ticket.paymentPlan?.kind !== 'emi') needs.push(ticket.status === "future_onboarding" ? { label: 'Confirm the monthly EMI amount, tenure, and first EMI month before collections begin.', action: 'Set EMI schedule', href: '?tab=collections' } : { label: `Set the EMI tenure and first EMI month. Monthly EMI captured: ₹${((historic.monthlyEmiPaise ?? 0) / 100).toLocaleString('en-IN')}.`, action: 'Set EMI schedule', href: '?tab=collections' });
   if (!ticket.onboarding.callCompleted) needs.push({ label: 'Record the onboarding and delivery outcome.', action: 'Open onboarding', href: '?tab=onboarding' });
-  if (ticket.onboarding.batchId && ticket.trainerCentral.status === 'not_enrolled') needs.push({ label: 'Confirm TrainerCentral access after the batch is mapped.', action: 'Open learning access', href: '?tab=trainercentral' });
+  if (ticket.onboarding.batchId && ticket.trainerCentral.status !== 'enrolled') needs.push({ label: 'Confirm TrainerCentral access after the batch is mapped.', action: 'Open learning access', href: '?tab=trainercentral' });
   return needs;
 }
 
@@ -646,7 +687,7 @@ export async function updateOnboarding(id: string, input: Omit<TicketOnboarding,
   const now = new Date().toISOString();
   const nextStatus = deriveOnboardingStatus(input);
   if (ticket.onboarding.batchId !== input.batchId) {
-    ticket.trainerCentral = { status: "not_enrolled", batchId: input.batchId, courseId: batch?.trainerCentralCourseId ?? "", updatedAt: now };
+    applyTrainerCentralEnrollments(ticket, batchTrainerCentralCourseIds(batch ?? { trainerCentralCourseId: "", trainerCentralCourseIds: [] }).map((courseId) => ({ status: "not_enrolled", batchId: input.batchId, courseId, updatedAt: now })));
     ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "trainercentral", body: input.batchId ? "TrainerCentral access pending for the newly assigned batch" : "TrainerCentral access cleared because the batch was removed", createdAt: now, actor: user.email });
   }
   ticket.onboarding = { ...input, updatedAt: now, updatedBy: user.email };
@@ -659,7 +700,7 @@ export async function updateOnboarding(id: string, input: Omit<TicketOnboarding,
   await saveTicket(ticket);
 }
 
-export async function enrollTicketInTrainerCentral(id: string, user: LocalUser) {
+export async function enrollTicketInTrainerCentral(id: string, user: LocalUser, courseId?: string) {
   if (!["admin", "ops_manager", "ops_associate", "operations"].includes(user.role)) throw new Error("Only Operations can grant TrainerCentral access.");
   const tickets = await readTickets();
   const ticket = tickets.find((item) => item.id === id);
@@ -668,21 +709,27 @@ export async function enrollTicketInTrainerCentral(id: string, user: LocalUser) 
   if (!ticket.onboarding.batchId) throw new Error("Assign the learner to a batch before granting TrainerCentral access.");
   const batch = (await listBatches(undefined, true)).find((item) => item.id === ticket.onboarding.batchId);
   if (!batch) throw new Error("The assigned batch no longer exists.");
-  if (!batch.trainerCentralCourseId) throw new Error("Ask the Administrator to map this batch to a TrainerCentral course.");
+  const courseIds = batchTrainerCentralCourseIds(batch);
+  if (!courseIds.length) throw new Error("Ask the Administrator to map this batch to TrainerCentral courses.");
+  if (courseId && !courseIds.includes(courseId)) throw new Error("That course is not mapped to the learner’s batch.");
   const now = new Date().toISOString();
-  try {
-    const result = await grantTrainerCentralAccess({ courseId: batch.trainerCentralCourseId, email: ticket.email, studentName: ticket.studentName });
-    ticket.trainerCentral = { status: result.status, batchId: batch.id, courseId: batch.trainerCentralCourseId, memberId: result.memberId, userId: result.userId, updatedAt: now };
-    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "trainercentral", body: result.alreadyEnrolled ? `TrainerCentral access already active for course ${batch.trainerCentralCourseId}` : result.status === "enrolled" ? `TrainerCentral access granted for course ${batch.trainerCentralCourseId}` : `TrainerCentral invitation sent for course ${batch.trainerCentralCourseId}; membership verification pending`, createdAt: now, actor: user.email });
-    await saveTicket(ticket);
-    return result.status;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "TrainerCentral enrollment failed.";
-    ticket.trainerCentral = { status: "failed", batchId: batch.id, courseId: batch.trainerCentralCourseId, updatedAt: now, error: message };
-    ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "trainercentral", body: `TrainerCentral access failed: ${message}`, createdAt: now, actor: user.email });
-    await saveTicket(ticket);
-    throw error;
+  const enrollments = ticketTrainerCentralEnrollments(ticket, courseIds).map((entry) => ({ ...entry, batchId: batch.id }));
+  const targetCourseIds = courseId ? [courseId] : courseIds.filter((id) => enrollments.find((entry) => entry.courseId === id)?.status !== "enrolled");
+  for (const targetCourseId of targetCourseIds) {
+    const index = enrollments.findIndex((entry) => entry.courseId === targetCourseId);
+    try {
+      const result = await grantTrainerCentralAccess({ courseId: targetCourseId, email: ticket.email, studentName: ticket.studentName });
+      enrollments[index] = { status: result.status, batchId: batch.id, courseId: targetCourseId, memberId: result.memberId, userId: result.userId, updatedAt: now };
+      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "trainercentral", body: result.alreadyEnrolled ? `TrainerCentral access already active for course ${targetCourseId}` : result.status === "enrolled" ? `TrainerCentral access granted for course ${targetCourseId}` : `TrainerCentral invitation sent for course ${targetCourseId}; membership verification pending`, createdAt: now, actor: user.email });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "TrainerCentral enrollment failed.";
+      enrollments[index] = { status: "failed", batchId: batch.id, courseId: targetCourseId, updatedAt: now, error: message };
+      ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "trainercentral", body: `TrainerCentral access failed for course ${targetCourseId}: ${message}`, createdAt: now, actor: user.email });
+    }
   }
+  applyTrainerCentralEnrollments(ticket, enrollments);
+  await saveTicket(ticket);
+  return ticket.trainerCentral.status;
 }
 
 export function canViewTicket(ticket: Ticket, user: LocalUser) {

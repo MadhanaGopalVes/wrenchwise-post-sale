@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import ExcelJS from "exceljs";
-import { listBatches } from "./batches.ts";
+import { batchTrainerCentralCourseIds, listBatches } from "./batches.ts";
 import { database } from "./database.ts";
 import { importHistoricData, type HistoricCollection, type HistoricImport, type HistoricLearner } from "./historic-import.ts";
 import { getProgram, resolveProgramKey } from "./programs.ts";
@@ -266,7 +266,10 @@ export async function updateCreatedHistoricLearner(id: string, draft: ReviewDraf
   ticket.onboarding.updatedAt = normalized.onboardingCompletedDate || ticket.onboarding.updatedAt;
   ticket.onboarding.updatedBy = actor;
   ticket.onboarding.futureBatch = normalized.lifecycle === "Future onboarding";
-  ticket.trainerCentral = { ...ticket.trainerCentral, status: normalized.trainerCentralAccess === "Granted" ? "enrolled" : normalized.trainerCentralAccess === "Invited" ? "invited" : "not_enrolled", batchId: batch.id, courseId: batch.trainerCentralCourseId, updatedAt: new Date().toISOString() };
+  const trainerCentralStatus = normalized.trainerCentralAccess === "Granted" ? "enrolled" : normalized.trainerCentralAccess === "Invited" ? "invited" : "not_enrolled";
+  const trainerCentralEnrollments = batchTrainerCentralCourseIds(batch).map((courseId) => ({ status: trainerCentralStatus, batchId: batch.id, courseId, updatedAt: new Date().toISOString() }));
+  ticket.trainerCentral = { ...trainerCentralEnrollments[0], status: trainerCentralStatus };
+  ticket.trainerCentralEnrollments = trainerCentralEnrollments;
   ticket.status = normalized.lifecycle === "Dropped off" ? "dropped_off" : normalized.lifecycle === "Future onboarding" ? "future_onboarding" : normalized.onboardingStatus === "Onboarded" ? "onboarded" : "new";
   if (normalized.paymentPlan === "EMI") {
     ticket.paymentPlan = { kind: "emi", monthlyInstallmentPaise: monthlyEmiPaise, tenureMonths, startsOn: normalized.emiStartsOn, scheduledTotalPaise: ticket.agreedPricePaise - initialPaymentPaise };
@@ -341,7 +344,7 @@ export async function createHistoricReviewTicket(id: string, actor: string) {
     specialInstructions: d.notes, trainerExpectations: "", batchTiming: isDroppedOff ? "Not applicable — learner dropped off" : batch ? batch.name : isFutureOnboarding ? "Batch confirmation pending" : `Historic batch: ${d.batchName}`, prerequisiteConfirmation: "Historic migration", nextAction: isDroppedOff ? "Historic drop-off retained" : isFutureOnboarding ? "Confirm future batch allocation" : "Complete historic learner record",
     historicMigration: { reviewId: record.id, sourceBatchName: d.batchName, paymentPlan: d.paymentPlan, monthlyEmiPaise: isEmi ? monthlyEmiPaise : undefined, sourceSaleDate: d.saleDate || undefined },
     onboarding: { callCompleted: d.onboardingStatus === "Onboarded", callOutcome: "Historic migration", followUpAttempts: 0, batchId: batch?.id ?? "", batchAssignment: batch?.name ?? "", futureBatch: isFutureOnboarding, clarityRequired: false, notes: d.notes, updatedAt: d.onboardingCompletedDate || undefined, updatedBy: actor },
-    trainerCentral: { status: d.trainerCentralAccess === "Granted" && batch ? "enrolled" : d.trainerCentralAccess === "Invited" && batch ? "invited" : "not_enrolled", batchId: batch?.id ?? "", courseId: batch?.trainerCentralCourseId ?? "" }, comments: [], communications: [], activity: [{ id: `historic-release-${record.id}`, type: "submitted", body: "Historic learner released as a permanent unassigned ticket. Complete remaining details from the Historic completion strip.", createdAt: new Date().toISOString(), actor }],
+    trainerCentral: { status: d.trainerCentralAccess === "Granted" && batch ? "enrolled" : d.trainerCentralAccess === "Invited" && batch ? "invited" : "not_enrolled", batchId: batch?.id ?? "", courseId: batch ? batchTrainerCentralCourseIds(batch)[0] ?? "" : "" }, trainerCentralEnrollments: batch ? batchTrainerCentralCourseIds(batch).map((courseId) => ({ status: d.trainerCentralAccess === "Granted" ? "enrolled" : d.trainerCentralAccess === "Invited" ? "invited" : "not_enrolled", batchId: batch.id, courseId })) : [], comments: [], communications: [], activity: [{ id: `historic-release-${record.id}`, type: "submitted", body: "Historic learner released as a permanent unassigned ticket. Complete remaining details from the Historic completion strip.", createdAt: new Date().toISOString(), actor }],
   };
   await sql.transaction((tx) => {
     const queries = [

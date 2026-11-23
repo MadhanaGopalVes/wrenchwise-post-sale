@@ -70,9 +70,9 @@ function isInitialEntry(entry: LedgerRow) {
 }
 
 /** The confirmed sales initial payment is displayed once when old records have no matching ledger row. */
-export function includeTicketInitialPayment(ticket: Ticket, entries: LedgerRow[]) {
+export function includeTicketInitialPayment(ticket: Ticket, entries: LedgerRow[]): LedgerRow[] {
   if (!ticket.initialPaymentPaise || entries.some(isInitialEntry)) return entries;
-  return [{ amount: ticket.initialPaymentPaise, paidOn: dateOnly(ticket.createdAt), reference: ticket.paymentId || undefined, installmentKey: "initial", note: "Confirmed at sale.", source: "sales" as const }, ...entries];
+  return [{ amount: ticket.initialPaymentPaise, paidOn: dateOnly(ticket.createdAt), reference: ticket.paymentId || undefined, installmentKey: "initial", note: "Confirmed at sale." }, ...entries];
 }
 
 function paymentLabel(entry: LedgerRow) {

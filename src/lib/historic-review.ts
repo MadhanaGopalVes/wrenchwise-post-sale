@@ -214,11 +214,14 @@ export async function createManualHistoricReviewRecord(actor: string) {
   return id;
 }
 
-export async function saveHistoricReviewRecord(id: string, draft: ReviewDraft, state: ReviewRecord["state"], actor: string) {
+export async function saveHistoricReviewRecord(id: string, draft: ReviewDraft, state: ReviewRecord["state"], actor: string): Promise<ReviewRecord["state"]> {
   const sql = database(); if (!sql) throw new Error("Historic review requires the Neon database connection.");
   if (!["draft", "needs_clarification", "ready"].includes(state)) throw new Error("Choose a valid review state.");
-  await sql`UPDATE historic_review_records SET draft = ${JSON.stringify(normalizeHistoricReviewDraft(draft))}::jsonb, state = ${state}, updated_at = now() WHERE id = ${id} AND final_ticket_id IS NULL`;
+  const normalized = normalizeHistoricReviewDraft(draft);
+  const nextState = state === "needs_clarification" && !historicTicketReleaseError(normalized) ? "ready" : state;
+  await sql`UPDATE historic_review_records SET draft = ${JSON.stringify(normalized)}::jsonb, state = ${nextState}, updated_at = now() WHERE id = ${id} AND final_ticket_id IS NULL`;
   await sql`INSERT INTO historic_review_events (id, review_id, event_type, body, actor) VALUES (${"HRE-" + randomBytes(6).toString("hex").toUpperCase()}, ${id}, 'saved', 'Historic learner review saved.', ${actor})`;
+  return nextState;
 }
 
 /** Removes an uncreated staging record from the desk while retaining its audit trail. */

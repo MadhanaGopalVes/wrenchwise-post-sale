@@ -68,8 +68,8 @@ export async function PATCH(request: Request) {
     }
     if (body.updateCreated && body.id && body.draft) return Response.json({ ticketId: await updateCreatedHistoricLearner(body.id, body.draft, user.email), records: await listHistoricReviewRecords() });
     if (!body.id || !body.draft || !body.state) return Response.json({ error: "Review record, draft, and state are required." }, { status: 400 });
-    await saveHistoricReviewRecord(body.id, body.draft, body.state, user.email);
-    return Response.json({ records: await listHistoricReviewRecords() });
+    const recordState = await saveHistoricReviewRecord(body.id, body.draft, body.state, user.email);
+    return Response.json({ recordState, records: await listHistoricReviewRecords() });
   } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Unable to save the review." }, { status: 400 }); }
 }
 

@@ -46,7 +46,7 @@ export function HistoricReviewDesk() {
     if (!response.ok) return setMessage(body.error);
     setRecords(body.records); setSelected(null);
     if (body.ticketId) window.location.assign(`/tickets/${encodeURIComponent(body.ticketId)}`);
-    setMessage(create ? "Learner ticket created with its initial payment and EMI history." : selected.finalTicketId ? "Learner and schedule corrected. Existing payments were preserved." : "Review saved. No learner ticket or notification was created.");
+    setMessage(create ? "Learner ticket created with its initial payment and EMI history." : selected.finalTicketId ? "Learner and schedule corrected. Existing payments were preserved." : body.recordState === "ready" ? "Review saved. This learner is ready for the permanent-ticket release." : "Review saved. No learner ticket or notification was created.");
   };
   const createAllReady = async () => {
     const activeRelease = releaseRun?.status === "running";

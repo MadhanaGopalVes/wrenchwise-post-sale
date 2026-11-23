@@ -8,6 +8,7 @@ import { getProgram, programs, resolveProgramKey } from "./programs.ts";
 import { getSharedOperationsInboxMessages, getZohoReplies, sendZohoEmail, sendZohoEmailAs, type ZohoInboxMessage } from "./zoho.ts";
 import { grantTrainerCentralAccess } from "./trainercentral.ts";
 import { canEditOperationsTicket } from "./roles.ts";
+import { validateLearnerOutcome, type DropOffReason } from "./learner-records.ts";
 import { isSlaDue, isSlaEscalated, listSlaPolicies } from "./sla-policies.ts";
 import { claimSlaAlert, enqueueEmailJob, persistOperationsRecords } from "./operations-core.ts";
 
@@ -70,6 +71,9 @@ export type Ticket = {
   activity: TicketActivity[];
   communications: TicketCommunication[];
   workItems?: TicketWorkItem[];
+  dropOffReason?: DropOffReason;
+  dropOffDate?: string;
+  dropOffNotes?: string;
   revision?: number;
   /** Test-only records are removed from every operational projection but retained for append-only audit safety. */
   archivedAt?: string;
@@ -617,18 +621,33 @@ const statusLabels: Record<TicketStatus, string> = { new: "New", onboarded: "Onb
 
 export function ticketStatusLabel(status: TicketStatus) { return statusLabels[status]; }
 
-export async function updateTicketStatus(id: string, status: TicketStatus, user: LocalUser) {
+export async function updateTicketStatus(id: string, status: TicketStatus, user: LocalUser, dropOff?: { reason: string; date: string; notes: string }) {
   if (!["admin", "ops_manager", "ops_associate", "operations"].includes(user.role)) throw new Error("Only Operations can update ticket status.");
   const tickets = await readTickets();
   const ticket = tickets.find((item) => item.id === id);
   if (!ticket) throw new Error("Ticket not found.");
   if (user.role === "ops_associate" && ticket.opsOwnerEmail !== user.email) throw new Error("You can only update tickets assigned to you.");
-  if (ticket.status === status) return;
+  if (ticket.status === status && status !== "dropped_off") return;
+  if (status === "dropped_off") {
+    const outcome = validateLearnerOutcome({ status: "dropped_off", dropOffReason: dropOff?.reason as DropOffReason, dropOffDate: dropOff?.date, notes: dropOff?.notes });
+    ticket.dropOffReason = outcome.dropOffReason;
+    ticket.dropOffDate = outcome.dropOffDate;
+    ticket.dropOffNotes = outcome.notes?.trim() || undefined;
+  } else {
+    ticket.dropOffReason = undefined;
+    ticket.dropOffDate = undefined;
+    ticket.dropOffNotes = undefined;
+  }
   const nextAction: Record<TicketStatus, string> = { new: "Validate sale details", onboarded: "Monitor learner progress", future_onboarding: "Confirm future batch allocation", pending_clarity: "Resolve sales or customer clarification", dropped_off: "Keep the historic record available" };
   const now = new Date().toISOString();
   ticket.status = status;
   ticket.nextAction = nextAction[status];
-  ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "status", body: `Status changed to ${statusLabels[status]}`, createdAt: now, actor: user.email });
+  ticket.activity.push({ id: randomBytes(5).toString("hex"), type: "status", body: status === "dropped_off" ? `Learner marked as dropped off: ${ticket.dropOffReason?.replaceAll("_", " ") ?? "reason recorded"}${ticket.dropOffDate ? ` on ${ticket.dropOffDate}` : ""}.` : `Status changed to ${statusLabels[status]}`, createdAt: now, actor: user.email });
+  const sql = database();
+  if (sql) {
+    const outcome = status === "dropped_off" ? "dropped_off" : status === "future_onboarding" ? "future_onboarding" : status === "new" ? "not_started" : "active";
+    await sql`INSERT INTO learner_outcomes (ticket_id, status, drop_off_reason, drop_off_date, notes, updated_by, updated_at) VALUES (${ticket.id}, ${outcome}, ${ticket.dropOffReason ?? null}, ${ticket.dropOffDate ?? null}, ${ticket.dropOffNotes ?? null}, ${user.email}, ${now}) ON CONFLICT (ticket_id) DO UPDATE SET status = EXCLUDED.status, drop_off_reason = EXCLUDED.drop_off_reason, drop_off_date = EXCLUDED.drop_off_date, notes = EXCLUDED.notes, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`;
+  }
   await saveTicket(ticket);
 }
 

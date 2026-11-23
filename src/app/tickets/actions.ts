@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 
 import { readSession } from "@/lib/auth";
 import { addComment, assignTicket, completeWorkItem, createWorkItem, enrollTicketInTrainerCentral, getTicket, sendCommunication, updateHistoricLearnerContact, updateOnboarding, updateTicketStatus, type TicketStatus, type TicketWorkItem } from "@/lib/tickets";
-import { recordManualCollection, reviseEmiPlan } from "@/lib/ticket-collections";
+import { recordCollectionAdjustment, recordManualCollection, reviseEmiPlan } from "@/lib/ticket-collections";
 import { cancelRazorpayPaymentLink, createRazorpayPaymentLink, sendRazorpayPaymentLinkEmail } from "@/lib/razorpay";
 import { hasZohoConnection } from "@/lib/zoho";
 import { refreshLearningSnapshot } from "@/lib/trainercentral-learning";
@@ -56,6 +56,22 @@ export async function recordCollectionAction(formData: FormData) {
     redirect(`/tickets/${ticketId}?collectionError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to record payment.")}`);
   }
   redirect(`/tickets/${ticketId}?collection=recorded`);
+}
+
+export async function correctCollectionAction(formData: FormData) {
+  const user = await readSession((await cookies()).get("ww_session")?.value);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!user) redirect("/login");
+  try {
+    const ticket = await getTicket(ticketId);
+    if (!ticket) throw new Error("Ticket not found.");
+    const amount = Number(formData.get("amount") ?? 0);
+    if (!Number.isFinite(amount) || amount === 0) throw new Error("Enter a non-zero correction amount.");
+    await recordCollectionAdjustment({ ticket, installmentKey: String(formData.get("installmentKey") ?? ""), amountPaise: Math.round(amount * 100), paidOn: String(formData.get("paidOn") ?? ""), paymentReference: String(formData.get("paymentReference") ?? ""), note: String(formData.get("note") ?? "") }, user);
+  } catch (error) {
+    redirect(`/tickets/${ticketId}?tab=collections&collectionError=${encodeURIComponent(error instanceof Error ? error.message : "Unable to correct payment.")}`);
+  }
+  redirect(`/tickets/${ticketId}?tab=collections&collection=corrected`);
 }
 
 export async function reviseEmiPlanAction(formData: FormData) {
@@ -148,8 +164,8 @@ export async function updateStatus(formData: FormData) {
   if (!user) redirect("/login");
   try {
     const status = String(formData.get("status") ?? "") as TicketStatus;
-    if (!["new", "onboarded", "future_onboarding", "pending_clarity"].includes(status)) throw new Error("Invalid ticket status.");
-    await updateTicketStatus(ticketId, status, user);
+    if (!["new", "onboarded", "future_onboarding", "pending_clarity", "dropped_off"].includes(status)) throw new Error("Invalid ticket status.");
+    await updateTicketStatus(ticketId, status, user, { reason: String(formData.get("dropOffReason") ?? ""), date: String(formData.get("dropOffDate") ?? ""), notes: String(formData.get("dropOffNotes") ?? "") });
   } catch (error) {
     redirect(`/tickets/${ticketId}?error=${encodeURIComponent(error instanceof Error ? error.message : "Unable to update status.")}`);
   }

@@ -44,7 +44,7 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 
 ## Historic learner release
 
-1. A Historic Review record with learner name, valid email, programme, agreed fee, and normally a historic batch creates a permanent learner ticket directly; it never enters the Onboarding Queue. A `Future Onboarding` learner may be released without a batch only after onboarding completion and its date are recorded. A `Dropped Off` learner may be released without a batch or EMI schedule only when the drop-off reason and date are recorded; it retains only its confirmed initial payment.
+1. A Historic Review record with learner name, valid email, programme, agreed fee, and normally a historic batch creates a permanent learner ticket directly; it never enters the Onboarding Queue. A `Future Onboarding` learner may be released without a batch only after onboarding completion and its date are recorded. A `Dropped Off` learner may be released without a batch when the drop-off reason and date are recorded; any confirmed historic EMI schedule and receipts remain in the permanent learner ledger.
 2. Historic tickets are created unassigned when no Operations Associates are active.
 3. Removing Sales access preserves the staff member as former Sales context. If no Sales Manager is active, the Administrator or Operations Manager performing the import is used only as the technical recovery owner; the original Sales identity remains recorded as historic context.
 4. Bulk validation scans every unresolved historic record. Records missing a baseline fact move to Needs clarity with saved, learner-specific correction instructions. Secondary operational facts do not block release: they appear as the Historic completion strip on the created ticket and are edited only by the Operations Manager or the assigned Operations Associate.
@@ -105,7 +105,7 @@ Exceptions include validation required, awaiting student, awaiting Sales, on hol
 6. Refunds, discounts, and reversals use explicit entry types.
 7. Overpayments remain visible.
 8. A historic Pay After Placement (PAP) learner records exactly the confirmed ₹1,000 initial payment while placement is in progress. It has no EMI schedule, current-month target, overdue amount, or collections-worklist entry until a new payment agreement is explicitly recorded.
-9. A historic learner marked Dropped off retains only confirmed initial-payment history. It is excluded from live queues and collection calculations; later financial entries are not imported as part of the historic migration.
+9. A dropped-off learner is excluded from live queues and new collection actions, but retains the complete historic payment schedule and append-only ledger. Historic imports retain confirmed EMI receipts; an Operations correction is a separate, reasoned adjustment rather than an overwrite.
 10. Razorpay may create a hosted Payment Link only for a named active EMI and only from a server-side Operations action. A link may request the exact agreed EMI amount or a different amount within the learner's total contractual pending balance; the latter requires a reason and never changes the contractual schedule.
 11. A Razorpay browser redirect is not payment proof. Only a signature-verified captured-payment webhook may append a Razorpay receipt to the ledger. Provider payment IDs and the link/installment mapping make retries idempotent; any mismatched payment is held for Operations review.
 
@@ -122,4 +122,4 @@ emi_collection_balance = total_agreed_emi_amount - total_emi_receipts
 
 Negative outstanding is displayed as overpayment rather than forced to zero.
 
-An EMI schedule is contractual. Lower or higher receipts are visible as actual collection and variance; they never roll into, rewrite, or increase a later agreed EMI amount.
+An EMI schedule is contractual. Lower or higher receipts are visible as actual collection and variance; they never roll into, rewrite, or increase a later agreed EMI amount. A late receipt is recorded against the EMI month it settles, even when the receipt date is later.

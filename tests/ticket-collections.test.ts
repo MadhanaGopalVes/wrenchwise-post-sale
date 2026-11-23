@@ -66,9 +66,9 @@ test("the final EMI absorbs paise rounding for custom month counts", () => {
   assert.equal(schedule.filter((item) => item.key.startsWith("emi-")).reduce((sum, item) => sum + item.baseAmountPaise, 0), 60_000_00);
 });
 
-test("PAP and dropped-off learners do not create collection schedules", () => {
+test("PAP learners defer schedules while dropped-off learners retain historic EMI records", () => {
   const pap = { ...ticket, paymentPlan: { kind: "pay_after_placement" as const } } as Ticket;
   assert.deepEqual(buildCollectionSchedule(pap, undefined, [] ).map((item) => item.key), ["initial"]);
   const droppedOff = { ...ticket, status: "dropped_off" as const } as Ticket;
-  assert.deepEqual(buildCollectionSchedule(droppedOff, undefined, []).map((item) => item.key), ["initial"]);
+  assert.deepEqual(buildCollectionSchedule(droppedOff, { monthlyAmount: 10_000_00, tenure: 6, startsOn: "2026-04-01", scheduledTotal: 60_000_00 }, [{ amount: 10_000_00, paidOn: "2026-04-03", installmentKey: "emi-1", note: "Historic EMI" }]).map((item) => item.key), ["initial", "emi-1", "emi-2", "emi-3", "emi-4", "emi-5", "emi-6"]);
 });

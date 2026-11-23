@@ -1,4 +1,5 @@
 import type { Ticket } from "@/lib/tickets";
+import type { ReactNode } from "react";
 
 type LearnerCaseCardProps = {
   ticket: Ticket;
@@ -10,11 +11,12 @@ type LearnerCaseCardProps = {
   priority: "normal" | "risk" | "waiting";
   monitoring: boolean;
   statusLabel: string;
+  quickAction?: ReactNode;
 };
 
 /** A compact, reusable case summary for worklists; the ticket remains the source of full detail. */
-export function LearnerCaseCard({ ticket, batch, owner, deliveryState, nextAction, supportingDetail, priority, monitoring, statusLabel }: LearnerCaseCardProps) {
-  return <a className={`learnerQueueItem learnerQueueItem-${priority}`} href={`/tickets/${ticket.id}`}>
+export function LearnerCaseCard({ ticket, batch, owner, deliveryState, nextAction, supportingDetail, priority, monitoring, statusLabel, quickAction }: LearnerCaseCardProps) {
+  return <><a className={`learnerQueueItem learnerQueueItem-${priority}`} href={`/tickets/${ticket.id}`}>
     <span className="learnerQueueIdentity">
       <span className="avatar" aria-hidden="true">{ticket.studentName.slice(0, 1).toUpperCase()}</span>
       <span>
@@ -33,5 +35,5 @@ export function LearnerCaseCard({ ticket, batch, owner, deliveryState, nextActio
       <strong>{monitoring ? "Open learner record" : nextAction}<span aria-hidden="true"> →</span></strong>
       <small>{supportingDetail}</small>
     </span>
-  </a>;
+  </a>{quickAction}</>;
 }

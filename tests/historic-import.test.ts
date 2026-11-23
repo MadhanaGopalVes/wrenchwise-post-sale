@@ -87,6 +87,16 @@ test("future onboarding and dropped-off learners bypass only inapplicable histor
   assert.match(historicTicketReleaseError(normalizeHistoricReviewDraft({ ...core, lifecycle: "Future onboarding", onboardingStatus: "Onboarded", onboardingCompletedDate: "2026-10-01", payments: [{ label: "EMI", dueAmount: "", receivedAmount: "10000", status: "paid", paidOn: "2026-10-05", paymentReference: "", note: "" }] })) ?? "", /Historic EMI collections need/);
 });
 
+test("dropped-off historic learners retain recorded EMI payments", () => {
+  const draft = normalizeHistoricReviewDraft({ learnerName: "Aarav", email: "aarav@example.test", programme: "Artificial Intelligence & Machine Learning", agreedFee: "60000", paymentPlan: "EMI", monthlyEmi: "10000", emiTenureMonths: "6", emiStartsOn: "2026-06-01", lifecycle: "Dropped off", dropOffReason: "personal_reason", dropOffDate: "2026-08-01", payments: [{ label: "EMI installment", dueAmount: "", receivedAmount: "10000", status: "paid", paidOn: "2026-06-05", collectionMonth: "2026-06-01", paymentReference: "REC-1", note: "Historic receipt" }] });
+  assert.equal(historicTicketReleaseError(draft), undefined);
+});
+
+test("dropped-off historic learners do not need a batch to become ready for release", () => {
+  const draft = normalizeHistoricReviewDraft({ studentId: "WW-2026-DROP", learnerName: "Aarav", email: "aarav@example.test", programme: "Artificial Intelligence & Machine Learning", saleDate: "2026-06-01", agreedFee: "60000", originalSalesEmail: "sales@example.test", lifecycle: "Dropped off", dropOffReason: "personal_reason", dropOffDate: "2026-08-01" });
+  assert.equal(historicReviewDraftValidationError(draft), undefined);
+});
+
 test("Pay after placement requires only the current ₹1,000 initial payment and no historic EMI rows", () => {
   const base = {
     studentId: "WW-2026-PAP", learnerName: "PAP Learner", email: "pap@example.test", programme: "Artificial Intelligence & Machine Learning", batchName: "AIML OCT", saleDate: "2026-09-02", agreedFee: "85000", originalSalesEmail: "sales@example.test", paymentPlan: "Pay after placement" as const,
